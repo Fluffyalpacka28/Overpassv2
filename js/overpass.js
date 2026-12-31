@@ -2147,12 +2147,19 @@ function fusePerson(d) {
   };
   go(root, false, false);
   if (!P0.length) return null;
+  /* (the legs themselves may be hidden under a long one: they still steer it) */
+  const leg38 = P0.some((p) => p.o.userData.live38 && p.o.userData.live38.NA) && d.legs38 ? d.legs38.map((o) => {
+    const i = P0.findIndex((p) => p.o === o);
+    return i >= 0 ? i : P0.push({ o, bone: 1, m: { userData: {} }, g: { attributes: { position: { count: 0 }, normal: {} } } }) - 1;
+  }) : null, W38 = /* @__PURE__ */ new Map();
   const bits = 15, H = 1 << bits, keys = new Float64Array(H).fill(-1), vals = new Uint16Array(H), P = [], N3 = [], C2 = [], S2 = [], E = [], J = [], I3 = [], binv = [];
   let nv = 0;
   P0.forEach((p, b) => {
     const { o, m, g, hd } = p, A = g.attributes.position, B2 = g.attributes.normal, UV = g.attributes.uv, VC = m.vertexColors && g.attributes.color, aS = m.userData.fuse && g.attributes.aS, aE = aS && g.attributes.aEm;
     M2.multiplyMatrices(inv, o.matrixWorld);
     binv.push(new THREE8.Matrix4().copy(M2).invert());
+    if (p.bone) return;
+    const lv38 = leg38 && o.userData.live38 && o.userData.live38.NA ? o.userData.live38 : null;
     N9.getNormalMatrix(M2);
     const flip = M2.determinant() < 0, n = A.count, tx = m.map && UV ? fuseTexels(m.map) : null, map = new Int32Array(n), std = m.roughness !== void 0, e = m.emissive, ei = (m.emissiveIntensity ?? 1) / 4, glow = !!e && (e.r + e.g + e.b) * ei > 1e-3;
     if (!g.boundingSphere) g.computeBoundingSphere();
@@ -2175,6 +2182,11 @@ function fusePerson(d) {
       if (nv > H * 0.8) return;
       keys[h] = key2;
       map[i] = vals[h] = nv++;
+      if (lv38) {
+        const f = lv38, u = f.s0 + (f.s1 - f.s0) * Math.floor(i / (f.NA + 1)) / f.NR - f.d0, k = Math.max(0, Math.min(1, u / (f.L1 * 0.45))), q = Math.max(0, Math.min(1, (u - f.L1 * 0.75) / (f.L1 * 0.5))), a = 0.5 + 0.5 * Math.max(-1, Math.min(1, A.getX(i) / 0.11));
+        const L5 = [[b, 1 - k], [leg38[0], k * (1 - q) * (1 - a)], [leg38[1], k * q * (1 - a)], [leg38[2], k * (1 - q) * a], [leg38[3], k * q * a]].sort((e2, g2) => g2[1] - e2[1]).slice(0, 4), s5 = L5.reduce((t3, e2) => t3 + e2[1], 0) || 1;
+        W38.set(nv - 1, L5.map((e2) => [e2[0], e2[1] / s5]));
+      }
       P.push(x, y, z);
       N3.push(V.x, V.y, V.z);
       let r = m.color ? m.color.r : 1, gg = m.color ? m.color.g : 1, bb = m.color ? m.color.b : 1;
@@ -2201,6 +2213,7 @@ function fusePerson(d) {
   });
   const o = new THREE8.BufferGeometry(), si = new Uint8Array(nv * 4), sw2 = new Float32Array(nv * 4);
   for (let i = 0; i < nv; i++) si[i * 4] = J[i], sw2[i * 4] = 1;
+  for (const [i, L5] of W38) L5.forEach((e2, k) => (si[i * 4 + k] = e2[0], sw2[i * 4 + k] = e2[1]));
   o.setAttribute("position", new THREE8.BufferAttribute(new Float32Array(P), 3));
   o.setAttribute("normal", new THREE8.BufferAttribute(new Float32Array(N3), 3));
   o.setAttribute("color", new THREE8.BufferAttribute(new Uint16Array(C2), 4, true));
@@ -2235,7 +2248,7 @@ function personLod(d, dist) {
   const far = dist > (d.farOn ? 7 : 8.5);
   if (far === !!d.farOn) return;
   if (far && !d.farM) try {
-    if (!fusePerson(d)) d.farBad = 1;
+    if (!(d.rest38 ? d.rest38(() => fusePerson(d)) : fusePerson(d))) d.farBad = 1;
   } catch (e) {
     d.farBad = 1;
     console.warn("[overpass] person weld", e);
@@ -7751,7 +7764,7 @@ function buildRealHead(head, look, skinHex, hairHex, skinMat2, fast = false) {
     return o;
   };
   add2(geo4, mat5, 0, C2, 0);
-  const er = 0.0118 * P.es, eyeM = O(new THREE10.MeshStandardMaterial({ map: irisTexture(P.eye), roughness: 0.12, metalness: 0 }));
+  const er = 0.0118 * P.es, eyeM = O(new THREE10.MeshStandardMaterial({ map: irisTexture(look && look.eb ? "#4a2f1a" : P.eye), roughness: 0.12, metalness: 0 }));
   const lidM = O(new THREE10.MeshStandardMaterial({ color: new THREE10.Color(skinHex).multiplyScalar(0.92), roughness: 0.6 })), lashM = O(new THREE10.MeshStandardMaterial({ color: new THREE10.Color(hairHex).multiplyScalar(0.4), roughness: 0.8 }));
   const eyeG = O(new THREE10.SphereGeometry(er, 24, 16).rotateX(Math.PI / 2));
   const open = -0.09 - 0.14 * P.lids;
@@ -8481,7 +8494,7 @@ function canRoll13(L){
 function cleanDriver(v) {
   if (!v || typeof v !== "object") return null;
   const b = v.b === "f" ? "f" : "m", d = defaultDriver(b);
-  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), ...v.hp && v.hp !== "none" && hairPat(v.hp) ? { hp: v.hp, hc2: col(v.hc2, "#e86fb1"), hc3: col(v.hc3, "#3a7bd5") } : {}, beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.un ? { un: 1 } : {}, ...v.roll13===1&&canRoll13(v)?{roll13:1}:{}, ...v.hide ? { hide: 1 } : {}, ...typeof v.ph === "string" && /^(brick|flip|berry|zflop|pixel)$/.test(v.ph) ? { ph: v.ph } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
+  return { b, skin: pickOf(SKINS, v.skin, d.skin), hair: pickOf(HAIRS, v.hair, d.hair), hc: col(v.hc, d.hc), ...v.hp && v.hp !== "none" && hairPat(v.hp) ? { hp: v.hp, hc2: col(v.hc2, "#e86fb1"), hc3: col(v.hc3, "#3a7bd5") } : {}, beard: pickOf(BEARDS, v.beard, "none"), hat: pickOf(HATS, v.hat, "none"), glasses: v.glasses ? 1 : 0, top: col(v.top, d.top), pants: col(v.pants, d.pants), style: v.style === "r" ? "r" : "s", face: cleanFace(v.face), ...Object.keys(cleanWear(v.wear)).length ? { wear: cleanWear(v.wear) } : {}, ...v.body && Object.keys(cleanBody(v.body)).length ? { body: cleanBody(v.body) } : {}, ...v.seat ? { seat: cleanSeat(v.seat) } : {}, ...Array.isArray(v.pseat) ? { pseat: v.pseat.slice(0, 3).map(cleanSeat) } : {}, ...cleanLivery(v.lv) ? { lv: cleanLivery(v.lv) } : {}, ...v.un ? { un: 1 } : {}, ...v.eb ? { eb: 1 } : {}, ...v.roll13===1&&canRoll13(v)?{roll13:1}:{}, ...v.hide ? { hide: 1 } : {}, ...typeof v.ph === "string" && /^(brick|flip|berry|zflop|pixel)$/.test(v.ph) ? { ph: v.ph } : {}, ...cleanWatchLook(v.watch) ? { watch: cleanWatchLook(v.watch) } : {}, ...typeof v.pet === "string" && /^(dog:(golden|black|choc|cream|dalmatian|husky|shepherd|beagle|corgi|collie|pug|poodle|weim)|cat:(orange|grey|black|white|tux|calico|siamese|tortie|cream)|model)$/.test(v.pet) ? { pet: v.pet } : {} };
 }
 var LONG_TOPS = /^(hoodie|flannel|sweater|turtle|dshirt|longtee|wetsuit)$/;
 /* cloth: every garment gets a painted fabric: the weave, soft creases, and its print. The middle of the picture is the middle of the
@@ -8511,7 +8524,7 @@ function clothMat(c) {
     x.fill();
   };
   let rep = 1;
-  const np9 = pat ? wardPat(pat, x, N, c, R5) : 0;
+  const np9 = pat ? folkPat(pat, x, N, c, R5) || wardPat(pat, x, N, c, R5) : 0;
   if (np9) rep = np9;
   else if (pat === "plaid") {
     rep = 2;
@@ -9196,7 +9209,8 @@ function maskBuild(G4, c, S2, id) {
         x.fillStyle = c.camo[i % c.camo.length];
         x.beginPath();
         const a = (i * 97.3) % W3, b = (i * 61.7) % H3;
-        for (let q = 0; q < 7; q++) x.lineTo(a + Math.cos(q * 0.9) * (18 + (i * q * 7) % 22), b + Math.sin(q * 0.9) * (12 + (i * q * 5) % 18));
+        if (c.ker) for (let q = 0; q < 5; q++) x.moveTo(a, b), x.arc(a + Math.cos(q * 1.257) * 9, b + Math.sin(q * 1.257) * 8, 7, 0, 7);
+        else for (let q = 0; q < 7; q++) x.lineTo(a + Math.cos(q * 0.9) * (18 + (i * q * 7) % 22), b + Math.sin(q * 0.9) * (12 + (i * q * 5) % 18));
         x.fill();
       }
       /* the knit, or a smooth stretchy cloth with a seam down the middle at the back */
@@ -9243,7 +9257,8 @@ function maskBuild(G4, c, S2, id) {
         x.fill();
         x.globalCompositeOperation = "source-over";
       };
-      if (c.holes === 1) hole(0.5, ev + 6e-3, eu + 0.048, 0.052, c.trim, true);
+      if (c.holes === 9) hole(0.5, (ev + mv) / 2 + 2e-3, eu + 0.066, (mv - ev) / 2 + 0.082, c.trim);
+      else if (c.holes === 1) hole(0.5, ev + 6e-3, eu + 0.048, 0.052, c.trim, true);
       else if (c.holes === 2) hole(0.5, (ev * 1.55 + nv2 * 0.45) / 2 + 4e-3, eu + 0.052, 0.072, c.trim, true);
       else {
         for (const s of [-1, 1]) hole(0.5 + s * eu, ev, 0.034, 0.034, c.trim);
@@ -9251,10 +9266,18 @@ function maskBuild(G4, c, S2, id) {
       }
     });
     const R5 = c.knit ? 65e-4 : 42e-4;
-    grid(0, 1, v0, v1, 60, 44, (u, v, p) => {
+    const hood38 = grid(0, 1, v0, v1, 60, 44, (u, v, p) => {
       const ear = Math.exp(-(((Math.abs(p[0]) - F3.rx) / 0.03) ** 2) - ((p[1] - F3.ey + 6e-3) / 0.034) ** 2 - ((p[2] + 5e-3) / 0.03) ** 2);
       return R5 + ear * 0.0125;
     }, mat);
+    if (c.holes === 9) {
+      const G5 = hood38.geometry, U5 = G5.attributes.uv, I5 = G5.index.array, K5 = [], ru = eu + 0.066, rv = (mv - ev) / 2 + 0.082, vc = V2((ev + mv) / 2 + 2e-3);
+      for (let i = 0; i < I5.length; i += 3) {
+        const a = I5[i], b = I5[i + 1], d = I5[i + 2], u = (U5.getX(a) + U5.getX(b) + U5.getX(d)) / 3 - 0.5, v = 1 - (U5.getY(a) + U5.getY(b) + U5.getY(d)) / 3 - vc;
+        if ((u / ru) ** 2 + (v / rv) ** 2 > 1.02) K5.push(a, b, d);
+      }
+      G5.setIndex(K5);
+    }
     /* down over the neck */
     const nm = maskMat("balN" + id, 64, 64, (x) => {
       x.fillStyle = black;
@@ -9273,6 +9296,20 @@ function maskBuild(G4, c, S2, id) {
     nk.scale.z = 1.05;
     nk.castShadow = true;
     G4.add(nk);
+    if (c.ker) {
+      nk.scale.y = 0.62;
+      nk.position.y = -0.082;
+      for (const s of [-1, 1]) {
+        const e = new THREE12.Mesh(new THREE12.ConeGeometry(0.02, 0.085, 5), mat3(c.col, { roughness: 0.9 }));
+        e.position.set(s * 0.022, -0.158, 0.066);
+        e.rotation.z = s * 0.4;
+        e.scale.z = 0.35;
+        G4.add(e);
+      }
+      const kn = new THREE12.Mesh(new THREE12.SphereGeometry(0.015, 10, 8), mat3(c.col, { roughness: 0.9 }));
+      kn.position.set(0, -0.122, 0.068);
+      G4.add(kn);
+    }
     return;
   }
   /* the ones over the nose and mouth */
@@ -11711,7 +11748,7 @@ function buildDriver(look, opts = {}) {
   const tKey = [F3 ? "f" : "m", BD.fat, BD.mus, ...["headW", "headH", "chinLen", "chinPro", "jawW", "jawLine", "eyeSp", "eyeH", "noseLen", "noseW", "nosePro", "mouthH", "mouthW", "lips", "cheekFull", "earSize", "earOut", "browH", "browThk", "browAng"].map((k) => Math.round(fv(k) * 8) / 8)].join();
   const fq = (k) => Math.round(fv(k) * 8) / 8, HS = real ? null : toonHead(F3, fq, BD), balac = !!(WR.mask && WR.mask.type === "balaclava");
   if (!real) {
-    const { ex, ey } = HS.face, sd = [...String(hc0 + L.skin + L.hair)].reduce((q, c) => q * 31 + c.charCodeAt(0) & 65535, 7), iris = L.skin === "dark" || L.skin === "brown" ? EYE_TOON[sd % 2] : EYE_TOON[sd % EYE_TOON.length];
+    const { ex, ey } = HS.face, sd = [...String(hc0 + L.skin + L.hair)].reduce((q, c) => q * 31 + c.charCodeAt(0) & 65535, 7), iris = L.eb || L.skin === "dark" || L.skin === "brown" ? EYE_TOON[sd % 2] : EYE_TOON[sd % EYE_TOON.length];
     add2(headSkin(HS, tKey, F3, fq, BD, L.beard === "stubble", !!opts.fast, balac), vMat(skinC, { roughness: 0.6 }), 0, 0, 0, head);
     const es = 1 + 0.15 * fv("eyeSize");
     for (const s of [-1, 1]) {
@@ -11724,7 +11761,7 @@ function buildDriver(look, opts = {}) {
       ball.rotation.y = -s * 0.16;
       add2(lidSkin(F3, s, L.face && L.face.age > 0.6 ? 1 : 0), vMat(skinC, { roughness: 0.6 }), 0, 0, 0, e);
     }
-    if (!balac) add2(browSkin(HS, tKey, F3, fq), vMat(L.hc, { roughness: 0.8 }), 0, 0, 0, head);
+    if (!balac || WR.mask.holes === 9) add2(browSkin(HS, tKey, F3, fq), vMat(L.hc, { roughness: 0.8 }), 0, 0, 0, head);
   }
   const hatOn = L.hat !== "none" && !WR.hat || !!WR.hat && !WR.hat.light, HS9 = { hs: Math.round(hs * 100) / 100 }, hd0 = head.children.length, hg0 = hairG.children.length;
   let hairOn = null;
@@ -12232,7 +12269,7 @@ function buildDriver(look, opts = {}) {
         topParts.push(fq);
       }
     }
-    if (O.type === "vest" && !O.gilet && O.pat !== "argyle") for (let i = 0; i < 2; i++) stick(geo2("hvC", () => new THREE12.BoxGeometry(0.03, 0.014, 6e-3)), dm2, 0, -0.33 - i * 0.12 * tsy, shell, 4e-3);
+    if (O.type === "vest" && !O.gilet && !O.nohv && O.pat !== "argyle") for (let i = 0; i < 2; i++) stick(geo2("hvC", () => new THREE12.BoxGeometry(0.03, 0.014, 6e-3)), dm2, 0, -0.33 - i * 0.12 * tsy, shell, 4e-3);
     if (puff) for (let i = 0; i < 4; i++) {
       const r = add2(geo2("puffR", () => new THREE12.TorusGeometry(0.15, 0.016, 6, 28)), outerM, 0, -0.27 - i * 0.085 * tsy, -0.055);
       r.rotation.x = Math.PI / 2 + tRot;
@@ -12257,7 +12294,7 @@ function buildDriver(look, opts = {}) {
     hr.rotation.x = Math.PI / 2 + 0.2;
     hr.scale.set(1.08, 1.1, 1);
     topParts.push(hr);
-    if (!WR.outer) {
+    if (!WR.outer && !WR.top.rg) {
       const pk = add2(geo2("hpock", () => new THREE12.BoxGeometry(0.17, 0.08, 0.02)), WR.top && WR.top.mk ? topS : top, 0, -0.2 - 0.36 * tsy, surfZ([torso], 0, -0.2 - 0.36 * tsy) - 4e-3);
       pk.rotation.x = tRot;
       topParts.push(pk);
@@ -12591,10 +12628,10 @@ function buildDriver(look, opts = {}) {
     belt.visible = false;
     belt.userData.off = 1;
   }
-  let skFit = null;
+  let skFit = null, fit38 = null;
   const _skv = new THREE12.Vector3();
   const skirt = !!(WR.bottom && /^(skirt|maxi)$/.test(WR.bottom.type)), maxi = skirt && WR.bottom.type === "maxi" && opts.stand;
-  if (maxi) {
+  if (maxi && WR.bottom.old38) {
     const sm = WR.bottom.dm || (WR.bottom.dm = Object.assign(pants.clone(), { side: THREE12.DoubleSide }));
     const sk = add2(geo2("maxi", () => {
       const c = new THREE12.CylinderGeometry(0.15, 0.31, 0.72, 48, 8, true), P = c.attributes.position;
@@ -12608,7 +12645,7 @@ function buildDriver(look, opts = {}) {
     }), sm, 0, -0.2 - 0.46 * tsy - 0.36, -0.045);
     sk.scale.set(((F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR) + 0.09 * legR) * 1.03 / 0.15, 1, 0.84 * tsz);
     pantParts.push(sk);
-  } else if (skirt) {
+  } else if (skirt && !maxi && !(opts.crowd && opts.stand)) {
     /* it's cut to fit whoever's in it: each time the legs move, every ring of cloth is let out to go round both thighs, and hangs from there to the hem.
        Nothing pokes through, sitting, running or crouched */
     const NA = 48, NR = 7, c = new THREE12.BufferGeometry(), P = new Float32Array((NA + 1) * NR * 3), I3 = [], hw3 = ((F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR) + 0.09 * legR) * (towel9 ? 1.05 : 1.02), dp3 = Math.max(0.126 * tsz, 0.1 + 0.03 * legR) * (towel9 ? 1.2 : 1), hy = -0.2 - 0.52 * tsy, y0 = hy + 0.075 + 0.045 * legR, len = 0.3 + 0.045 * legR + 0.05;
@@ -12623,6 +12660,7 @@ function buildDriver(look, opts = {}) {
     c.setAttribute("uv", new THREE12.BufferAttribute(uv9, 2));
     const sk = add2(c, WR.bottom.dm || (WR.bottom.dm = Object.assign(pants.clone(), { side: THREE12.DoubleSide })), 0, 0, 0), prev9 = new Float32Array(NA + 1), was = [9, 9, 9, 9, 9, 9];
     sk.frustumCulled = false;
+    sk.userData.live38 = 1;
     c.boundingSphere = new THREE12.Sphere(new THREE12.Vector3(0, hy, 0), 0.7);
     let prof = null;
     skFit = () => {
@@ -12686,7 +12724,7 @@ function buildDriver(look, opts = {}) {
     limbA(th, hip, knee, (F3 ? 0.09 : 0.087) * legR);
     if (cutL) pantParts.push(add2(underLeg(WR.bottom, BD.lMus, BD.fat), pants, 0, 0, 0, th));
     if (UW9) pantParts.push(add2(underLeg(UW9, BD.lMus, BD.fat), pants, 0, 0, 0, th));
-    if (maxi) th.visible = false;
+
     const rolled13=!!L.roll13&&!opts.undress&&!snug&&!skirt&&bt!=="shorts";
     const foldLength13=shoeKind==="rain" ? .55 : /^(hitop|ice|boot|cowboy)$/.test(shoeKind) ? .73 : 1;
     const sh = add2(rolled13 ? ankle13(foldLength13,BD.fat) : limbSkin(snug || bt === "shorts" || /^(boot|cowboy|rain|ice)$/.test(shoeKind) ? "shin" : "shinC", BD.lMus, BD.fat), rolled13||skirt || bt === "shorts" ? skin : pants, 0, 0, 0);
@@ -12724,6 +12762,7 @@ function buildDriver(look, opts = {}) {
   const aim = (m, a, b) => {
     limbA(m, a, b, 0);
     if (skFit && m === legs[3]) skFit();
+    if (fit38 && m === legs[4]) fit38();
   };
   function setLeg(L2, w2, bend, flat = null) {
     _k.set(L2.hip.x, L2.hip.y - L1 * Math.cos(w2), L2.hip.z + L1 * Math.sin(w2));
@@ -12916,6 +12955,12 @@ function buildDriver(look, opts = {}) {
     }
   }
   setArms(null);
+  try {
+    fit38 = folkDress({ seatM, add2, WR, BD, F3, opts, g, legs, arms, topParts, pantParts, tsy, tRot, hipY, hipW, legR, L1, ribbon, stick, frontAt, top, pants, hemY, sw, bv, BK, frontZ2, backZ2, L });
+    fit38 && fit38();
+  } catch (e) {
+    console.warn("[overpass] regional clothes", e);
+  }
   /* cuffs and hems: bands round the ends of sleeves and trouser legs. They ride on the limb pieces (which are stretched to
      length), so they're drawn in the limb's own unit space: t = 0 at the joint, 1 at the end */
   {
@@ -13254,7 +13299,7 @@ function buildDriver(look, opts = {}) {
   }
   if (opts.crowd) try {
     outer.updateMatrixWorld(true);
-    const moving = new Set(opts.stand ? [head, ...legs] : [head]);
+    const moving = new Set(opts.stand ? [head, ...legs, ...g.children.filter((o) => o.userData.live38)] : [head]);
     for (const A of arms) for (const o of [A.up, A.fo, A.sl, A.hand]) moving.add(o);
     const melt = (root, roots) => {
       root.updateWorldMatrix(true, false);
@@ -13304,6 +13349,19 @@ function buildDriver(look, opts = {}) {
   return {
     g: outer,
     look: L,
+    legs38: fit38 ? [legs[0], legs[1], legs[3], legs[4]] : null,
+    /* stand straight for a moment, do something, carry on exactly as you were */
+    rest38: fit38 && legRig.length ? (fn) => {
+      const was = legs.map((o) => [o, o.position.clone(), o.quaternion.clone()]);
+      for (const L2 of legRig) setLeg(L2, 0, 0);
+      fit38();
+      try {
+        return fn();
+      } finally {
+        for (const [o, p, q] of was) o.position.copy(p), o.quaternion.copy(q);
+        fit38();
+      }
+    } : null,
     head,
     hatP: HATP,
     hatS: hairG.scale.clone(),
@@ -13343,6 +13401,7 @@ function buildDriver(look, opts = {}) {
       OWN_RIGS.delete(this);
       if (real && real.own) for (const x of real.own) x.dispose();
       for (const x of baked) x.dispose();
+      if (fit38) for (const x of fit38.geo) x.dispose();
       personDrop(this);
     }
   };
@@ -15792,6 +15851,7 @@ function gearGeos(c, D) {
     g.computeVertexNormals();
     add5(g, q, 0, y, -4e-3, 0, 0, 0, [1, 1, 1.08]);
   };
+  folkGear(c.kit, a, b, c, hs, K9);
   switch (c.kit) {
     case "crown":
       K9.m = 1;
@@ -16443,6 +16503,7 @@ function gearGeos(c, D) {
     case "turban":
       for (let i = 0; i < 6; i++) tor(0.092 - i * i * 21e-4, 0.026 - i * 1e-3, i & 1 ? dim(a, 0.88) : a, 0, 0.072 + i * 0.019, -6e-3, PI2 + (i & 1 ? 0.14 : -0.12), i & 1 ? 0.1 : -0.1, 0, [hs, 1.12 * hs, 1.05]);
       dome(0.085, a, 0, 0.115, -6e-3, [hs, 0.75, 1.08 * hs]);
+      if (c.plain) break;
       K9.m = 1;
       cyl(0.016, 0.016, 8e-3, gold, 0, 0.1, 0.123 * hs, PI2);
       sph(0.0105, b, 0, 0.1, 0.13 * hs, [1, 1, 0.7], 10);
@@ -17558,6 +17619,726 @@ function gearWear(par, c, D, x = 0, y = 0, z = 0) {
   if (c.br) out.push(...brandWear9(par, c, D, x, y, z));
   return out;
 }
+/* ---------- what people wear around the world: whole garments the shops don't sell, for the people who live there. One line each:
+   id | slot | type | colour | print | second colour | anything else. A "gown" hangs from the waist (or higher) down as far as l says and is
+   fitted round both legs every time they move, so nothing pokes through walking or sitting down ---------- */
+function folkCloth() {
+  const O2 = {};
+  for (const l of `
+kimf1|top|longtee|#f3c8d4|floral|#ffffff|V=#ffffff;obi=#7a1f3a;big=1;bell=2.1;g=.97
+kimf2|top|longtee|#23406e|wave|#e9f3ff|V=#f6e9d2;obi=#c8261d;big=1;bell=2.1;g=.97
+kimf3|top|longtee|#6a2f5a|asan|#e8c8dc|V=#ffffff;obi=#e8c84a;big=1;bell=2.1;g=.97
+kimf4|top|longtee|#2f6a5a|floral|#ffffff|V=#f6e9d2;obi=#e8a24a;big=1;bell=2.1;g=.97
+yukf1|top|longtee|#f7f4ea|asan|#3a5a9a|V=#3a5a9a;obi=#e5506a;big=1;bell=1.8;g=.92
+yukm1|top|longtee|#22305a|vstr|#3a4c80|V=#e9e6dc;obi=#17181b;bell=1.8;g=.95
+yukm2|top|longtee|#3a3f46|||V=#e9e6dc;obi=#8a7a5c;bell=1.8;g=.95
+yukm3|top|longtee|#2f4a3a|asan|#4a6a56|V=#e9e6dc;obi=#c9b48a;bell=1.8;g=.95
+hanf1|top|longtee|#fbf3ea|||V=#ffffff;tie=#c8261d;bell=1.7;hi=1;g=.99;fl=.17;gc=#d9507a
+hanf2|top|longtee|#ffe08a|||V=#ffffff;tie=#7a1f3a;bell=1.7;hi=1;g=.99;fl=.17;gc=#2f6fb0
+hanf3|top|longtee|#cfe6d8|||V=#ffffff;tie=#7a4fc9;bell=1.7;hi=1;g=.99;fl=.17;gc=#8a5fc0
+hanm1|top|longtee|#dfe8f0|||V=#ffffff;tie=#22335f;bell=1.6;g=.12;fl=.03
+hanm2|top|longtee|#e8d8b8|||V=#ffffff;tie=#6a2f3a;bell=1.6;g=.12;fl=.03
+aod1|top|longtee|#fbfbfa|||nk=1;g=.93;sl=1
+aod2|top|longtee|#c8263a|floral||nk=1;g=.93;sl=1
+aod3|top|longtee|#8fc7ee|butt|#ffffff|nk=1;g=.93;sl=1
+aod4|top|longtee|#e8a8bc|butt|#ffffff|nk=1;g=.93;sl=1
+qip1|top|tee|#a3162a|butt|#e8c84a|nk=1;di=#e8c84a;g=.6;sl=.5
+qip2|top|tee|#1f5a4a|floral||nk=1;di=#e8d8a0;g=.6;sl=.5
+qip3|top|tee|#22306a|butt|#b9c4ee|nk=1;di=#dfe6ee;g=.6;sl=.5
+tang1|top|longtee|#7a1622|butt|#c9a24a|nk=1;frog=#e8c84a;g=.1
+tang2|top|longtee|#1b1c20|butt|#3a3d44|nk=1;frog=#c9a24a;g=.1
+deel1|top|longtee|#1f4f8a|butt|#e8c84a|nk=1;di=#e8c84a;obi=#e8a22a;bell=1.15;g=.74;fl=.05
+deel2|top|longtee|#7a1f2a|butt|#e8c84a|nk=1;di=#e8c84a;obi=#2f9e5a;bell=1.15;g=.74;fl=.05
+deel3|top|longtee|#5a4632|||nk=1;di=#c9a24a;obi=#c8703a;bell=1.15;g=.74;fl=.05
+kur1|top|longtee|#fbf7ee|||nk=1;plk=#e8dcc0;g=.42;sl=.6
+kur2|top|longtee|#e8a24a|||nk=1;plk=#c97f2a;g=.42;sl=.6
+kur3|top|longtee|#5f86b8|||nk=1;plk=#4a6f9f;g=.42;sl=.6
+kur4|top|longtee|#7a2f3a|||nk=1;plk=#c9a24a;g=.42;sl=.6
+kur5|top|longtee|#8a9a78|||nk=1;plk=#74845f;g=.42;sl=.6
+kur6|top|longtee|#4a5058|||nk=1;plk=#3a3f46;g=.48;sl=.6
+kam1|top|longtee|#d9408a|floral||emb=#e8c84a;g=.5;fl=.03;sl=.6
+kam2|top|longtee|#12908a|paisley|#ffe0a0|emb=#e8c84a;g=.5;fl=.03;sl=.6
+kam3|top|longtee|#e8b83a|butt|#c8261d|emb=#c8261d;g=.5;fl=.03;sl=.6
+kam4|top|longtee|#6a3fa0|butt|#e8c84a|emb=#e8c84a;g=.5;fl=.03;sl=.6
+kam5|top|longtee|#f0e6d8|floral||emb=#b0402a;g=.5;fl=.03;sl=.6
+sari1|top|tee|#7a1f3a|||g=.99;fl=.05;gc=#c8263a;gp=butt;g2=#e8c84a;tr=#e8b83a;pal=1
+sari2|top|tee|#0f4a3a|||g=.99;fl=.05;gc=#12907a;gp=butt;g2=#ffe0a0;tr=#e8b83a;pal=1
+sari3|top|tee|#e8a24a|||g=.99;fl=.05;gc=#3f5fc0;gp=butt;g2=#e8c84a;tr=#e8b83a;pal=1
+sari4|top|tee|#5a2f1a|||g=.99;fl=.05;gc=#e8943a;gp=paisley;g2=#7a1f2a;tr=#7a1f2a;pal=1
+sari5|top|tee|#2a1f4a|||g=.99;fl=.05;gc=#a85ac0;gp=floral;tr=#e8c84a;pal=1
+sari6|top|tee|#c8261d|||g=.99;fl=.05;gc=#fbf7ee;gp=;tr=#c8261d;pal=1
+thob1|top|longtee|#fbfbf8|||nk=1;plk=#eceae2;g=.98;fl=.02
+thob2|top|longtee|#f1e8d4|||nk=1;plk=#e2d6bc;g=.98;fl=.02
+thob3|top|longtee|#c3c8cf|||nk=1;plk=#aeb4bc;g=.98;fl=.02
+gal1|top|longtee|#8fa4b8|||V=#7a90a4;bell=1.35;g=.96;fl=.05
+gal2|top|longtee|#e2dac6|vstr|#cdc3aa|V=#c9bfa4;bell=1.35;g=.96;fl=.05
+gal3|top|longtee|#6f6250|||V=#5a4e3e;bell=1.35;g=.96;fl=.05
+djel1|top|hoodie|#e9dfc8|vstr|#cdbf9f|plk=#b9a883;bell=1.45;g=.95;fl=.04
+djel2|top|hoodie|#5a4632|vstr|#4a3826|plk=#8a7250;bell=1.45;g=.95;fl=.04
+djel3|top|hoodie|#8a9aa8|||plk=#dfe6ec;bell=1.45;g=.95;fl=.04
+djef1|top|hoodie|#a84a68|||emb=#f3d8a0;bell=1.45;g=.97;fl=.05
+djef2|top|hoodie|#1f7f7a|||emb=#e8d8a0;bell=1.45;g=.97;fl=.05
+abay1|top|longtee|#1a1b1f|||plk=#2c2e34;bell=1.6;g=.99;fl=.06
+abay2|top|longtee|#1a1b1f|||plk=#c9a24a;bell=1.6;g=.99;fl=.06;tr=#c9a24a
+abay3|top|longtee|#5a4a3c|||plk=#7a6650;bell=1.6;g=.99;fl=.06
+abay4|top|longtee|#27324a|||plk=#46557a;bell=1.6;g=.99;fl=.06
+jil1|top|longtee|#6f8590|||g=.97;fl=.07;belt=#5a6d78
+jil2|top|longtee|#97657a|||g=.97;fl=.07;belt=#7a4c60
+jil3|top|longtee|#5a6a54|floral||g=.97;fl=.07;belt=#4a5846
+jil4|top|longtee|#c9aa8a|||g=.97;fl=.07;belt=#a88868
+mant1|top|longtee|#2f3a4a|||plk=#46536a;g=.45;fl=.03
+mant2|top|longtee|#8a4a3a|butt|#e8c89a|plk=#e8c89a;g=.45;fl=.03
+mant3|top|longtee|#3f6a66|||plk=#5a8a84;g=.45;fl=.03
+baju1|top|longtee|#12908a|floral||g=.5;fl=.03
+baju2|top|longtee|#e0a0b4|butt|#ffffff|g=.5;fl=.03
+baju3|top|longtee|#7a5fc0|floral||g=.5;fl=.03
+bat1|top|dshirt|#5a3420|batik|#e8c98a|
+bat2|top|dshirt|#22335f|batik|#dfc08a|
+bat3|top|dshirt|#7a2430|batik|#f0d49a|
+bar1|top|dshirt|#f4eedc|guay|#d8cba8|
+guay1|top|dshirt|#fbfaf6|guay|#d9d6cc|
+guay2|top|dshirt|#cfe0ee|guay|#a9c2d8|
+guay3|top|dshirt|#f0dfc0|guay|#d0b98e|
+vys1|top|longtee|#fbfaf6|stit|#c8261d|emb=#c8261d;g=.07
+vys2|top|longtee|#fbfaf6|stit|#24407a|emb=#24407a;g=.07
+huip1|top|tee|#fbf7ee|otomi||g=.13;fl=.02
+huip2|top|tee|#1b1c20|otomi||g=.13;fl=.02
+huip3|top|tee|#fbf7ee|floral||g=.13;fl=.02
+agb1|top|longtee|#f8f8f4|||emb=#c9a24a;bell=2.9;g=.84;fl=.13
+agb2|top|longtee|#4a78b8|||emb=#f4f1e8;bell=2.9;g=.84;fl=.13
+agb3|top|longtee|#6a2f7a|||emb=#e8c84a;bell=2.9;g=.84;fl=.13
+wax1|top|tee|#e8a020|wax|#1f4f8a|col3=#c8261d;g=.1;fl=.02
+wax2|top|tee|#1f5fa8|wax|#ffc531|col3=#ffffff;g=.1;fl=.02
+wax3|top|tee|#2f8a4a|wax|#17181b|col3=#ffc531;g=.1;fl=.02
+kent1|top|tee|#e8a81f|kente|#c8261d|col3=#1f7a3a;g=.1;fl=.02
+waxd1|top|tee|#e8a020|wax|#1f4f8a|col3=#c8261d;g=.86;fl=.07;belt=#c8261d
+waxd2|top|tee|#c8264a|wax|#ffc531|col3=#17181b;g=.86;fl=.07;belt=#17181b
+waxd3|top|tee|#1f7f7a|wax|#ff8a2a|col3=#ffffff;g=.86;fl=.07;belt=#ff8a2a
+waxd4|top|tee|#5a2f9a|wax|#ffd84a|col3=#ff5f9a;g=.86;fl=.07;belt=#ffd84a
+hab1|top|longtee|#fbfaf5|||emb=#2f9e5a;tr=#c8a02a;g=.95;fl=.07
+hab2|top|longtee|#fbfaf5|||emb=#c8261d;tr=#c8261d;g=.95;fl=.07
+shuk1|top|tank|#c8261d|buff|#1c1c28|g=.55;fl=.02;pal=2
+shuk2|top|tank|#b01f2a|tart|#1c2a5a|col3=#1c1c28;g=.55;fl=.02;pal=2
+ikat1|top|longtee|#f7f4ea|ikat|#c8263a|col3=#1f7f7a;g=.86;fl=.06
+ikat2|top|longtee|#ffd23f|ikat|#7a1f8a|col3=#1f8a5a;g=.86;fl=.06
+dir1|top|tee|#fbfaf6|||bod=#2f6a4a;g=.58;fl=.12;gc=#2f6a4a;ap=#f3b8c8
+dir2|top|tee|#fbfaf6|||bod=#7a1f3a;g=.58;fl=.12;gc=#7a1f3a;ap=#efe6d8
+krf1|top|longtee|#fbfaf6|||bod=#17181b;bemb=1;g=.62;fl=.13;gc=#c8263a;gp=floral;ap=#fbfaf6
+krf2|top|longtee|#fbfaf6|||bod=#17386a;bemb=1;g=.62;fl=.13;gc=#2f6a4a;gp=floral;ap=#fbfaf6
+fla1|top|tee|#c8261d|polka|#ffffff|g=.9;fl=.13;tr=#17181b
+shw1|top|tee|#7a2f1f|butt|#f3e0c0|g=.72;fl=.08;belt=#5a2016
+shw2|top|tee|#1f3f7a|butt|#ffffff|g=.72;fl=.08;belt=#162f5c
+mexd1|top|tee|#fbf7ee|otomi||g=.8;fl=.08
+krv1|outer|vest|#17386a|||nohv=1;btn=#e8b83a
+nehr1|outer|vest|#4a3626|||nohv=1;btn=#c9a24a
+nehr2|outer|vest|#22252b|||nohv=1;btn=#5a5f68
+trac1|outer|jacket|#17181b|||zip=1;rib=#ffffff
+trac2|outer|jacket|#22407a|||zip=1;rib=#ffffff
+shal1|bottom|pants|#f7f3ea|||wide=1.3
+shal2|bottom|pants|#cfc6b4|||wide=1.3
+shal3|bottom|pants|#2f3642|||wide=1.3
+shal4|bottom|pants|#e8b83a|||wide=1.22
+shal5|bottom|pants|#c8406a|||wide=1.22
+aodp|bottom|pants|#fbfbfa|||wide=1.25
+krp1|bottom|pants|#c8303a|vstr|#fbfaf6|
+lun1|bottom|maxi|#fbf7ee|||g=.95;tr=#c9a24a
+lun2|bottom|maxi|#2f5a48|tart|#1a2a18|col3=#e8d28a;g=.93
+lun3|bottom|maxi|#7a2f3a|tart|#2a1420|col3=#e8c8a0;g=.93
+lun4|bottom|maxi|#3a5a9a|batik|#f0e6d0|g=.95
+lun5|bottom|maxi|#c8407a|butt|#e8c84a|g=.97;tr=#e8b83a
+lun6|bottom|maxi|#5a3420|batik|#e8c98a|g=.95
+bajs1|bottom|maxi|#0f7a74|||g=.98
+bajs2|bottom|maxi|#c98a9e|||g=.98
+bajs3|bottom|maxi|#6a50aa|||g=.98
+mxgrn|bottom|maxi|#4a5f4a|||g=.9;fl=.08
+mxnvy|bottom|maxi|#26334f|||g=.9;fl=.08
+mxrst|bottom|maxi|#9a5a3a|||g=.9;fl=.08
+mxgry|bottom|maxi|#5f646c|||g=.9;fl=.08
+lava1|bottom|maxi|#17386a|||g=.55
+lava2|bottom|maxi|#c8261d|floral||g=.55
+lava3|bottom|maxi|#1f7f7a|hawaii||g=.6
+mexs1|bottom|maxi|#17181b|ribn||g=.95;fl=.17;tr=#e8a22a
+mexs2|bottom|maxi|#c8261d|ribn||g=.95;fl=.17;tr=#ffffff
+mexs3|bottom|maxi|#fbf7ee|ribn||g=.95;fl=.17;tr=#c8261d
+poll1|bottom|maxi|#c8263a|||g=.6;fl=.21;tr=#e8b83a
+poll2|bottom|maxi|#2f5fb0|||g=.6;fl=.21;tr=#ff8ac0
+poll3|bottom|maxi|#8a2f7a|||g=.6;fl=.21;tr=#5ee0c0
+poll4|bottom|maxi|#1f7a4a|||g=.6;fl=.21;tr=#ffd23f
+led1|bottom|shorts|#6b4424|||
+bare|bottom|shorts|#2b2d33|||
+palm|hat|cowboy|#e6d3a0|||
+akub|hat|cowboy|#6f5338|||
+bcow|hat|cowboy|#22232a|||
+wcow|hat|cowboy|#efe8d8|||
+pako|hat|beret|#8a7a60|||
+boin|hat|beret|#1b2238|||
+nonla|hat|gear|#e8d6a4||#b99a5a|kit=nonla
+chul1|hat|gear|#c8261d||#ffd23f|kit=chullo;c3=#1f7f7a
+chul2|hat|gear|#5a3a7a||#ff8a2a|kit=chullo;c3=#f4f1e8
+chul3|hat|gear|#8a6a48||#f4f1e8|kit=chullo;c3=#17181b
+ghut1|hat|gear|#fbfbf8||#fbfbf8|kit=ghutra
+ghut2|hat|gear|#f7f1ec||#c8303a|kit=ghutra
+kufi1|hat|gear|#fbfaf6||#dcd8cc|kit=kufi
+kufi2|hat|gear|#17181b||#c9a24a|kit=kufi
+kufi3|hat|gear|#7a2f1f||#e8c84a|kit=kufi
+songk|hat|gear|#141518||#141518|kit=kufi;tall=1
+topi|hat|gear|#c8707a||#f1e6d0|kit=kufi;tall=1
+dopp|hat|gear|#17181b||#fbfaf6|kit=kufi;sq=1
+kipp1|hat|gear|#1b1c20||#8fa8d8|kit=kippah;light=1
+kipp2|hat|gear|#22407a||#ffffff|kit=kippah;light=1
+gele1|hat|gear|#e8a22a||#c8261d|kit=gele
+gele2|hat|gear|#7a2f9a||#e8c84a|kit=gele
+gele3|hat|gear|#1f7f7a||#e8dca0|kit=gele
+gele4|hat|gear|#c8264a||#ffc531|kit=gele
+kerc1|mask|balaclava|#b8242a|||holes=9;ker=1;camo=#f3d9a0/#2f6a4a/#e88a9a
+kerc2|mask|balaclava|#3a5a7a|||holes=9;ker=1;camo=#e8e4d8/#c8506a/#8fb0d0
+kerc3|mask|balaclava|#e9e2d0|||holes=9;ker=1;camo=#a8506a/#6a8a5a/#d9a24a
+tam1|hat|gear|#17181b||#e8b83a|kit=tam
+alp1|hat|gear|#3f5a3a||#2a3a26|kit=alpine
+turb1|hat|gear|#ef8a1f||#ef8a1f|kit=turban;plain=1
+turb2|hat|gear|#22335f||#22335f|kit=turban;plain=1
+turb3|hat|gear|#7a1f2a||#7a1f2a|kit=turban;plain=1
+turb4|hat|gear|#f4f1e8||#f4f1e8|kit=turban;plain=1
+turb5|hat|gear|#1b1c20||#1b1c20|kit=turban;plain=1
+turb6|hat|gear|#c8264a||#c8264a|kit=turban;plain=1
+sombr|hat|gear|#e0c88e||#8a5a2a|kit=sombrero
+hij1|mask|balaclava|#1b1c20|||holes=9;drape=1
+hij2|mask|balaclava|#e8dcc8|||holes=9;drape=1
+hij3|mask|balaclava|#d9a0ac|||holes=9;drape=1
+hij4|mask|balaclava|#8f98a2|||holes=9;drape=1
+hij5|mask|balaclava|#2f3f5f|||holes=9;drape=1
+hij6|mask|balaclava|#7a8a68|||holes=9;drape=1
+hij7|mask|balaclava|#f6f4ee|||holes=9;drape=1
+hij8|mask|balaclava|#8a5a4a|||holes=9;drape=1
+ponc1|acc|drape|#c8261d|salt||sh=p
+ponc2|acc|drape|#8a6a48|andes|#f1e6d0|sh=p
+ponc3|acc|drape|#7d8590|andes|#e8e4da|sh=p
+ponc4|acc|drape|#1f4f8a|salt||sh=p
+blan1|acc|drape|#1f3f7a|andes|#ffc531|sh=p
+shaw1|acc|drape|#7a1f3a|floral||sh=s
+shaw2|acc|drape|#12808a|vstr|#e8dca0|sh=s
+shaw3|acc|drape|#1b1c20|floral||sh=s
+shaw4|acc|drape|#c8506a|andes|#ffe0a0|sh=s
+dup1|acc|dup|#f3a0b8|butt|#e8c84a|
+dup2|acc|dup|#ffe08a|butt|#c8261d|
+dup3|acc|dup|#fbf7ee|butt|#c9a24a|
+dup4|acc|dup|#8fd8cf|butt|#ffffff|
+dup5|acc|dup|#c8262a|butt|#e8c84a|
+bead|acc|gear|#c8261d||#c8261d|kit=pearls
+coral|acc|gear|#e0562a||#e8c84a|kit=beads
+brac|acc|brace|#5a3a20|||
+geta|shoes|shoes|#b98a52|||kind=flop;acc=#17181b
+zori|shoes|shoes|#d9c49a|||kind=flop;acc=#c8261d
+sand|shoes|shoes|#7a4a26|||kind=slide;acc=#5a3318;lace=#7a4a26
+juti|shoes|shoes|#a8742a|||kind=ballet;acc=#e8c84a;sole=#5a3a18
+hblk|shoes|shoes|#17181b|||kind=ballet;acc=#17181b;sole=#17181b`.trim().split("\n")) {
+    const [id, slot, type, col3, pat, c2, x = ""] = l.split("|"), c = { id: "rg_" + id, slot, type, col: col3, name: id, rg: 1 };
+    if (pat) c.pat = pat;
+    if (c2) c.col2 = c2;
+    for (const q of x.split(";")) if (q) {
+      const [k, v] = q.split("=");
+      c[k] = v !== "" && !isNaN(+v) ? +v : v;
+    }
+    O2[c.id] = c;
+  }
+  for (const c of Object.values(O2)) if (c.camo) c.camo = c.camo.split("/");
+  /* a gown or a trim in other cloth than the top */
+  for (const c of Object.values({ ...O2 })) {
+    if (c.gc) c.gM = { id: c.id + "_g", slot: "x", type: "tee", col: c.gc, pat: c.gp || "", col2: c.g2 || "#ffffff" };
+    if (c.emb) c.eM = { id: "rg_e" + c.emb, slot: "x", type: "tee", col: c.emb, pat: "embr", col2: c.col };
+    if (c.bemb) c.bM = { id: c.id + "_b", slot: "x", type: "tee", col: c.bod, pat: "otomi" };
+  }
+  return O2;
+}
+/* the prints that go with them. Same deal as wardPat: paint a 256 tile, give back how often it repeats */
+function folkPat(pat, x, N, c, R5) {
+  const b = c.col2 || "#ffffff", d = c.col3 || "#ffffff", F3 = (q, ...r) => {
+    x.fillStyle = q;
+    x.fillRect(...r);
+  }, dot = (q, X, Y2, r, r2 = r, a = 0) => {
+    x.fillStyle = q;
+    x.beginPath();
+    x.ellipse(X, Y2, r, r2, a, 0, 7);
+    x.fill();
+  }, ln = (q, w2, ...p) => {
+    x.strokeStyle = q;
+    x.lineWidth = w2;
+    x.beginPath();
+    for (let i = 0; i < p.length; i += 2) x[i ? "lineTo" : "moveTo"](p[i], p[i + 1]);
+    x.stroke();
+  };
+  switch (pat) {
+    case "asan":
+      /* hemp leaf: six-pointed stars of fine lines */
+      for (let j = -1; j < 5; j++) for (let i = -1; i < 5; i++) {
+        const X = i * 64 + (j & 1 ? 32 : 0), Y2 = j * 64;
+        for (let k = 0; k < 6; k++) {
+          const a = k * Math.PI / 3 + Math.PI / 6, e = a + Math.PI / 6, f = a - Math.PI / 6;
+          ln(b, 2.4, X, Y2, X + Math.cos(a) * 36, Y2 + Math.sin(a) * 36, X + Math.cos(e) * 20, Y2 + Math.sin(e) * 20);
+          ln(b, 2.4, X + Math.cos(a) * 36, Y2 + Math.sin(a) * 36, X + Math.cos(f) * 20, Y2 + Math.sin(f) * 20);
+        }
+      }
+      return 2;
+    case "butt":
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
+        const X = i * 42.67 + (j & 1 ? 32 : 11), Y2 = j * 42.67 + 20;
+        dot(b, X, Y2, 3, 7);
+        for (const s of [-1, 1]) dot(b, X + s * 5, Y2 + 2, 2.2, 5.5, s * 0.7);
+        dot(b, X, Y2 + 9, 1.8);
+      }
+      return 2;
+    case "otomi":
+      /* big stitched flowers and leaves, the Mexican (and, on black, the Polish) way */
+      for (let i = 0; i < 26; i++) {
+        const X = R5() * N, Y2 = R5() * N, r = 13 + R5() * 12, q = ["#e5286a", "#ff7a1a", "#2f6fd1", "#ffc531", "#8a3fc0", "#c8261d"][i % 6];
+        for (const ox of [0, N, -N]) for (const oy of [0, N, -N]) {
+          for (let k = 0; k < 3; k++) dot(k & 1 ? "#2f9e5a" : "#1f7a4a", X + ox + Math.cos(k * 2.1 + i) * r * 1.5, Y2 + oy + Math.sin(k * 2.1 + i) * r * 1.5, r * 0.75, r * 0.28, k * 2.1 + i);
+          for (let k = 0; k < 7; k++) dot(q, X + ox + Math.cos(k * 0.898) * r * 0.62, Y2 + oy + Math.sin(k * 0.898) * r * 0.62, r * 0.42, r * 0.3, k * 0.898);
+          dot("#ffe14a", X + ox, Y2 + oy, r * 0.27);
+        }
+      }
+      return 1;
+    case "salt": {
+      const C2 = ["#1f7a4a", "#ffc531", "#17181b", "#ffffff", "#1f5fb0", "#ff7a1a", "#e5286a"];
+      let y = 0;
+      for (let i = 0; y < N; i++) {
+        const h = 4 + (i * 7 % 5) * 3;
+        if (i % 4) F3(C2[(i * 5) % 7], 0, y, N, h);
+        y += h;
+      }
+      for (let i = 0; i < 4; i++) for (let k = 0; k < 5; k++) F3(C2[(k * 2 + 1) % 7], i * 64 + 32 - (26 - k * 5), 118 + k * 5, (26 - k * 5) * 2, 5), F3(C2[(k * 2 + 1) % 7], i * 64 + 32 - (26 - k * 5), 113 - k * 5, (26 - k * 5) * 2, 5);
+      return 1;
+    }
+    case "andes":
+      for (let y = 0; y < N; y += 64) {
+        F3(b, 0, y + 6, N, 3);
+        F3(b, 0, y + 50, N, 3);
+        F3("#c8261d", 0, y + 12, N, 5);
+        F3("#1f7f7a", 0, y + 42, N, 5);
+        for (let i = 0; i < 8; i++) for (let k = 0; k < 4; k++) F3(k & 1 ? "#ffc531" : b, i * 32 + 16 - (12 - k * 3), y + 29 - k * 2.4, (12 - k * 3) * 2, 2.4), F3(k & 1 ? "#ffc531" : b, i * 32 + 16 - (12 - k * 3), y + 29 + k * 2.4, (12 - k * 3) * 2, 2.4);
+      }
+      return 1;
+    case "wax":
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const X = i * 64 + (j & 1 ? 32 : 0), Y2 = j * 64 + 32;
+        for (const ox of [0, N]) {
+          for (let k = 0; k < 14; k++) dot(b, X + ox + Math.cos(k * 0.449) * 25, Y2 + Math.sin(k * 0.449) * 25, 6, 3.4, k * 0.449);
+          dot(b, X + ox, Y2, 17);
+          dot(d, X + ox, Y2, 12.5);
+          dot(c.col, X + ox, Y2, 8);
+          dot(b, X + ox, Y2, 3.6);
+        }
+      }
+      return 2;
+    case "kente":
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+        const X = i * 32, Y2 = j * 32, q = [c.col, b, d, "#17181b"];
+        F3(q[(i + j) & 3], X, Y2, 32, 32);
+        if ((i + j) & 1) for (let k = 0; k < 4; k++) F3(q[(i + j + 2) & 3], X, Y2 + k * 8, 32, 4);
+        else for (let k = 0; k < 4; k++) F3(q[(i + j + 1) & 3], X + 4 + k * 3.4, Y2 + 4 + k * 3.4, 24 - k * 6.8, 3);
+      }
+      return 2;
+    case "ikat":
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+        const X = i * 64 + 32, Y2 = j * 128 + (i & 1 ? 0 : 64);
+        for (const oy of [0, N, -N]) for (const [q, r] of [[b, 30], [d, 21], [c.col, 13], [b, 7]]) {
+          x.fillStyle = q;
+          x.beginPath();
+          for (let k = 0; k <= 24; k++) {
+            const a = k / 24 * 6.283, z = 1 + 0.12 * Math.sin(k * 5);
+            x.lineTo(X + Math.cos(a) * r * 0.9 * z, Y2 + oy + Math.sin(a) * r * 1.8 * z);
+          }
+          x.fill();
+        }
+      }
+      return 1;
+    case "batik":
+      for (let i = -8; i < 10; i++) {
+        const X = i * 32;
+        ln(b, 4, X, 0, X + N, N);
+        for (let k = 0; k < 9; k++) dot(b, X + k * 30 + 16, k * 30 + 4, 8, 4, 0.2), dot("#1b120c", X + k * 30 + 16, k * 30 + 4, 3.4, 1.6, 0.2);
+      }
+      return 2;
+    case "guay":
+      for (const X of [84, 172]) {
+        for (let k = -3; k < 4; k++) F3(b, X + k * 4, 0, 1.6, N);
+        for (let y = 6; y < N; y += 22) F3(b, X - 13, y, 26, 2);
+      }
+      return 1;
+    case "stit":
+      /* a stitched band round the middle of the sleeve and the hem */
+      for (const y of [214]) for (let i = 0; i < 16; i++) {
+        const X = i * 16;
+        for (const [a, e] of [[8, 0], [4, 4], [12, 4], [0, 8], [8, 8], [4, 12], [12, 12], [8, 16]]) F3(b, X + a, y + e, 4, 4);
+      }
+      F3(b, 0, 206, N, 2.5);
+      F3(b, 0, 238, N, 2.5);
+      return 1;
+    case "embr":
+      /* close needlework in one colour on the garment's own */
+      F3(b, 0, 0, N, N);
+      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) if ((i + j) & 1) dot(c.col, i * 16 + 8, j * 16 + 8, 7, 7);
+      else F3(c.col, i * 16 + 3, j * 16 + 3, 10, 10);
+      return 6;
+    case "ribn":
+      for (const [y, q] of [[20, "#ffc531"], [34, "#1f8a5a"], [48, "#ff5f9a"], [150, "#2f8fe0"], [164, "#ff7a1a"], [178, "#ffffff"]]) F3(q, 0, y, N, 7);
+      return 1;
+  }
+  return 0;
+}
+/* fits all that round one person. C: what buildDriver knows about them */
+function folkDress(C) {
+  const { add2, WR, BD, F3, opts, g, legs, arms, topParts, pantParts, tsy, tRot, hipY, hipW, legR, L1, ribbon, stick, frontAt, top, pants, hemY, sw, bv, BK, frontZ2, backZ2, L } = C, T = WR.top || {}, B2 = WR.bottom || {};
+  const D9 = (m, k) => k.dm9 || (k.dm9 = Object.assign(m.clone(), { side: THREE12.DoubleSide }));
+  const sol = (c) => mat3(c, { roughness: 0.85 }), outP = WR.outer ? 0.016 : 0;
+  let live = null;
+  /* wide trousers */
+  if (B2.wide) for (const o of legs) if (o !== legs[2] && o !== legs[5]) o.scale.x *= B2.wide, o.scale.z *= B2.wide;
+  /* a band of cloth round the body between two heights */
+  const wrap = (id, y0, y1, lift, m) => {
+    const o = add2(shapeOf(["wrap38", id, BD.key, tsy.toFixed(3), tRot, y0, y1, lift].join("|"), () => {
+      const P = [], U3 = [], I = [], NA = 40, NR = 5;
+      for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) {
+        const y = y0 + (y1 - y0) * j / NR, q = torsoAt(BD, Math.max(-0.44, y)), a = i / NA * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), e = lift * (j === 0 || j === NR ? 0.6 : 1), X = Math.sign(s) * Math.abs(s) ** 0.88 * (q[0] + e);
+        let z = c > 0 ? Math.abs(c) ** 0.88 * (q[1] + e) : -(Math.abs(c) ** 0.88) * (q[2] + e);
+        if (c > 0 && F3) z += (frontAt(X * 0.9, -0.2 + y * tsy) + 0.06 - q[1] > 0 ? Math.max(0, frontAt(0, -0.2 + y * tsy) + 0.06 - q[1]) : 0) * c;
+        P.push(X, -0.2 + y * tsy, -0.06 + z);
+        U3.push(i / NA * 1, y / 0.45);
+      }
+      for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) {
+        const a = j * (NA + 1) + i, b = a + NA + 1;
+        I.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+      const G4 = new THREE12.BufferGeometry();
+      G4.setAttribute("position", new THREE12.Float32BufferAttribute(P, 3));
+      G4.setAttribute("uv", new THREE12.Float32BufferAttribute(U3, 2));
+      G4.setIndex(I);
+      G4.computeVertexNormals();
+      return G4;
+    }), m, 0, 0, 0);
+    topParts.push(o);
+    return o;
+  };
+  if (!opts.undress && T.rg) {
+    const KX = 1.012, KZ = 1.02, lf = (F3 ? 0.01 : 6e-3) + (WR.outer ? -5e-3 : 0), y9 = (v) => -0.2 + v * tsy;
+    if (T.nk) {
+      /* a stand-up collar */
+      topParts.push(add2(geo2("mand38", () => new THREE12.CylinderGeometry(0.0605, 0.067, 0.036, 22, 1, true)), D9(T.nk && T.di ? sol(T.di) : top, T.di ? T.nkm || (T.nkm = {}) : T), 0, -0.156, -0.046));
+    }
+    if (T.V && !WR.outer) for (const [s, k] of [[-1, 0], [1, 3e-3]]) {
+      ribbon("vw" + s, sol(T.V), s * 0.05, -0.178, -s * 0.012, y9(-0.215), 0.018, KX, KZ, lf + k);
+      ribbon("vo" + s, T.V === "#ffffff" || T.g > 0.3 ? top : sol(T.V), s * 0.066, -0.181, -s * 2e-3, y9(-0.23), 0.026, KX, KZ, lf + 3e-3 + k);
+    }
+    if (T.plk && !WR.outer) {
+      ribbon("pk", sol(T.plk), 0, -0.186, 0, y9(T.g > 0.9 ? -0.43 : -0.22), 0.026, KX, KZ, lf);
+      for (let i = 0; i < 4; i++) stick(geo2("btn", () => new THREE12.CylinderGeometry(5.5e-3, 5.5e-3, 3e-3, 10).rotateX(Math.PI / 2)), sol("#e9e6dc"), 0, -0.22 - i * 0.045, [topParts[0]], lf + 3e-3).scale.setScalar(0.7);
+    }
+    if (T.eM && !WR.outer) {
+      const em = clothMat(T.eM);
+      ribbon("em", em, 0, -0.186, 0, y9(T.g > 0.7 ? -0.3 : -0.2), T.bell > 2 ? 0.1 : 0.058, KX, KZ, lf);
+    }
+    if (T.di && !WR.outer) {
+      ribbon("di", sol(T.di), 0, -0.18, 0.085, y9(-0.09), 9e-3, KX, KZ, lf);
+      ribbon("dj", sol(T.di), 0.085, y9(-0.09), 0.1, y9(-0.3), 9e-3, KX, KZ, lf);
+    }
+    if (T.frog && !WR.outer) for (let i = 0; i < 5; i++) stick(geo2("frog38", () => new THREE12.BoxGeometry(0.06, 7e-3, 5e-3)), sol(T.frog), 0, -0.215 - i * 0.058, [topParts[0]], lf + 1e-3);
+    if (T.obi && !WR.outer) {
+      wrap("obi" + (T.big || 0), T.big ? -0.21 : -0.335, T.big ? -0.36 : -0.385, 0.017, sol(T.obi));
+      if (T.big) {
+        /* the cord round it and the bow at the back */
+        wrap("obic", -0.278, -0.292, 0.021, sol("#f4efe0"));
+        const bz = backZ2 - 0.045;
+        topParts.push(add2(geo2("obib", () => new THREE12.BoxGeometry(0.15, 0.13, 0.055, 1, 1, 1)), sol(T.obi), 0, y9(-0.27), bz));
+      }
+    }
+    if (T.belt && !WR.outer) wrap("belt", -0.325, -0.35, 0.012, sol(T.belt));
+    if (T.tie && !WR.outer) for (const s of [-1, 1]) stick(geo2("goreum" + s, () => new THREE12.BoxGeometry(0.022, s > 0 ? 0.3 : 0.24, 4e-3)), sol(T.tie), 0.012 + s * 0.014, s > 0 ? -0.42 : -0.39, [topParts[0]], F3 ? 0.03 : 0.022).rotation.z = s * 0.05;
+    if (T.bod) {
+      wrap("bod", -0.14, -0.4, 0.011, T.bM ? clothMat(T.bM) : sol(T.bod));
+      for (const s of [-1, 1]) ribbon("bs" + s, T.bM ? clothMat(T.bM) : sol(T.bod), s * 0.085, -0.18, s * 0.075, y9(-0.16), 0.034, KX, KZ, lf);
+      if (!T.bM) for (let i = 0; i < 4; i++) stick(geo2("lace38", () => new THREE12.BoxGeometry(0.05, 4e-3, 4e-3)), sol("#e8dcc0"), 0, y9(-0.19 - i * 0.045), [topParts[0]], F3 ? 0.03 : 0.02).rotation.z = i & 1 ? 0.35 : -0.35;
+    }
+    /* wide sleeves, riding on the forearm */
+    if (T.bell && !WR.outer) for (const A of arms) {
+      const o = new THREE12.Mesh(geo2("bell" + T.bell, () => {
+        const q = new THREE12.LatheGeometry([[0.98, -0.42], [1 + (T.bell - 1) * 0.35, -0.1], [T.bell * 0.92, 0.25], [T.bell, 0.4]].map(([r, y]) => new THREE12.Vector2(r, y)), 18);
+        /* the wider ones hang down from the wrist */
+        q.computeVertexNormals();
+        return q;
+      }), D9(top, T));
+      o.castShadow = true;
+      A.fo.add(o);
+      topParts.push(o);
+    }
+  }
+  /* things over the shoulders */
+  const A9 = !opts.undress && WR.acc || {};
+  if (A9.type === "drape") {
+    const pon = A9.sh === "p", m = D9(clothMat(A9), A9), th = WR.outer ? 0.03 : 0.012;
+    if (opts.stand || !pon) topParts.push(add2(shapeOf(["drape38", A9.sh, BD.key, sw.toFixed(3), tsy.toFixed(2), th].join("|"), () => {
+      const P = [], U3 = [], I = [], NA = 44, NR = 9, wx = sw + 0.075 + th, fz = frontZ2 + 0.055 + th + (F3 ? 0.012 : 0), bz = -backZ2 + th + 0.01, gap = pon ? 0 : 0.1;
+      for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) {
+        const t2 = j / NR, a = gap + (Math.PI * 2 - gap * 2) * i / NA, s = Math.sin(a), c = Math.cos(a), k = Math.min(1, t2 / 0.42), e = Math.sin(k * Math.PI / 2), dn = Math.max(0, (t2 - 0.42) / 0.58);
+        const len = pon ? 0.2 + 0.17 * Math.abs(c) ** 1.4 : c > 0 ? 0.12 + 0.05 * c : 0.13 + 0.2 * (-c) ** 1.6, w2 = 1 + 0.05 * Math.sin(a * 7) * dn;
+        const RX = (0.066 + (wx - 0.066) * e) * w2, RZ = (c > 0 ? 0.06 + (fz - 0.0) * e : 0.055 + (bz - 0.0) * e) * w2 * (1 + 0.06 * dn);
+        P.push(s * RX, -0.15 - 0.075 * k * k - 0.012 * k - len * dn * (0.85 + 0.15 * tsy), -0.055 + c * RZ);
+        U3.push(i / NA * 2, 1 - t2 * 1.1);
+      }
+      for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) {
+        const a = j * (NA + 1) + i, b = a + NA + 1;
+        I.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+      const G4 = new THREE12.BufferGeometry();
+      G4.setAttribute("position", new THREE12.Float32BufferAttribute(P, 3));
+      G4.setAttribute("uv", new THREE12.Float32BufferAttribute(U3, 2));
+      G4.setIndex(I);
+      G4.computeVertexNormals();
+      return G4;
+    }), m, 0, 0, 0));
+  }
+  if (A9.type === "dup") {
+    /* a long light scarf: low across the front, an end down the back over each shoulder */
+    const m = D9(clothMat(A9), A9);
+    for (const s of [-1, 1]) {
+      ribbon("dp" + s, m, s * 0.105, -0.186, 0, -0.33, 0.075, 1.03, 1.05, 0.012);
+      const o = add2(geo2("dupb", () => {
+        const q = new THREE12.PlaneGeometry(0.095, 0.42, 3, 6), P = q.attributes.position;
+        for (let i = 0; i < P.count; i++) P.setZ(i, -0.012 * Math.cos(P.getX(i) * 60) + 0.03 * Math.max(0, P.getY(i) - 0.12));
+        q.computeVertexNormals();
+        return q;
+      }), m, s * 0.1, -0.385, backZ2 - 0.014);
+      topParts.push(o);
+    }
+  }
+  if (A9.type === "brace") {
+    for (const s of [-1, 1]) ribbon("br" + s, sol(A9.col), s * 0.075, -0.182, s * 0.07, hemY + 0.02, 0.024, 1.02, 1.03, 8e-3);
+    stick(geo2("brx", () => new THREE12.BoxGeometry(0.15, 0.03, 6e-3)), sol(A9.col), 0, -0.31, [topParts[0]], F3 ? 0.02 : 0.014);
+  }
+  if (T.pal && !opts.undress) {
+    /* the loose end of a sari (or a shuka): up across the chest, over one shoulder, down the back */
+    const m = T.gM ? D9(clothMat(T.gM), T.gM) : D9(top, T), W3 = T.pal === 2 ? 0.15 : 0.13;
+    for (let i = 0; i < 2; i++) ribbon("pal" + i + T.pal, m, 0.1 - i * 0.03, -0.2 - 0.41 * tsy + i * 0.02, -0.098, -0.183, W3, 1.03, 1.05, (F3 ? 0.013 : 9e-3) + i * 4e-3);
+    if (T.tr) ribbon("palt", sol(T.tr), 0.1 + 0.05, -0.2 - 0.36 * tsy, -0.062, -0.19, 0.012, 1.03, 1.05, 0.02);
+    topParts.push(add2(geo2("palb" + T.pal, () => {
+      const q = new THREE12.PlaneGeometry(0.16, 0.6, 5, 10), P = q.attributes.position;
+      for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) * (0.75 + 0.35 * (0.3 - P.getY(i)) / 0.6), P.getY(i), 7e-3 * Math.cos(P.getX(i) * 90) + 0.04 * Math.max(0, P.getY(i) - 0.2) * 5 - 0.035 * (0.3 - P.getY(i)));
+      q.computeVertexNormals();
+      return q;
+    }), m, -0.1, -0.475, backZ2 - 0.022));
+  }
+  /* what hangs down */
+  const Q3 = [];
+  if (T.rg && T.g) Q3.push([T, T.gM ? clothMat(T.gM) : top, T.gM || T, topParts]);
+  if (B2.type === "maxi" || B2.type === "skirt" && opts.crowd) Q3.push([B2, pants, B2, pantParts]);
+  if (!Q3.length || opts.undress || !opts.stand) return null;
+  const hw = ((F3 ? 0.09 : 0.084) * (1 + 0.2 * bv("hipW") + 0.08 * BK + 0.16 * BD.fat) * (0.6 + 0.4 * legR) + 0.09 * legR) * 1.02, dq = torsoAt(BD, -0.42), dp = Math.max((dq[1] + dq[2]) / 2 * 1.04, 0.088 * legR + 0.035), fits = [], slim = !!Q3.find((q) => q[0] === B2) && Q3.length < 2 || !B2.type;
+  for (const [c, m, own, list] of Q3) {
+    const both = Q3.length > 1 && c === T, out = (both ? 0.02 : 8e-3) + (c === T ? outP * 0 : 0), G5 = c.g ?? (c.type === "skirt" ? 0.34 : 0.88), fl = c.fl ?? (c.rg ? 0.02 : c.type === "skirt" ? 0.045 : 0.1), y0 = c === T ? -0.2 + (c.hi ? -0.12 : c.bod ? -0.385 : -0.36) * tsy : -0.2 - 0.4 * tsy, d0 = y0 - hipY, end = d0 + G5 * 2 * L1 * (c === T && c.g < 0.2 ? 1.1 : 1);
+    if (G5 > 0.3 && !(c.sl > 0.55)) C.seatM.visible = false, C.seatM.userData.off = 1;
+    if (G5 >= 0.8 && !c.sl) for (const i of [0, 3]) legs[i].visible = false;
+    const piece = (mt, a0, a1, s0, s1, NA, NR, lift, slit) => {
+      const n = (NA + 1) * (NR + 1), q = new THREE12.BufferGeometry(), P = new Float32Array(n * 3), U3 = new Float32Array(n * 2), I = [];
+      for (let j = 0, k = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) U3[k++] = (a0 + (a1 - a0) * i / NA) / 6.2832 * 1.15, U3[k++] = 1 - (s0 + (s1 - s0) * j / NR) / 0.46;
+      for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) {
+        const am = a0 + (a1 - a0) * (i + 0.5) / NA, dm = s0 + (s1 - s0) * (j + 0.5) / NR;
+        /* open up the sides from the hip */
+        if (slit && dm > d0 + (slit > 0.9 ? 0.02 : slit > 0.55 ? 0.1 : 0.34) && Math.abs(Math.cos(am)) > (slit > 0.9 ? 0.93 : 0.965)) continue;
+        const a = j * (NA + 1) + i, b = a + NA + 1;
+        I.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+      q.setIndex(I);
+      q.setAttribute("position", new THREE12.BufferAttribute(P, 3).setUsage(THREE12.DynamicDrawUsage));
+      q.setAttribute("uv", new THREE12.BufferAttribute(U3, 2));
+      q.boundingSphere = new THREE12.Sphere(new THREE12.Vector3(0, hipY - 0.2, 0.1), 1);
+      const o = add2(q, mt, 0, 0, 0);
+      o.frustumCulled = false;
+      list.push(o);
+      fits.push(o.userData.live38 = { o, L1, q, P, a0, a1, s0, s1, NA, NR, lift: lift + out, fl, end, d0, y0, hi: c.hi });
+    };
+    piece(D9(m, own), 0, 6.28319, 0, end, opts.crowd ? 24 : 32, G5 > 0.7 ? 12 : G5 > 0.3 ? 9 : 6, 0, c.sl);
+    if (c.tr) piece(D9(sol(c.tr), own.trk || (own.trk = {})), 0, 6.28319, end - 0.05, end + 2e-3, opts.crowd ? 24 : 32, 1, 9e-3);
+    if (c.ap) piece(D9(sol(c.ap), own.apk || (own.apk = {})), 0.5, 2.64, 0.02, end - 0.06, 16, 12, 0.017);
+  }
+  const was = new Float32Array(18), tmp = new THREE12.Vector3();
+  let stale = false;
+  const fit = () => {
+    /* (far off, the one-piece version's doing the walking) */
+    if (fits[0].o.layers.mask === 0) return void (stale = true);
+    const T3 = [legs[0], legs[1], legs[3], legs[4]];
+    let same = true;
+    /* hip, knee and ankle of each leg */
+    T3.forEach((o, i) => {
+      tmp.set(0, 1, 0).applyQuaternion(o.quaternion).multiplyScalar(o.scale.y / 2);
+      const s = i > 1 ? 1 : 0, k = i & 1, set = (n, x, y, z) => {
+        const at = (s * 3 + n) * 3;
+        if (Math.abs(was[at] - x) + Math.abs(was[at + 1] - y) + Math.abs(was[at + 2] - z) > 3e-3) same = false, was[at] = x, was[at + 1] = y, was[at + 2] = z;
+      };
+      if (!k) set(0, o.position.x - tmp.x, o.position.y - tmp.y, o.position.z - tmp.z);
+      set(k + 1, o.position.x + tmp.x, o.position.y + tmp.y, o.position.z + tmp.z);
+    });
+    if (same && !stale) return;
+    stale = false;
+    const leg3 = (s, d, k) => {
+      const i = d < L1 ? 0 : 1, t2 = (d - i * L1) / L1, a = (s * 3 + i) * 3 + k;
+      return was[a] + (was[a + 3] - was[a]) * t2;
+    }, dir3 = (s, d, k) => {
+      const a = (s * 3 + (d < L1 ? 0 : 1)) * 3 + k;
+      return was[a + 3] - was[a];
+    };
+    for (const f of fits) {
+      const { P, NA, NR } = f;
+      let pw = 0, pd = 0, ty = -1, tz = 0;
+      for (let j = 0; j <= NR; j++) {
+        const s = f.s0 + (f.s1 - f.s0) * j / NR, u = Math.max(0, s - f.d0), t2 = Math.max(0, s) / Math.max(0.05, f.end);
+        let y, z, w2, d2, nty = -1, ntz = 0, fr = 0, lx = 0, ld = 0, rr = 0, ay = 0, by = 0, az = 0, bz = 0;
+        if (s < f.d0) {
+          const q = torsoAt(BD, Math.max(-0.44, (f.y0 - s + 0.2) / tsy)), k = Math.max(0, s / f.d0);
+          y = f.y0 - s;
+          z = -0.06 + (q[1] - q[2]) / 2 * (1 - k) + 0.035 * k * k;
+          w2 = q[0] + (hw - q[0]) * k ** 1.5;
+          d2 = (q[1] + q[2]) / 2 * (1 - k) + dp * k;
+        } else {
+          const d = Math.min(u, 2 * L1 - 1e-4), ax = leg3(0, d, 0), bx = leg3(1, d, 0);
+          ay = leg3(0, d, 1), by = leg3(1, d, 1), az = leg3(0, d, 2), bz = leg3(1, d, 2), rr = (d < L1 ? 0.092 - 0.024 * d / L1 : 0.068 - 0.018 * (d - L1) / L1) * legR * (B2.wide || 1) + (slim ? 0 : 6e-3);
+          nty = dir3(0, d, 1) + dir3(1, d, 1);
+          ntz = dir3(0, d, 2) + dir3(1, d, 2);
+          const l = Math.hypot(nty, ntz) || 1;
+          nty /= l;
+          ntz /= l;
+          y = (ay + by) / 2 - (u - d);
+          z = (az + bz) / 2;
+          lx = (ax - bx) / 2;
+          w2 = d2 = rr;
+          fr = 1;
+        }
+        /* the cloth turns the corner at the hip and the knee a little at a time */
+        const e = j ? 0.62 : 1;
+        ty += (nty - ty) * e;
+        tz += (ntz - tz) * e;
+        const l2 = Math.hypot(ty, tz) || 1, hang = Math.max(0, -ty / l2), gw = f.fl * t2 * hang, lk = Math.min(1, 0.35 + s / 0.09);
+        w2 = Math.max(w2, (fr ? hw * (1 - 0.1 * Math.min(1, u / L1)) : 0) + gw) + f.lift * lk;
+        d2 = Math.max(d2, (fr ? dp * (0.4 + 0.6 * hang) : 0) + gw * 0.95) + f.lift * lk;
+        if (f.hi && !fr) w2 += gw, d2 += gw;
+        pw = w2 = Math.max(w2, pw * 0.93);
+        pd = d2 = Math.max(d2, pd * 0.86);
+        const cy2 = ty / l2, cz = tz / l2, fold = Math.min(0.05, f.fl * 0.42) * t2 * t2;
+        /* where each leg goes through this ring of cloth: it's let out to go round both */
+        if (fr) ld = (ay - by) / 2 * cz - (az - bz) / 2 * cy2;
+        const hb = (B2.wide ? 0.062 : 0.034) * legR * Math.max(0, 1 - Math.abs(s - f.d0 - 0.02) / 0.17);
+        const lr = rr + f.lift * lk + 0.12 * Math.abs(ld);
+        for (let i = 0, v = j * (NA + 1) * 3; i <= NA; i++, v += 3) {
+          const a = f.a0 + (f.a1 - f.a0) * i / NA, ca = Math.cos(a), sa = Math.sin(a), fo = 1 + fold * Math.sin(a * 11) * 3;
+          const d3 = sa < 0 ? d2 + hb : d2;
+          let r9 = 1 / Math.sqrt(ca * ca / (w2 * w2) + sa * sa / (d3 * d3));
+          if (fr) r9 = Math.max(r9, Math.abs(lx * ca + ld * sa) + lr);
+          r9 *= fo;
+          P[v] = ca * r9;
+          P[v + 1] = y + sa * r9 * cz;
+          P[v + 2] = z - sa * r9 * cy2;
+        }
+      }
+      f.q.attributes.position.needsUpdate = true;
+      f.q.computeVertexNormals();
+      if (f.a1 - f.a0 > 6.2) {
+        /* no seam down the side */
+        const A = f.q.attributes.normal, B3 = A.array;
+        for (let j = 0; j <= NR; j++) {
+          const a = j * (NA + 1) * 3, b = a + NA * 3;
+          for (let k = 0; k < 3; k++) B3[a + k] = B3[b + k] = B3[a + k] + B3[b + k];
+        }
+      }
+    }
+  };
+  fit.geo = fits.map((f) => f.q);
+  return fit;
+}
+/* how all that reads on a flat cut-out a street away */
+function folkCut(L, d) {
+  const W3 = L.wear || {}, t2 = CLOTH_BY[W3.top] || {}, b = CLOTH_BY[W3.bottom] || {}, h = CLOTH_BY[W3.hat] || {}, m = CLOTH_BY[W3.mask] || {}, a = CLOTH_BY[W3.acc] || {};
+  if (t2.g > 0.3) d.outfit = "skirt", d.long = t2.g > 0.65, d.pants = t2.gc || t2.col;
+  else if (b.g) d.long = b.g > 0.65;
+  if (m.holes === 9) d.hat = "beanie", d.hatColor = m.col, d.hair = "long", d.hairColor = m.col;
+  if (h.kit === "ghutra") d.hat = "beanie", d.hatColor = h.col, d.hair = "long", d.hairColor = h.col;
+  else if (/^(turban|kufi|gele|chullo|kippah|tam)$/.test(h.kit)) d.hat = h.kit === "kippah" ? "none" : "beanie";
+  if (a.type === "drape") d.top = a.col, d.sleeves = true;
+  return d;
+}
+/* the hats */
+function folkGear(k, a, b, c, hs, K9) {
+  const { sph, dome, cyl, tor, tube, cut, add } = K9, PI2 = Math.PI / 2, S5 = [hs, 1, 1.12 * hs], dim = (q, n) => "#" + new THREE12.Color(q).multiplyScalar(n).getHexString();
+  switch (k) {
+    case "nonla":
+      add(new THREE12.ConeGeometry(0.235, 0.15, 40, 1, true), a, 0, 0.142, -4e-3, 0, 0, 0, [1, 1, 1.06]);
+      add(new THREE12.ConeGeometry(0.233, 0.146, 40, 1, true).scale(-1, 1, 1), dim(a, 0.7), 0, 0.14, -4e-3, 0, 0, 0, [1, 1, 1.06]);
+      for (let i = 1; i < 9; i++) tor(0.235 * i / 9, 14e-4, b, 0, 0.217 - 0.15 * i / 9, -4e-3, PI2, 0, 0, [1, 1.06, 1], Math.PI * 2, 36);
+      tor(0.234, 3e-3, b, 0, 0.068, -4e-3, PI2, 0, 0, [1, 1.06, 1], Math.PI * 2, 40);
+      return 1;
+    case "chullo":
+      dome(0.108, a, 0, 0.05, -4e-3, [hs, 1.25, 1.12 * hs]);
+      for (const [y, q, r] of [[0.062, b, 0.1085], [0.08, c.c3, 0.106], [0.097, b, 0.101]]) cyl(r, r + 1e-3, 9e-3, q, 0, y, -4e-3, 0, 0, 0, 30, S5);
+      for (let i = 0; i < 16; i++) cut([[-9e-3, 0], [0, 9e-3], [9e-3, 0]], 2e-3, i & 1 ? b : c.c3, Math.sin(i * 0.3927) * 0.104 * hs, 0.066, Math.cos(i * 0.3927) * 0.117 * hs - 4e-3, 0, i * 0.3927, 0);
+      for (const s of [-1, 1]) {
+        add(new THREE12.SphereGeometry(0.036, 14, 10), a, s * 0.097 * hs, 0.018, -6e-3, 0, 0, 0, [0.34, 1.5, 1]);
+        tube([[s * 0.1, -0.03, -4e-3], [s * 0.104, -0.09, 6e-3], [s * 0.1, -0.15, 0.02]], 4e-3, b);
+        sph(0.011, c.c3, s * 0.1, -0.158, 0.021, [1, 1.5, 1], 8);
+      }
+      sph(0.02, b, 0, 0.196, -4e-3, 1, 10);
+      return 1;
+    case "ghutra": {
+      /* the cloth: over the crown, then hanging in folds round the sides and back */
+      dome(0.11, a, 0, 0.045, -6e-3, [hs, 1.06, 1.14 * hs], 1.62);
+      const q = new THREE12.CylinderGeometry(0.108, 0.158, 0.3, 40, 6, true, 0.92, Math.PI * 2 - 1.84), P = q.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const t2 = (0.15 - P.getY(i)) / 0.3, an = Math.atan2(P.getX(i), P.getZ(i)), r = 1 + 0.05 * t2 * Math.sin(an * 12);
+        P.setX(i, P.getX(i) * r);
+        P.setZ(i, P.getZ(i) * r * (1 - 0.18 * t2));
+      }
+      q.computeVertexNormals();
+      add(q, a, 0, -0.105, -8e-3, 0, 0, 0, [hs, 1, 1.12 * hs]);
+      const q2 = q.clone().scale(0.985, 1, 0.985), I = q2.index.array;
+      for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]];
+      q2.computeVertexNormals();
+      add(q2, dim(a, 0.86), 0, -0.105, -8e-3, 0, 0, 0, [hs, 1, 1.12 * hs]);
+      if (b !== a) for (let j = 0; j < 9; j++) for (let i = 0; i < 26; i++) {
+        const an = 1.0 + i * 0.165, y = 0.02 - j * 0.03, t2 = (0.045 - y) / 0.3, r = 0.1095 + 0.05 * t2;
+        add(new THREE12.BoxGeometry(9e-3, 9e-3, 2e-3), b, Math.sin(an) * r * hs * (1 + 0.05 * t2 * Math.sin(an * 12)), y, Math.cos(an) * r * 1.12 * hs * (1 + 0.05 * t2 * Math.sin(an * 12)) * (1 - 0.18 * t2) - 8e-3, 0, an, 0.785);
+      }
+      for (const y of [0.078, 0.092]) tor(0.1075, 6e-3, "#141518", 0, y, -6e-3, PI2, 0, 0, [hs, 1.12 * hs, 1]);
+      return 1;
+    }
+    case "kufi": {
+      const h = c.tall ? 0.085 : 0.055, y = 0.062 + h / 2;
+      cyl(0.098, 0.104, h, a, 0, y, -4e-3, c.tall ? -0.04 : 0, 0, 0, c.sq ? 4 : 30, c.sq ? [hs * 1.14, 1, 1.24 * hs] : S5);
+      if (a !== b) for (let i = 0; i < 16; i++) sph(5e-3, b, Math.sin(i * 0.3927) * 0.103 * hs, 0.076 + (i & 1) * 0.014, Math.cos(i * 0.3927) * 0.116 * hs - 4e-3, [1, 1, 0.6], 6);
+      return 1;
+    }
+    case "kippah":
+      dome(0.075, a, 0, 0.083, -0.03, [1, 0.62, 1.05], 1.45);
+      tor(0.0735, 3e-3, b, 0, 0.0885, -0.03, PI2, 0, 0, [1, 1.05, 1]);
+      return 1;
+    case "gele":
+      /* a head tie: wrapped low on the brow, folded up into a fan */
+      for (let i = 0; i < 4; i++) tor(0.1 - i * 2e-3, 0.02, i & 1 ? b : a, 0, 0.062 + i * 0.019, -6e-3, PI2 + (i & 1 ? 0.2 : -0.16), 0, 0, [hs, 1.12 * hs, 1.1]);
+      dome(0.096, a, 0, 0.09, -8e-3, [hs, 0.9, 1.08 * hs]);
+      for (let i = 0; i < 7; i++) {
+        const t2 = (i - 3) * 0.4;
+        add(new THREE12.SphereGeometry(0.05, 14, 8), i & 1 ? b : a, Math.sin(t2) * 0.07, 0.135 + Math.cos(t2) * 0.05, -0.012 - Math.abs(i - 3) * 4e-3, 0, 0, -t2, [0.85, 1.25, 0.34]);
+      }
+      return 1;
+    case "tam":
+      sph(0.118, a, 0, 0.115, -0.03, [hs, 0.78, 1.15 * hs], 22);
+      for (const [y, q] of [[0.07, "#c8261d"], [0.084, "#ffc531"], [0.098, "#1f8a3a"]]) cyl(0.112, 0.109, 0.014, q, 0, y, -8e-3, 0, 0, 0, 30, S5);
+      return 1;
+    case "alpine":
+      cyl(0.078, 0.102, 0.085, a, 0, 0.115, -4e-3, 0, 0, 0, 28, S5);
+      dome(0.078, a, 0, 0.156, -4e-3, [hs, 0.35, 1.12 * hs]);
+      cyl(0.15, 0.147, 7e-3, a, 0, 0.074, -4e-3, 0, 0, 0, 34, S5);
+      cyl(0.1035, 0.105, 0.016, b, 0, 0.084, -4e-3, 0, 0, 0, 28, S5);
+      add(new THREE12.SphereGeometry(0.02, 10, 8), "#f3efe4", 0.104 * hs, 0.135, -0.02, 0.35, 0, -0.2, [0.3, 2.9, 1]);
+      return 1;
+  }
+  return 0;
+}
 var init_avatar = __esm({
   "js/avatar.js"() {
     init_custom();
@@ -17723,7 +18504,7 @@ var init_avatar = __esm({
     wardAdd(CLOTHES);
     CLOTH_BY = Object.fromEntries(CLOTHES.map((c) => [c.id, c]));
     /* police uniforms: not for sale */
-    Object.assign(CLOTH_BY, { _cop_shirt: { id: "_cop_shirt", slot: "top", type: "dshirt", col: "#22356b" }, _cop_swat: { id: "_cop_swat", slot: "top", type: "dshirt", col: "#1b1e23" }, _cop_vest: { id: "_cop_vest", slot: "outer", type: "vest", col: "#14171d" }, _cop_cap: { id: "_cop_cap", slot: "hat", type: "ballcap", col: "#131a30", badge: "#e8c15a" }, _cop_swatcap: { id: "_cop_swatcap", slot: "hat", type: "ballcap", col: "#0f1114", badge: "#8d959e" }, _med_shirt: { id: "_med_shirt", slot: "top", type: "dshirt", col: "#eef1f4" }, _med_vest: { id: "_med_vest", slot: "outer", type: "vest", col: "#c8202e" }, _med_cap: { id: "_med_cap", slot: "hat", type: "ballcap", col: "#1d2740", badge: "#ffffff" } });
+    Object.assign(CLOTH_BY, folkCloth(), { _cop_shirt: { id: "_cop_shirt", slot: "top", type: "dshirt", col: "#22356b" }, _cop_swat: { id: "_cop_swat", slot: "top", type: "dshirt", col: "#1b1e23" }, _cop_vest: { id: "_cop_vest", slot: "outer", type: "vest", col: "#14171d" }, _cop_cap: { id: "_cop_cap", slot: "hat", type: "ballcap", col: "#131a30", badge: "#e8c15a" }, _cop_swatcap: { id: "_cop_swatcap", slot: "hat", type: "ballcap", col: "#0f1114", badge: "#8d959e" }, _med_shirt: { id: "_med_shirt", slot: "top", type: "dshirt", col: "#eef1f4" }, _med_vest: { id: "_med_vest", slot: "outer", type: "vest", col: "#c8202e" }, _med_cap: { id: "_med_cap", slot: "hat", type: "ballcap", col: "#1d2740", badge: "#ffffff" } });
     WEAR_SLOTS = [["top", "Top"], ["outer", "Jacket"], ["bottom", "Bottoms"], ["hat", "Hat"], ["mask", "Mask"], ["eyes", "Eyewear"], ["acc", "Extras"], ["ears", "Earrings"], ["hands", "Gloves & bracelets"], ["back", "On your back"], ["shoes", "Shoes"], ["under", "Underwear & swimwear"]];
     PART_SLOTS = [["head", "Head", 0.27, [0, 0, -0.03]], ["top", "Shirt / top", 0.62, [0, -0.42, -0.04]], ["pants", "Pants", 0.95, [0, -0.78, 0.26]], ["shoes", "Shoes", 0.29, [0, 0, 0]], ["mask", "Mask", 0.24, [0, -5e-3, 0.075]]];
     PART_EXTS = ["glb", "gltf", "obj", "stl", "png"];
@@ -20429,6 +21210,377 @@ __export(people_exports, {
   randomLook: () => randomLook
 });
 import * as THREE24 from "three";
+/* ---------- people look like they're from where they are. Which country you're in picks the mix: skin, hair, and what's being worn, with everyday clothes for most
+   people nearly everywhere and the local ones mixed in about as often as you'd really see them (a bit oftener where that'd be almost never). Everywhere's
+   got some of everybody, so nobody's impossible anywhere ---------- */
+var FOLK38 = { cc: "", la: 0, lo: 0, temp: null, P: null, v: 0 };
+/* the country, before the map service has answered (or offline): whichever of these is nearest */
+var FOLK_PTS = `us 40.7 -74 34 -118.2 41.9 -87.6 29.8 -95.4 33.4 -112 39.7 -105 47.6 -122.3 25.8 -80.2 42.36 -83.06 44.9 -93.2 32.7 -117.1 31.8 -106.4 27.5 -99.5 48.3 -114 46.8 -100.8 61.2 -149.9 21.3 -157.8 43 -78.8 44.5 -73.2 44.8 -68.8 48 -103 46.8 -92.1 46.5 -84.35 32.3 -90 35.2 -101.8 43.6 -116.2 45.7 -108.5 38 -85 33.7 -84.4 36.2 -115.1 31.5 -110|ca 43.7 -79.4 45.5 -73.6 49.3 -123.1 51 -114 53.5 -113.5 49.9 -97.1 44.6 -63.6 46.8 -71.2 45.4 -75.7 42.29 -83.02 50.4 -104.6 47.6 -52.7 48.4 -89.2 46.5 -81 43.1 -79.1 62.5 -114.4 60.7 -135 46.55 -84.3 49.7 -112.8 45.9 -66.6|mx 19.4 -99.1 20.7 -103.3 25.7 -100.3 32.5 -117 21.2 -86.8 21 -89.6 17.1 -96.7 28.6 -106.1 31.7 -106.5 24.8 -107.4 16.75 -93.1 29.1 -111 22.9 -109.9 27.48 -99.52 19.2 -96.1 16.9 -99.9 25.9 -97.5 22.2 -101|gt 14.6 -90.5 15.5 -90.3 16.9 -89.9|bz 17.5 -88.2|sv 13.7 -89.2|hn 14.1 -87.2 15.5 -88|ni 12.1 -86.2|cr 9.9 -84.1|pa 9 -79.5 8.4 -82.4|cu 23.1 -82.4 20 -75.8|jm 18 -76.8 18.4 -77.9|ht 18.5 -72.3 19.7 -72.2|do 18.5 -69.9 19.4 -70.7|pr 18.4 -66.1|bs 25 -77.3|tt 10.6 -61.5|bb 13.1 -59.6|lc 14 -61|co 4.7 -74.1 6.2 -75.6 10.4 -75.5 3.4 -76.5 7.9 -72.5|ve 10.5 -66.9 10.6 -71.6 8.3 -62.7|ec -0.2 -78.5 -2.2 -79.9 -2.9 -79|pe -12 -77 -13.5 -72 -16.4 -71.5 -8.1 -79 -3.7 -73.2 -15.8 -70|bo -16.5 -68.1 -17.8 -63.2 -19 -65.3 -17.4 -66.2 -16.17 -69.09|py -25.3 -57.6|cl -33.4 -70.7 -23.6 -70.4 -36.8 -73 -53.2 -70.9 -41.5 -72.9 -18.5 -70.3|ar -34.6 -58.4 -31.4 -64.2 -32.9 -68.8 -24.8 -65.4 -41.1 -71.3 -54.8 -68.3 -38 -57.6 -27.4 -55.9 -51.6 -69.2|uy -34.9 -56.2|br -23.5 -46.6 -22.9 -43.2 -15.8 -47.9 -13 -38.5 -3.1 -60 -8 -34.9 -30 -51.2 -25.4 -49.3 -3.7 -38.5 -1.4 -48.5 -20.5 -54.6 -25.5 -54.6 -12.7 -60.1|gy 6.8 -58.2|sr 5.9 -55.2|gf 4.9 -52.3|gb 51.5 -0.1 53.5 -2.2 55.9 -3.2 57.5 -4.2 51.5 -3.2 54.6 -5.9 50.4 -4.1 55 -1.6 52.6 1.3 51.1 1.3 60.1 -1.2|ie 53.3 -6.3 51.9 -8.5 53.3 -9 54.95 -7.7|fr 48.9 2.3 43.3 5.4 45.8 4.8 43.6 1.4 47.2 -1.6 48.6 7.7 44.8 -0.6 50.6 3 50.9 1.8 48.4 -4.5 43.7 7.2 42 9 45.9 6.1|es 40.4 -3.7 41.4 2.2 37.4 -6 39.5 -0.4 43.3 -3 36.7 -4.4 42.9 -8.5 28.1 -15.4 39.6 2.7 43.3 -1.95|pt 38.7 -9.1 41.1 -8.6 37 -7.9 32.6 -16.9|ad 42.5 1.5|it 41.9 12.5 45.5 9.2 40.9 14.3 45.4 12.3 43.8 11.3 38.1 13.4 39.2 9.1 45.1 7.7 41.1 16.9 46.5 11.35 45.65 13.75|mt 35.9 14.5|ch 47.4 8.5 46.2 6.1 46 8.95 46.9 7.4|at 48.2 16.4 47.8 13 47.3 11.4 47.1 15.4|de 52.5 13.4 48.1 11.6 50.1 8.7 53.6 10 50.9 7 51.3 12.4 49 8.4 47.7 9.2 54.3 10.1 49 12.1 49.45 11.1|nl 52.4 4.9 51.4 5.5 53.2 6.6 50.85 5.7|be 50.85 4.35 51.2 3.2 50.6 5.6|lu 49.6 6.1|dk 55.7 12.6 57 9.9 55.4 10.4 55.5 8.5|no 59.9 10.8 60.4 5.3 63.4 10.4 69.6 19 58.1 8 67.3 14.4|se 59.3 18.1 57.7 12 55.6 13 63.8 20.3 67.9 20.2|fi 60.2 24.9 65 25.5 61.5 23.8 66.5 25.7|is 64.1 -21.9 65.7 -18.1|ee 59.4 24.8|lv 56.9 24.1|lt 54.7 25.3 55.7 21.1|pl 52.2 21 50.06 19.9 51.1 17 54.35 18.6 53.4 14.6 52.4 16.9 53.1 23.1 51.2 22.6 49.3 19.95 50 22|cz 50.1 14.4 49.2 16.6 49.8 18.2|sk 48.15 17.1 48.7 21.3 49.15 20.1|hu 47.5 19 46.25 20.1 47.5 21.6|si 46.05 14.5|hr 45.8 16 43.5 16.4 42.65 18.1|ba 43.85 18.4|rs 44.8 20.5 43.3 21.9|me 42.4 19.3|al 41.3 19.8|mk 42 21.4|xk 42.7 21.2|gr 38 23.7 40.6 22.9 35.3 25.1 36.4 28.2|bg 42.7 23.3 43.2 27.9|ro 44.4 26.1 46.8 23.6 45.75 21.2 47.2 27.6|md 47 28.9|ua 50.45 30.5 49.8 24 46.5 30.7 50 36.2 48.5 35|by 53.9 27.6 52.1 23.7|ru 55.75 37.6 59.9 30.3 56.8 60.6 55 82.9 43.1 131.9 45 39 54.7 20.5 52.3 104.3 62 129.7 56 92.9 48.5 135 47.2 39.7|cy 35.1 33.4|tr 41 29 39.9 32.9 38.4 27.1 36.9 30.7 37 35.3 41 39.7 37.9 40.2|ge 41.7 44.8 41.6 41.6|am 40.2 44.5|az 40.4 49.9|il 32.1 34.8 31.77 35.2 32.8 35 29.55 34.95|ps 31.5 34.45 31.9 35.2|lb 33.9 35.5|jo 31.95 35.9 29.53 35|sy 33.5 36.3 36.2 37.15|iq 33.3 44.4 30.5 47.8 36.2 44|kw 29.4 48|sa 24.7 46.7 21.5 39.2 26.4 50.1 24.5 39.6|bh 26.2 50.55|qa 25.3 51.5|ae 25.2 55.3 24.45 54.4|om 23.6 58.4 17 54.1|ye 15.4 44.2 12.8 45|ir 35.7 51.4 32.65 51.7 36.3 59.6 29.6 52.5 38.1 46.3|af 34.5 69.2 31.6 65.7 34.35 62.2|pk 24.9 67 31.5 74.3 33.7 73.1 34 71.5 30.2 67|in 28.6 77.2 19.1 72.9 13.1 80.3 12.97 77.6 22.6 88.4 17.4 78.5 23 72.6 26.9 75.8 31.6 74.9 9.9 76.3 26.1 91.7 34.1 74.8 21.1 79.1 25.3 83|np 27.7 85.3 28.2 84|bt 27.5 89.6|bd 23.8 90.4 22.35 91.8 24.9 91.9|lk 6.9 79.9 9.7 80|mv 4.2 73.5|mm 16.8 96.2 22 96.1|th 13.75 100.5 18.8 98.98 7.9 98.4 17.4 102.8|la 17.97 102.6 19.9 102.1|kh 11.55 104.9 13.4 103.9|vn 21 105.85 10.8 106.7 16.05 108.2|my 3.1 101.7 5.4 100.3 1.55 110.3 5.98 116.1 1.5 103.75|sg 1.3 103.85|bn 4.9 114.9|id -6.2 106.8 -8.65 115.2 -7.8 110.4 3.6 98.7 -5.1 119.4 -7.3 112.7 -1.3 116.8 -2.5 140.7|tl -8.55 125.6|ph 14.6 121 10.3 123.9 7.1 125.6|cn 39.9 116.4 31.2 121.5 23.1 113.3 22.54 114.05 30.6 104.1 34.3 108.9 30.6 114.3 45.8 126.5 25 102.7 43.8 87.6 36.1 120.4 38 112.5 24.5 118.1 29.65 91.1 36.1 103.8|hk 22.3 114.2|mo 22.2 113.55|tw 25 121.5 22.6 120.3|kr 37.57 127 35.2 129.1 33.5 126.5 35.9 128.6|kp 39 125.75|jp 35.7 139.7 34.7 135.5 35 135.8 43.1 141.4 33.6 130.4 26.2 127.7 34.4 132.5 38.3 140.9 36.6 136.6 31.6 130.6 41.8 140.7|mn 47.9 106.9|kz 43.2 76.9 51.1 71.4 47.1 51.9|kg 42.9 74.6|uz 41.3 69.3 39.65 67|tj 38.6 68.8|tm 37.95 58.4|eg 30 31.2 31.2 29.9 25.7 32.6 24.1 32.9|ly 32.9 13.2|tn 36.8 10.2|dz 36.75 3.05 35.7 -0.6|ma 33.6 -7.6 31.6 -8 34 -5 35.8 -5.8 30.4 -9.6|mr 18.1 -16|ml 12.6 -8|ne 13.5 2.1|td 12.1 15|sd 15.6 32.5|ss 4.85 31.6|er 15.3 38.9|et 9 38.7 14.1 38.7 9.3 42.1|dj 11.6 43.1|so 2.05 45.3|ke -1.3 36.8 -4.05 39.7 -0.1 34.75|ug 0.3 32.6|rw -1.95 30.1|bi -3.4 29.4|tz -6.8 39.3 -3.4 36.7 -2.5 32.9 -6.2 39.2|cd -4.4 15.3 -11.7 27.5 0.5 25.2|cg -4.25 15.25|ga 0.4 9.45|cm 3.9 11.5 4 9.7|cf 4.4 18.6|ng 6.5 3.4 9.1 7.5 12 8.5 4.8 7|bj 6.4 2.4|tg 6.15 1.2|gh 5.6 -0.2 6.7 -1.6|ci 5.35 -4|bf 12.4 -1.5|lr 6.3 -10.8|sl 8.5 -13.2|gn 9.6 -13.6|sn 14.7 -17.4|gm 13.45 -16.6|cv 14.9 -23.5|ao -8.8 13.2|zm -15.4 28.3|zw -17.8 31.05|mw -13.95 33.8|mz -25.95 32.6 -19.8 34.85|mg -18.9 47.5|mu -20.2 57.5|na -22.6 17.1|bw -24.65 25.9|za -26.2 28 -33.9 18.4 -29.9 31 -33.95 25.6 -29.1 26.2|ls -29.3 27.5|sz -26.3 31.1|au -33.9 151.2 -37.8 145 -27.5 153 -31.95 115.9 -34.9 138.6 -12.5 130.8 -42.9 147.3 -16.9 145.8 -23.7 133.9 -35.3 149.1|nz -36.85 174.8 -41.3 174.8 -43.5 172.6 -45.9 170.5|fj -18.1 178.4|ws -13.8 -171.8|to -21.1 -175.2|pg -9.45 147.2|vu -17.7 168.3|pf -17.5 -149.6|gl 64.2 -51.7`.split("|").map((l) => {
+  const [cc, ...p] = l.split(" ");
+  return [cc, p.map(Number)];
+});
+function folkCC(la, lo) {
+  const k = Math.cos(la * Math.PI / 180);
+  let best = "us", bd = 1e9;
+  for (const [cc, p] of FOLK_PTS) for (let i = 0; i < p.length; i += 2) {
+    const a = p[i] - la, b = ((p[i + 1] - lo + 540) % 360 - 180) * k, d = a * a + b * b;
+    if (d < bd) bd = d, best = cc;
+  }
+  return best;
+}
+/* hair, by how it grows: straight, wavy, tightly curled */
+var FOLK_HAIR = {
+  f: { s: "long long f_sleek f_layer f_blunt f_blub f_wispy bob f_aline f_lob f_curtb pony f_lowp f_lowb bun f_halfp f_pixie f_messy f_vcut", w: "long wavy wavy f_layer f_lob f_beach f_curtb f_swept bob pony f_messy bun braid f_halfp curly longcurls f_lowb f_french", c: "f_natur f_box f_box f_boxb f_puffs f_hpuff f_knotl f_godd f_cbob n_afro bun f_ringl buzz curly" },
+  m: { s: "short short m_side m_crop m_text m_midf m_lowf m_curt m_crew m_combo m_under m_ivy m_slick m_spiky buzz", w: "short short m_side m_text m_midf m_lowf m_slick m_crew m_pomp m_ivy curly m_curlf m_shoul buzz m_crop", c: "buzz buzz m_waves m_safro m_twist m_sdread m_tight m_highf m_hitop m_corn m_ldread m_curlf n_afro bald" }
+};
+/* skin: out of light, fair, medium, tan, brown, dark | hair: black, dark brown, brown, light brown, blond, auburn | straight, wavy, coiled | brown eyes % | beards % | moustaches % |
+   a gentle lean to the face (these sliders all wander far more than this from one person to the next) */
+var FOLK_BODY = Object.fromEntries(`
+nw 7 5 1 .6 .5 .8|1 3 4 4 3 1.2|6 4 .5|35|26 5|
+ne 10 5 .5 .3 .2 .4|1 2 3 5 7 1.2|8 3 .3|22|28 4|
+sl 9 6 .4 .2 .1 .1|1.5 4 4 4 3 .7|8 3 .1|40|22 6|
+so 3 7 4 1 .3 .5|5 6 2.5 .7 .4 .3|4 6 .4|80|32 5|
+tk 2 6 5 1.4 .2 .1|7 6 1.5 .4 .2 .2|4 6 .4|88|42 16|browThk .2 nosePro .15
+ar .8 4 6 3.4 1.2 .5|10 5 .6 .1 0 0|3 7 1|95|52 12|browThk .25 nosePro .15
+gu .5 2.5 5 4 2.6 1.2|11 4 .3 0 0 0|4 6 1|97|58 10|browThk .25 nosePro .12
+ir 2 6 5.5 1.5 .2 0|9 6 1 .2 0 .1|4 6 .2|92|46 8|browThk .25 nosePro .15
+ca 1.5 5 5 2.5 .2 0|11 4 .6 .1 0 0|8 2 0|96|22 9|cheekFull .2 nosePro -.15
+sa 0 .8 3.6 5.4 5 1.6|13 3 .1 0 0 0|6 4 .2|99|36 24|browThk .15 lips .1
+ss 0 .1 1.4 4.4 6 3|14 2 0 0 0 0|5 5 .5|100|28 30|lips .15
+ja 5 7 2 .3 0 0|11 3.5 .8 .2 .1 0|10 1 0|99|7 3|eyeTilt .15 nosePro -.2 cheekFull .15 noseLen -.1
+cn 3.5 6.5 3.2 .8 0 0|13 2 .2 0 0 0|10 .7 0|99|6 3|eyeTilt .12 nosePro -.2 cheekFull .15
+mo 1.5 4 5 2.4 .1 0|13 2 .1 0 0 0|10 1 0|99|10 9|eyeTilt .15 nosePro -.2 cheekFull .35
+se .5 3 5.4 4.2 1.5 .1|13 2.4 .2 .1 0 0|9 2 .1|99|9 9|nosePro -.2 noseW .15 lips .15 cheekFull .1
+mx .8 2.8 5 5 1.8 .2|11 4.5 .8 .3 .15 0|6 5 .2|94|24 18|noseW .1 cheekFull .1
+an .2 1.4 3.8 5.6 2.8 .1|14 2 .1 0 0 0|9 2.4 0|99|7 8|nosePro .1 cheekFull .3 noseW .1
+la 1.5 3 4.5 3.4 2.2 1.4|9 5 1.6 .6 .4 .1|4 6 1.5|88|28 9|lips .1
+br 2 3 4 3.4 2.8 2|8 5 2 .8 .5 .1|3.5 5.5 2.4|84|32 6|lips .1
+co 4 6 3 1 .3 .1|5 6 2.6 1 .7 .2|5 5.4 .3|74|32 5|
+cb .3 .6 1.4 2.6 4.4 5|13 2 .3 0 0 0|.6 2 8|98|30 7|lips .2 noseW .15
+wa 0 0 .1 .4 2.6 9|15 .4 0 0 0 0|0 .2 10|100|24 6|lips .3 noseW .25
+ea 0 0 .2 .7 3.6 7|15 .4 0 0 0 0|.1 .8 9|100|20 6|lips .2 noseW .12
+et 0 .1 .6 2.4 5.6 3|14 1 0 0 0 0|.4 4 6|100|24 8|nosePro .1
+za .7 .8 .5 .7 3 7.4|13 1.4 .4 .3 .3 0|1 1 9|96|24 6|lips .2 noseW .15
+pa 0 .1 .8 2.6 6 3|13 2 .2 .1 0 0|1.4 6 3|99|22 8|noseW .25 lips .2 cheekFull .2
+oz 6 5 1.6 .8 .6 .4|2 4 4 3.4 2.6 .9|6 4.4 .4|46|30 5|
+nz 5 4.4 2 1.6 1.4 .3|3 4 3.6 2.6 1.8 .7|6 4.4 .5|58|28 5|
+il 2.4 5 4 2 .7 .5|7 6 2 .6 .4 .3|3.4 6 1|84|44 4|
+sg 2.4 5 4 2.4 1.8 .5|13 2 .2 0 0 0|9 1.4 .1|98|8 4|nosePro -.12`.trim().split("\n").map((l) => {
+  const [a, hc, tx, eb, bd, fc] = l.split("|"), [k, ...sk] = a.split(" "), f = {};
+  fc.trim() && fc.trim().split(" ").forEach((q, i, A) => i % 2 || (f[q] = +A[i + 1]));
+  return [k, { sk: sk.map(Number), hc: hc.split(" ").map(Number), tx: tx.split(" ").map(Number), eb: +eb, bd: bd.split(" ").map(Number), f }];
+}));
+/* outfits, in words: every word's a garment ("a/b/c" one of them, "?30" only sometimes). $ words are little lists */
+var FOLK_LIST = {
+  $jean: "kc_jeans/kc_jeans/kc_blackj/kc_chinos",
+  $trou: "kc_chinos/kc_blackj/kc_suitp",
+  $snk: "mm_sneakers/mm_s_run3/mm_s_skate1/mm_s_hiblk/mm_s_chunk1/mm_s_run1",
+  $shoe: "mm_s_oxf1/mm_s_oxf2/kc_loafers",
+  $flat: "mm_s_ballet/kc_loafers/mm_sneakers",
+  $boot: "kc_boots/mm_s_combat/mm_s_wheat",
+  $cowb: "mm_s_cow1/mm_s_cow1/kc_boots",
+  $sand: "rg_sand/rg_sand/mm_flops",
+  $shirt: "kc_oxford/kc_blueox/kc_polo/xw_ralph_lawnmower_polo_navy",
+  $tee: "-/-/mm_tee/mm_band/xw_black_and_white_hoop_tee/kc_polo/xw_fike_boing_tee_black",
+  $knit: "kc_sweater/kc_turtle/kc_breton/kc_sweater",
+  $hood: "kc_hoodie/kc_blackh/xw_forest_hoodie/xw_champignon_hoodie_plum",
+  $coat: "mm_puffer/kc_trench/xw_black_puffer_gilet/mm_puffer/kc_denim/xw_olive_bomber",
+  $warm: "mm_puffer/mm_parka/kc_trench/xw_red_puffer/xw_the_north_nose_puffer_yellow",
+  $turb: "rg_turb1/rg_turb2/rg_turb3/rg_turb4/rg_turb5/rg_turb6",
+  $hij: "rg_hij1/rg_hij1/rg_hij2/rg_hij3/rg_hij4/rg_hij5/rg_hij6/rg_hij7/rg_hij8",
+  $sari: "rg_sari1/rg_sari2/rg_sari3/rg_sari4/rg_sari5/rg_sari6",
+  $kam: "rg_kam1/rg_kam2/rg_kam3/rg_kam4/rg_kam5",
+  $dup: "rg_dup1/rg_dup2/rg_dup3/rg_dup4/rg_dup5",
+  $kur: "rg_kur1/rg_kur2/rg_kur3/rg_kur4/rg_kur5",
+  $shal: "rg_shal1/rg_shal1/rg_shal2",
+  $jil: "rg_jil1/rg_jil2/rg_jil3/rg_jil4",
+  $wax: "rg_wax1/rg_wax2/rg_wax3",
+  $waxd: "rg_waxd1/rg_waxd2/rg_waxd3/rg_waxd4",
+  $maxi: "kc_maxi/xw_black_maxi_skirt/xw_boho_paisley_maxi/rg_mxgrn/rg_mxnvy/rg_mxrst/rg_mxgry",
+  $gele: "rg_gele1/rg_gele2/rg_gele3/rg_gele4",
+  $poll: "rg_poll1/rg_poll2/rg_poll3/rg_poll4",
+  $strw: "rg_palm/rg_palm/mm_straw"
+};
+var FOLK_FIT = {
+  casm: "$tee $jean $snk", cash: "$tee mm_shorts $snk", casf: "$tee $jean/mm_legg/kc_skirt $snk", casd: "$knit $jean/kc_skirt $flat", offm: "$shirt $trou $shoe kc_blazer?45 kc_tie?25", offf: "$shirt/kc_turtle $trou/kc_skirt $flat kc_blazer/kc_trench?45",
+  hood: "$hood $jean/mm_joggers $snk", knit: "$knit $jean $snk/$boot", coat: "$knit/$hood $coat $jean $snk/$boot kc_scarf?30", wint: "$knit/$hood $warm $jean/kc_blackj $boot kc_scarf?45 mm_beanie/xa_charcoal_watch_cap?55", trac: "- rg_trac1/rg_trac2 mm_joggers mm_s_run3/mm_s_run1", foot: "mm_jersey mm_shorts/$jean $snk", tank: "mm_tank mm_shorts/$jean $sand/$snk",
+  sumd: "-/mm_tank/xw_polka_dot_tee $maxi/kc_skirt $sand",
+  /* Japan, Korea, China and neighbours */
+  jpof: "kc_oxford kc_suitp/kc_blackj mm_s_oxf1 kc_blazer?80 kc_tie?65 mm_surg?14", jpca: "kc_oxford/kc_turtle/kc_breton/kc_sweater/kc_blackh kc_blackj/kc_chinos $snk kc_trench/mm_puffer?30 mm_backpack?30 mm_surg?14 mm_bucket?12", jpcf: "kc_oxford/kc_turtle/kc_breton/kc_sweater kc_skirt/$maxi/kc_chinos mm_s_ballet/kc_loafers/mm_sneakers kc_trench?30 mm_surg?14",
+  kimo: "rg_kimf1/rg_kimf2/rg_kimf3/rg_kimf4/rg_yukf1 rg_zori ^bun/f_lowb/f_gibson/f_updo", yuka: "rg_yukm1/rg_yukm2/rg_yukm3 rg_geta",
+  hanf: "rg_hanf1/rg_hanf2/rg_hanf3 mm_s_ballet ^f_lowb/braid/f_lowp", hanm: "rg_hanm1/rg_hanm2 rg_shal2/rg_shal3 kc_loafers", krca: "kc_blackh/kc_hoodie/kc_turtle/kc_breton/kc_oxford kc_blackj/kc_jeans/kc_chinos mm_s_chunk1/mm_sneakers mm_puffer/kc_trench/kc_varsity?40 mm_bucket/kc_ballcap?16",
+  qipa: "rg_qip1/rg_qip2/rg_qip3 mm_s_ballet ^bun/f_lowb/bob", tang: "rg_tang1/rg_tang2 kc_blackj/kc_suitp mm_s_oxf1", mong: "rg_deel1/rg_deel2/rg_deel3 kc_blackj $boot xa_fluffy_ushanka?25",
+  /* south-east Asia */
+  aoda: "rg_aod1/rg_aod2/rg_aod3/rg_aod4 rg_aodp mm_s_ballet rg_nonla?45 ^long/f_sleek/waist/f_lowp", nonl: "$tee/kc_blueox $jean/rg_shal3 $sand rg_nonla", long: "kc_oxford/-/kc_blueox rg_lun2/rg_lun3/rg_lun4 $sand", batm: "rg_bat1/rg_bat2/rg_bat3 $trou $shoe/rg_sand rg_songk?35", hijb: "rg_baju1 rg_bajs1 $flat $hij|rg_baju2 rg_bajs2 $flat $hij|rg_baju3 rg_bajs3 $flat $hij", hijc: "kc_oxford/kc_sweater/kc_breton $jean/$maxi $flat $hij", baro: "rg_bar1 kc_suitp mm_s_oxf1", saro: "kc_polo/- rg_lun4/rg_lun6 $sand",
+  /* south Asia */
+  sari: "$sari $sand ^bun/f_lowb/braid/f_lowp", salw: "$kam rg_shal1/rg_shal4/rg_shal5 rg_juti $dup?80", kurt: "$kur $shal rg_juti/rg_sand rg_nehr1/rg_nehr2?28", kurj: "$kur kc_jeans/kc_chinos rg_sand/kc_loafers", sikh: "kc_oxford/kc_blueox/kc_polo/rg_kur1/rg_kur3 $trou/rg_shal1 $shoe $turb ~beard", lung: "kc_oxford/kc_blueox/- rg_lun1/rg_lun1/rg_lun2 $sand", shkm: "rg_kur6/rg_kur1/rg_kur3/rg_kur5 rg_shal1/rg_shal2/rg_shal3 rg_sand rg_nehr1/rg_nehr2?35 rg_pako/rg_kufi1/rg_kufi2?35", topi: "rg_kur1/rg_kur3/kc_oxford rg_shal1/$trou kc_loafers kc_blazer/rg_nehr2?65 rg_topi", afgh: "rg_kur6/rg_kur2/rg_kur1 rg_shal2/rg_shal3 rg_sand rg_nehr1/rg_nehr2?50 rg_pako/rg_turb5/rg_turb4?70 ~beard",
+  /* the Middle East, central Asia, north Africa */
+  thob: "rg_thob1/rg_thob1/rg_thob1/rg_thob2/rg_thob3 rg_sand rg_ghut1/rg_ghut2?82", abay: "rg_abay1/rg_abay1/rg_abay2/rg_abay3/rg_abay4 $flat rg_hij1/rg_hij1/rg_hij2/rg_hij4/rg_hij5?88", jilb: "$jil $flat $hij", gala: "rg_gal1/rg_gal2/rg_gal3 rg_sand rg_turb4/rg_kufi1?40", djel: "rg_djel1/rg_djel2/rg_djel3 rg_sand/kc_loafers rg_kufi1/rg_kufi3?22", djef: "rg_djef1/rg_djef2 rg_juti $hij?55", mant: "rg_mant1/rg_mant2/rg_mant3 $jean $flat rg_hij1/rg_hij4/rg_hij5/rg_hij2/rg_hij8", trol: "$knit $trou $shoe kc_blazer?55 xa_tweed_flat_cap?60", kipm: "kc_oxford/-/kc_polo $jean/$trou $snk/$shoe rg_kipp1/rg_kipp2", hasi: "kc_oxford kc_suitp mm_s_oxf1 kc_trench/kc_blazer xa_black_bowler_hat/kc_fedora ~beard", ikaf: "rg_ikat1/rg_ikat2 rg_juti rg_kerc1/rg_dopp?40", dopm: "kc_oxford/kc_polo/- $trou $shoe rg_dopp kc_blazer?40",
+  /* Africa */
+  waxm: "$wax/rg_kent1 $trou/$jean $sand/$shoe rg_kufi1/rg_kufi2/rg_kufi3?28", waxf: "$waxd $sand/$flat $gele?48", agba: "rg_agb1/rg_agb2/rg_agb3 rg_shal1 kc_loafers rg_kufi1/rg_kufi2/rg_kufi3?85", habe: "rg_hab1/rg_hab2 $sand rg_dup3?50", shuk: "rg_shuk1/rg_shuk2 mm_shorts $sand rg_coral?80", hijs: "$jil $sand $hij", shwe: "rg_shw1/rg_shw2 $flat rg_kerc1/rg_kerc2?35", blan: "kc_flannel/kc_sweater $jean $boot rg_blan1 rg_nonla?30",
+  /* the Americas */
+  mxra: "xw_western_shirt/kc_flannel/xw_blue_buffalo_check_shirt/kc_oxford kc_jeans/kc_blackj $cowb rg_palm/mm_cowboy/rg_wcow/rg_bcow?85 ~tash", mxgu: "rg_guay1/rg_guay2/rg_guay3 $trou kc_loafers rg_palm?40", mxbl: "rg_huip1/rg_huip2/rg_huip3 kc_jeans/kc_skirt $sand/$flat ^braid/long/f_french", mxsk: "rg_huip1/rg_huip3/rg_huip2 rg_mexs1/rg_mexs2/rg_mexs3 $sand rg_shaw1/rg_shaw2/rg_shaw4?35 ^braid/f_dutch/f_milk/bun", mxdr: "rg_mexd1 $sand ^braid/long/wavy", mxse: "kc_oxford rg_shal1/kc_jeans rg_sand rg_ponc1/rg_ponc4 rg_sombr/rg_palm ~tash", mxch: "mm_jersey/$tee $jean/mm_shorts $snk kc_ballcap?25",
+  chol: "kc_sweater/kc_flannel/xw_pink_argyle_sweater $poll mm_s_ballet rg_shaw1/rg_shaw2/rg_shaw4/rg_shaw3 xa_black_bowler_hat/xa_black_bowler_hat/rg_palm?85 ^f_dutch/f_lowpig", pont: "kc_sweater/kc_flannel $jean/rg_shal3 $sand/$boot rg_ponc2/rg_ponc1/rg_ponc3 rg_chul1/rg_chul2/rg_chul3?80", chuh: "kc_hoodie/kc_sweater $jean $snk rg_chul1/rg_chul2/rg_chul3 mm_puffer?40", ruan: "kc_oxford/kc_flannel $jean $boot rg_ponc3/rg_ponc2 rg_palm?70", gauc: "kc_oxford/kc_flannel rg_shal3/$jean $boot rg_boin/rg_bcow rg_ponc3?25", brju: "mm_jersey/mm_tank/- mm_shorts/mm_trunks mm_flops", cuba: "rg_guay1/rg_guay2/rg_guay3 kc_chinos/kc_suitp kc_loafers rg_palm/kc_fedora?55", rast: "-/mm_tee/mm_band $jean $sand rg_tam1 ~locs", cowb: "xw_western_shirt/kc_flannel/xw_blue_buffalo_check_shirt/kc_polo kc_jeans $cowb mm_cowboy/rg_wcow/rg_bcow/rg_palm?80",
+  /* Europe */
+  frbr: "kc_breton $jean/kc_skirt $flat kc_beret/rg_boin?40 kc_scarf?40", frch: "kc_turtle/kc_oxford/kc_sweater kc_blackj/kc_chinos $flat kc_trench/kc_blazer?60 kc_scarf?45", itda: "kc_oxford/kc_blueox/kc_polo kc_chinos/kc_suitp kc_loafers kc_blazer?50 mm_shades?35", ital: "kc_oxford/-/kc_breton $maxi/kc_skirt/kc_chinos $flat/$sand mm_shades?35", coop: "kc_sweater/kc_oxford $trou $shoe xa_tweed_flat_cap", gbra: "kc_sweater/kc_oxford $jean $shoe/$boot kc_trench/xw_olive_bomber mm_wellies?0 kc_scarf?35", rugb: "xw_rugby_shirt_red_and_black/mm_jersey $jean $snk", kilt: "kc_sweater/kc_oxford kc_kilt $boot kc_blazer?35 xa_tweed_flat_cap?30", lede: "xw_red_gingham_shirt/kc_oxford rg_led1 $boot rg_brac rg_alp1?75", dirn: "rg_dir1/rg_dir2 mm_s_ballet ^f_dutch/f_milk/braid/f_crown", nord: "xw_navy_fair_isle_sweater/xw_berry_fair_isle_sweater/xw_snowflake_sweater $jean $boot mm_beanie?35 mm_parka?25", rain: "$knit mm_rain $jean mm_wellies/$boot", krak: "rg_krf1/rg_krf2 $flat rg_bead xa_flower_crown?70 ^braid/f_dutch/f_milk", krkm: "kc_oxford rg_krv1 rg_krp1 mm_s_combat", vysm: "rg_vys1/rg_vys2 $jean $snk/$boot", vysf: "rg_vys1/rg_vys2 kc_skirt/$maxi/kc_jeans $flat rg_bead?35 xa_flower_crown?14 ^braid/long/f_crown", babc: "$knit $maxi $flat kc_trench?35 rg_kerc1/rg_kerc2/rg_kerc3 rg_shaw3?40", usha: "$knit $warm $jean $boot xa_fluffy_ushanka", flam: "rg_fla1 $flat ^f_lowb/bun", sclo: "$knit/$hood $coat $jean $snk kc_scarf",
+  /* the Pacific */
+  auss: "mm_tank/-/mm_tee mm_shorts mm_flops/$boot rg_akub/kc_ballcap?40", ausw: "xw_blue_buffalo_check_shirt/kc_flannel $jean $boot rg_akub", tradie: "- mm_hivis mm_shorts/$jean $boot", isla: "mm_hawaii/xw_tropical_tank rg_lava1/rg_lava2/rg_lava3 mm_flops xa_flower_crown?0", islf: "-/mm_tank rg_lava2/rg_lava3 mm_flops mm_lei?25", hawa: "mm_hawaii mm_shorts/$jean mm_flops"
+};
+/* who's in which mix, and what they're likely to have on: body | men | women | how warm it is (h hot, t warm, n four seasons, c cold) */
+var FOLK_WHERE = {};
+for (const l of `
+jp ja|40 jpca 26 jpof 10 hood 12 yuka 6 coat|44 jpcf 12 offf 12 casd 18 kimo 8 coat|n
+kr ja|52 krca 18 jpof 12 coat 8 hanm 8 hood|50 krca 20 jpcf 12 offf 12 hanf 8 coat|n
+cn cn|40 casm 18 offm 16 coat 9 tang 12 hood|38 casd 18 casf 14 offf 12 qipa 12 coat|n
+tw,hk,mo cn|48 casm 18 cash 22 offm 4 tang|46 casf 22 casd 20 offf 6 qipa|t
+kp cn|60 offm 20 tang 20 knit|50 offf 26 hanf 24 casd|n
+mn mo|34 coat 22 knit 34 mong 10 casm|38 coat 24 casd 32 mong|c
+vn se|40 casm 22 cash 20 nonl 14 offm|34 casf 28 aoda 22 nonl 12 sumd|h
+th se|44 casm 24 cash 14 offm 10 saro 8 tank|46 casf 26 sumd 14 offf 10 casd|h
+la,kh se|46 casm 20 cash 22 saro 8 nonl|36 casf 22 sumd 26 long 10 nonl|h
+mm se|22 casm 66 long 8 offm|22 casf 66 long 8 sumd|h
+ph se|42 casm 30 cash 10 offm 10 baro 8 foot|48 casf 24 sumd 14 offf 8 casd|h
+id se|32 casm 30 batm 14 cash 12 saro 8 offm|28 casf 34 hijb 24 hijc 10 sumd|h
+my,bn se|40 casm 26 batm 12 cash 12 offm 6 saro|32 casf 32 hijb 22 hijc 10 sumd|h
+sg sg|44 casm 24 cash 26 offm 4 batm|46 casf 24 sumd 22 offf 6 hijc|h
+tl,pg,sb,vu pa|40 casm 32 cash 22 isla 6 tank|38 casf 26 sumd 34 islf|h
+in sa|26 casm 18 offm 30 kurt 14 kurj 8 lung 6 sikh|22 casf 32 sari 34 salw 8 offf|h
+pk sa|18 casm 8 offm 70 shkm 4 kurt|8 casf 84 salw 8 hijc|h
+bd ss|30 casm 24 kurt 18 lung 18 offm|10 casf 44 sari 40 salw 8 hijs|h
+lk,mv ss|40 casm 16 offm 28 lung 14 cash|30 casf 36 sari 26 sumd|h
+np,bt sa|34 casm 32 topi 20 coat 8 kurt|22 casf 34 sari 36 salw 8 coat|n
+af ir|6 casm 94 afgh|100 jilb|n
+ir ir|44 casm 26 offm 18 trol 12 coat|100 mant|n
+sa,kw,qa gu|22 casm 8 offm 70 thob|8 casd 92 abay|h
+ae,bh,om gu|36 casm 16 offm 48 thob|28 casf 10 offf 62 abay|h
+ye gu|20 casm 60 thob 20 long|100 abay|h
+iq,jo,sy,ps ar|50 casm 20 offm 14 thob 10 trol 6 trac|22 casf 34 hijc 34 jilb 10 abay|t
+lb ar|56 casm 24 offm 12 trol 8 trac|58 casf 16 offf 20 hijc 6 jilb|t
+eg,ly ar|46 casm 16 offm 32 gala 6 trac|14 casf 38 hijc 48 jilb|h
+sd ea|34 casm 60 gala 6 offm|100 hijs|h
+ma,dz ar|44 casm 12 offm 36 djel 8 trac|24 casf 26 hijc 38 djef 12 jilb|t
+tn ar|56 casm 18 offm 14 djel 12 trac|46 casf 30 hijc 14 djef 10 jilb|t
+mr ar|20 casm 80 agba|100 jilb|h
+tr tk|46 casm 18 offm 20 trol 10 coat 6 trac|46 casf 14 offf 26 hijc 14 coat|n
+az,am,ge tk|44 casm 22 offm 20 trol 14 coat|52 casd 20 casf 18 coat 10 babc|n
+kz,kg ca|44 casm 18 offm 16 coat 12 dopm 10 usha|46 casd 26 casf 16 ikaf 12 coat|c
+uz,tj,tm ca|36 casm 16 offm 40 dopm 8 trac|34 casd 50 ikaf 16 casf|t
+il il|46 casm 18 cash 14 offm 16 kipm 6 hasi|54 casf 26 sumd 14 offf 6 hijc|t
+ng wa|30 casm 12 offm 34 waxm 24 agba|24 casf 64 waxf 12 hijs|h
+gh,ci,bj,tg,bf,lr,sl,gn,cm wa|38 casm 10 offm 38 waxm 14 agba|28 casf 66 waxf 6 sumd|h
+sn,gm,ml,ne,td wa|28 casm 8 offm 28 waxm 36 agba|18 casf 62 waxf 20 hijs|h
+cd,cg,ga,cf,ao,cv wa|46 casm 16 offm 32 waxm 6 foot|34 casf 58 waxf 8 sumd|h
+et,er et|50 casm 20 offm 18 coat 12 shuk|34 casf 44 habe 22 sumd|t
+so,dj ea|44 casm 40 long 16 thob|100 hijs|h
+ke,tz,ug ea|50 casm 18 offm 14 waxm 12 shuk 6 foot|44 casf 32 waxf 16 sumd 8 hijs|t
+rw,bi,mw,zm,zw,mz,ss ea|54 casm 18 offm 22 waxm 6 foot|42 casf 40 waxf 18 sumd|t
+za,na,bw,sz za|48 casm 18 offm 14 foot 8 waxm 12 hood|46 casf 18 offf 18 shwe 10 waxf 8 sumd|t
+ls za|40 casm 48 blan 12 offm|50 shwe 30 casf 20 coat|n
+mg,mu ss|50 casm 24 cash 14 offm 12 waxm|50 casf 32 sumd 18 sari|h
+mx mx|30 mxch 30 mxra 14 mxgu 10 offm 8 casm 8 mxse|28 casf 22 mxbl 22 mxsk 14 mxdr 14 sumd|t
+gt an|34 casm 34 mxra 14 mxgu 18 pont|24 casf 60 mxsk 16 mxbl|t
+bz,sv,hn,ni,cr,pa la|42 casm 24 mxra 22 mxgu 12 cash|46 casf 24 mxbl 20 sumd 10 mxsk|h
+cu,do,pr la|34 casm 28 cuba 26 cash 12 tank|50 casf 42 sumd 8 casd|h
+jm,bs,bb,lc,tt cb|40 casm 28 cash 16 rast 16 tank|46 casf 44 sumd 10 waxf|h
+ht cb|52 casm 26 cash 22 cuba|44 casf 36 sumd 20 waxf|h
+co la|46 casm 16 offm 18 ruan 14 mxgu 6 foot|52 casf 20 casd 18 sumd 10 mxbl|t
+ve,gy,sr,gf la|48 casm 28 cash 16 mxgu 8 foot|52 casf 38 sumd 10 offf|h
+pe,ec an|40 casm 14 offm 22 pont 16 chuh 8 foot|40 casf 34 chol 14 casd 12 coat|t
+bo an|32 casm 12 offm 28 pont 22 chuh 6 foot|28 casf 60 chol 12 coat|n
+cl co|42 casm 20 offm 18 coat 10 gauc 10 chuh|46 casf 24 casd 18 coat 6 chol 6 offf|n
+ar,uy co|42 casm 16 offm 16 gauc 14 foot 12 coat|50 casf 24 casd 16 coat 10 sumd|n
+py la|44 casm 26 cash 18 mxra 12 foot|50 casf 40 sumd 10 mxbl|h
+br br|30 casm 34 brju 18 cash 10 offm 8 foot|46 casf 42 sumd 12 casd|h
+gb nw|28 casm 14 offm 16 gbra 12 rugb 14 hood 8 coop 8 trac|34 casf 28 casd 14 offf 16 coat 8 gbra|n
+ie nw|32 casm 14 offm 18 coop 14 rugb 14 rain 8 hood|38 casf 30 casd 18 coat 14 rain|n
+fr,mc so|24 casm 28 frch 14 frbr 14 offm 12 coat 8 coop|20 casf 34 frch 26 frbr 12 offf 8 sumd|n
+be,lu nw|34 casm 28 frch 16 offm 14 coat 8 rain|34 casd 26 frch 20 casf 12 coat 8 rain|n
+es,ad so|38 casm 32 itda 14 cash 10 coop 6 foot|40 casf 32 ital 18 sumd 10 flam|t
+pt so|40 casm 26 itda 18 coop 10 cash 6 foot|44 casf 32 ital 18 sumd 6 babc|t
+it,sm,va,mt so|28 casm 46 itda 10 offm 10 coop 6 foot|26 casf 48 ital 16 frch 10 offf|t
+gr,cy so|44 casm 26 itda 16 coop 14 cash|44 casf 36 ital 14 sumd 6 babc|t
+ch nw|36 casm 24 offm 26 coat 8 knit 6 lede|40 casd 28 casf 24 coat 8 dirn|n
+de nw|36 casm 18 offm 26 coat 12 hood 8 sclo|38 casf 28 casd 24 coat 10 offf|n
+at nw|34 casm 18 offm 24 coat 24 lede|34 casf 24 casd 18 coat 24 dirn|n
+nl nw|40 casm 18 offm 22 coat 20 rain|38 casd 28 casf 20 coat 14 rain|n
+dk,no,se,fi,is,gl ne|28 casm 14 offm 24 nord 20 coat 14 rain|30 casd 22 casf 24 nord 14 coat 10 rain|c
+ee,lv,lt sl|38 casm 18 offm 26 coat 18 nord|40 casd 26 casf 20 coat 8 babc 6 vysf|c
+pl sl|36 casm 14 offm 20 coat 14 hood 8 trac 8 krkm|34 casf 24 casd 18 coat 14 krak 10 babc|n
+cz,sk,hu,si nw|42 casm 18 offm 24 coat 10 trac 6 lede|40 casf 28 casd 20 coat 12 vysf|n
+hr,rs,ba,me,al,mk,xk so|40 casm 20 itda 18 coop 14 trac 8 coat|44 casf 28 ital 18 casd 10 babc|n
+bg,ro,md sl|38 casm 18 offm 18 trac 16 coat 10 vysm|40 casf 26 casd 18 vysf 16 babc|n
+ua sl|34 casm 16 offm 20 coat 24 vysm 6 trac|32 casf 20 casd 30 vysf 18 babc|n
+by,ru sl|32 casm 18 offm 24 coat 14 trac 12 usha|34 casd 26 casf 22 coat 18 babc|c
+au oz|32 cash 24 casm 20 auss 10 ausw 14 tradie|40 casf 38 sumd 12 casd 10 offf|t
+nz nz|36 casm 26 cash 14 rugb 12 ausw 12 rain|42 casf 28 casd 18 sumd 12 rain|n
+fj,ws,to,pf,nr,ki,tv pa|26 casm 24 cash 50 isla|24 casf 26 sumd 50 islf|h`.trim().split("\n")) {
+  const [a, m, f, w] = l.split("|"), [cc, b] = a.split(" "), L = (q) => q.split(" ").reduce((o, v, i, A) => (i % 2 || o.push([+v, A[i + 1]]), o), []);
+  for (const c of cc.split(",")) FOLK_WHERE[c] = { b, m: L(m), f: L(f), w };
+}
+/* parts of countries that dress their own way */
+function folkSpot(cc, la, lo, P) {
+  const add = (m, f) => ({ ...P, m: [...P.m, ...m], f: [...P.f, ...f] });
+  if (cc === "gb" && la > 55.1 && lo < -1.8) return add([[26, "kilt"]], [[12, "nord"]]);
+  if (cc === "de" && la < 49.7 && lo > 10.1) return add([[30, "lede"]], [[30, "dirn"]]);
+  if (cc === "in" && la > 29.5 && la < 32.7 && lo < 77) return { ...add([[60, "sikh"]], [[40, "salw"]]) };
+  if (cc === "in" && la < 14.5) return add([[34, "lung"]], [[30, "sari"]]);
+  if (cc === "es" && la < 38.5 && la > 35) return add([[16, "itda"]], [[12, "flam"]]);
+  if (cc === "pl" && la < 50.6 && lo > 19 && lo < 21) return add([[8, "krkm"]], [[16, "krak"]]);
+  if (cc === "tz" || cc === "ke") return lo > 39 ? add([[16, "thob"]], [[50, "hijs"]]) : P;
+  if (cc === "ng" && la > 10) return add([[60, "agba"]], [[90, "hijs"]]);
+  if (cc === "cn" && lo < 95 && la > 36) return { ...P, b: "ca", m: [...P.m, [50, "dopm"]], f: [...P.f, [40, "ikaf"]] };
+  if (cc === "id" && la < -8 && lo > 114.4 && lo < 115.8) return { ...P, m: [[40, "casm"], [24, "saro"], [20, "cash"], [16, "batm"]], f: [[40, "casf"], [30, "long"], [30, "sumd"]] };
+  return P;
+}
+function folkSet(cc, la, lo, temp = null) {
+  const F2 = FOLK38, cowb = cc === "us" && (la > 25.8 && la < 37 && lo > -107 && lo < -94.4 || la > 40.9 && la < 49 && lo > -114 && lo < -103), haw = cc === "us" && lo < -150 && la < 25, key2 = cc + "|" + cowb + haw + "|" + (cc in FOLK_WHERE ? JSON.stringify(folkSpot(cc, la, lo, { m: [], f: [] })) : "");
+  F2.la = la;
+  F2.lo = lo;
+  F2.temp = temp;
+  if (F2.key === key2) return false;
+  F2.key = key2;
+  F2.cc = cc;
+  F2.cowb = cowb;
+  F2.haw = haw;
+  F2.P = FOLK_WHERE[cc] ? folkSpot(cc, la, lo, FOLK_WHERE[cc]) : null;
+  F2.v++;
+  /* the handful of looks a headset keeps going round, and the cut-out people, get done again for here */
+  LOOKS9 = LOOKS9 === 0 ? 0 : null;
+  if (CROWD) try {
+    crowdRedo();
+  } catch (e) {
+    console.warn("[overpass] crowd", e);
+  }
+  return true;
+}
+/* coat weather? -1 hot, 0 mild, 1 cold. The real temperature if there is one, or a guess from the month and how far north it is */
+function folkCold() {
+  const F2 = FOLK38, w = F2.P ? F2.P.w : "n";
+  let t2 = F2.temp;
+  if (t2 == null) {
+    const a = Math.abs(F2.la), m = (/* @__PURE__ */ new Date()).getMonth(), wn = Math.cos((m - (F2.la < 0 ? 6 : 0)) * Math.PI / 6);
+    t2 = 28 - Math.max(0, a - 18) * 0.42 - wn * Math.max(0, a - 12) * 0.36;
+  }
+  return t2 > 24 || w === "h" && t2 > 18 ? -1 : t2 < 7 ? 1 : 0;
+}
+function folkWear(name, r, L) {
+  const pk = (a) => a[Math.floor(r() * a.length) % a.length], o = {}, sets = FOLK_FIT[name].split("|");
+  for (const w of (sets.length > 1 ? pk(sets) : sets[0]).split(" ")) {
+    const [q, p] = w.split("?");
+    if (p != null && r() * 100 >= +p) continue;
+    if (q[0] === "^") {
+      const h = pk(q.slice(1).split("/"));
+      if (hair9(h) && r() < 0.8) L.hair = h;
+      continue;
+    }
+    if (q[0] === "~") {
+      if (q === "~beard") L.beard = "beard";
+      else if (q === "~tash" && r() < 0.6) L.beard = "mustache";
+      else if (q === "~locs") L.hair = L.b === "f" ? "f_godd" : "m_ldread";
+      continue;
+    }
+    let id = pk(q.split("/"));
+    while (id[0] === "$") id = pk(FOLK_LIST[id].split("/"));
+    const c = id !== "-" && CLOTH_BY[id];
+    if (c) o[c.slot] = id;
+  }
+  /* bare legs under a dress, not somebody's trousers */
+  if ((CLOTH_BY[o.top] || {}).g > 0.3 && !o.bottom) o.bottom = "rg_bare";
+  return o;
+}
+/* turn somebody made with the ordinary dice into somebody from here */
+function folkLook(L, r, old) {
+  const F2 = FOLK38, P = F2.P, cold = F2.cc ? folkCold() : 0, pw = (W3) => {
+    let n = r() * W3.reduce((a, b) => a + b, 0), i = 0;
+    while (i < W3.length - 1 && (n -= W3[i]) > 0) i++;
+    return i;
+  }, pk = (a) => a[Math.floor(r() * a.length) % a.length];
+  if (P) {
+    const B2 = FOLK_BODY[P.b];
+    /* one in twenty-five is from anywhere at all */
+    const any = r() < 0.04;
+    if (!any) {
+      L.skin = SKINS[pw(B2.sk)][0];
+      const t2 = pw(B2.tx), dk = L.skin === "dark" || L.skin === "brown";
+      const T3 = "swc"[B2.tx[2] > 4 && dk && r() < 0.8 ? 2 : B2.tx[2] < 4 && L.skin === "dark" && r() < 0.75 ? 2 : t2], hs = FOLK_HAIR[L.b][T3].split(" ").filter((h) => hair9(h));
+      L.hair = old && L.b === "m" && r() < 0.3 ? "bald" : pk(hs);
+      if (old && L.b === "f" && r() < 0.7) L.hair = pk(T3 === "c" ? ["f_natur", "buzz", "n_afro", "bun", "f_cbob"] : ["bob", "bun", "short", "f_lowb", "f_pixie", "curly", "f_cbob"]);
+      if (!old) {
+        const h = pw(B2.hc);
+        /* fair hair goes with fair skin */
+        L.hc = HAIR_COLORS[h > 2 && L.skin !== "light" && L.skin !== "fair" ? r() < 0.7 ? 0 : 1 : h];
+      }
+      L.eb = r() * 100 < B2.eb || dk ? 1 : 0;
+      if (L.b === "m") {
+        const q = r() * 100;
+        L.beard = q < B2.bd[0] * (old ? 1.2 : 1) ? r() < 0.4 ? "stubble" : "beard" : q < B2.bd[0] + B2.bd[1] ? "mustache" : "none";
+      }
+      if (L.face) for (const k in B2.f) L.face[k] = Math.max(-1, Math.min(1, (L.face[k] || 0) * 0.85 + B2.f[k]));
+      delete L.hp;
+      delete L.hc2;
+      delete L.hc3;
+      L.hat = "none";
+    }
+    const W3 = L.b === "f" ? P.f : P.m;
+    let n = pw(W3.map((q) => q[0])), nm = W3[n][1];
+    /* older people keep the older ways more */
+    if (old && r() < 0.45) {
+      const T3 = W3.filter((q) => !/^(cas|cash|foot|tank|hood|brju|sumd|trac|auss)/.test(q[1]));
+      if (T3.length) nm = pk(T3)[1];
+    }
+    if (nm === "babc" && !old) L.hc = "#9a9a9a";
+    if (/^(casm|cash|casf|sumd|foot|tank|brju)$/.test(nm) && cold > 0) nm = L.b === "f" ? "wint" : "wint";
+    if (/^(coat|wint|usha|nord|sclo|hood|knit)$/.test(nm) && cold < 0) nm = L.b === "f" ? "sumd" : "cash";
+    L.wear = folkWear(nm, r, L);
+    if (cold > 0 && !L.wear.outer && !(CLOTH_BY[L.wear.top] || {}).rg && !L.wear.acc && r() < 0.55) L.wear.outer = pk(["mm_puffer", "kc_trench", "mm_parka", "xw_red_puffer", "kc_denim"]);
+    if (cold < 0 && L.wear.outer && /^(puffer|trench)$/.test((CLOTH_BY[L.wear.outer] || {}).type)) delete L.wear.outer;
+    /* longer hems where that's the custom */
+    if (/^(ar|gu|ir|sa|ss|ea|ca)$/.test(P.b) && F2.cc !== "ke" && F2.cc !== "ug") {
+      if (L.wear.bottom === "kc_skirt") L.wear.bottom = pk(FOLK_LIST.$maxi.split("/"));
+      if (L.b === "f" && L.wear.bottom === "mm_shorts") L.wear.bottom = "kc_jeans";
+      if (L.b === "f" && L.wear.top === "mm_tank") L.wear.top = "kc_breton";
+    }
+    if (/holes/.test(Object.keys(CLOTH_BY[L.wear.mask] || {}).join())) L.hair = "bald", L.glasses = 0;
+    if (/^(ghutra|turban)$/.test((CLOTH_BY[L.wear.hat] || {}).kit)) L.hair = "buzz";
+    return L;
+  }
+  /* home ground: only the weather, and the odd cowboy or aloha shirt */
+  if (!F2.cc) return L;
+  if (F2.cowb && r() < 0.2) L.wear = folkWear("cowb", r, L), L.hat = "none";
+  else if (F2.haw && r() < 0.35) L.wear = folkWear(L.b === "f" ? "sumd" : "hawa", r, L), L.hat = "none";
+  else if (cold > 0 && !(L.wear && L.wear.outer) && r() < 0.6) L.wear = { ...L.wear, ...folkWear("wint", r, L) }, L.hat = "none";
+  else if (cold < 0 && L.wear) {
+    if (/^(puffer|trench)$/.test((CLOTH_BY[L.wear.outer] || {}).type)) delete L.wear.outer;
+    if (L.wear.acc === "kc_scarf") delete L.wear.acc;
+  }
+  return L;
+}
+/* the same people as cut-outs, for far away and for crowds */
+function crowdRedo() {
+  let s = 90210 + FOLK38.cc.charCodeAt(0) * 31 + FOLK38.cc.charCodeAt(1);
+  const r = () => (s = s * 16807 % 2147483647) / 2147483647, x = CROWD.canvas.getContext("2d"), C2 = 96;
+  x.clearRect(0, 0, CROWD.canvas.width, CROWD.canvas.height);
+  const lite = LOOKS9;
+  LOOKS9 = 0;
+  CROWD.designs.forEach((d, di) => {
+    const q = designFromLook(randomLook(r));
+    Object.assign(d, q, { frames: null, outfit: q.outfit === "skirt" ? "dress" : q.outfit, hair: q.hair === "ponytail" ? "long" : q.hair });
+    if (q.outfit === "skirt" && q.long) d.pants = q.pants;
+    for (let p = 0; p < CROWD_POSES; p++) {
+      const k = di * CROWD_POSES + p;
+      x.save();
+      x.translate(k % CROWD.cols * C2, Math.floor(k / CROWD.cols) * C2);
+      x.beginPath();
+      x.rect(0, 0, C2, C2);
+      x.clip();
+      x.scale(C2 / 192, C2 / 192);
+      crowdPerson(x, d, p);
+      x.restore();
+    }
+  });
+  LOOKS9 = lite;
+  CROWD.tex.needsUpdate = true;
+}
 /* builds you see in the street: how often, and the sliders (each one wobbles a little so no two are the same) */
 var BUILDS = [
   [26, {}],
@@ -20558,12 +21710,12 @@ function randomLook(r0 = Math.random) {
   const wr = npcWear(b, r, old);
   if (Object.keys(wr).length) L.wear = wr;
   if (!old && r() < 0.05) L.hp = pk(HAIR_PATS.slice(1))[0], L.hc2 = pk(HAIR_VIVID), L.hc3 = pk(HAIR_VIVID);
-  return L;
+  return folkLook(L, r, old);
 }
 function designFromLook(L) {
   const hair = (hair9(L.hair) || [])[3] || "short";
   const bk = L.body && L.body.bulk || 0, ht = L.body && L.body.height || 0, W3 = L.wear || {}, C3 = (k) => CLOTH_BY[W3[k]], tp = C3("outer") || C3("top"), bt = C3("bottom"), ht2 = C3("hat"), ey2 = C3("eyes"), bv = (k) => +(L.body || {})[k] || 0, B5 = buildOf(L.b === "f", bv);
-  return {
+  return folkCut(L, {
     fat: Math.min(1, B5.fat),
     mus: B5.mus,
     beard: L.beard === "beard" ? 1 : 0,
@@ -20589,7 +21741,7 @@ function designFromLook(L) {
     width: 0.95 + bk * 0.12,
     frames: null,
     gender: L.b
-  };
+  });
 }
 function rng3(seed2) {
   let s = seed2 >>> 0 || 1;
@@ -114626,7 +115778,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.31j";
+var GAME_VER = "2026.12.31k";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -130199,7 +131351,31 @@ function startStory(lv) {
   const f = [Math.sin(player.yaw), Math.cos(player.yaw)];
   camera.position.set(player.x + f[0] * 18 + 10, 9, player.z + f[1] * 18);
 }
+/* which country's people to make: the map service's answer, or the nearest town in our own list until it's answered */
+var folkT38 = 0;
+function folkAt(la, lo, cc) {
+  const t2 = S.weather === "snow" ? 0 : S.weather === "real" && weather && weather.now && Number.isFinite(weather.now.temp) ? weather.now.temp : null;
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return;
+  if (folkSet(cc || folkCC(la, lo), la, lo, t2)) {
+    /* drivers waiting to be used again were made for somewhere else */
+    for (const d of DRV_POOL.splice(0)) try {
+      d.dispose();
+    } catch {
+    }
+  }
+}
+function folkStep38(dt) {
+  if ((folkT38 -= dt) > 0 || mode !== "world" && mode !== "story") return;
+  folkT38 = 1.5;
+  const [la, lo] = world.unproj(player.x, player.z);
+  folkAt(la, lo, scrapbook && scrapbook.here && scrapbook.here.cc);
+}
 function startWorld(lat, lon, name = "") {
+  try {
+    folkAt(lat, lon);
+  } catch (e) {
+    console.warn("[overpass] people", e);
+  }
   try {
     garage && garage.setSlot && garage.setSlot(W2.storyNext ? "story" : "world");
   } catch (e) {
@@ -154614,6 +155790,7 @@ function crewLook(seed, rex) {
   let s = seed * 9301 + 49297;
   const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   const L = randomLook(r);
+  delete L.wear;
   L.top = rex ? "#b3261e" : "#1a5fc0";
   L.pants = "#2b2d31";
   return L;
@@ -177124,6 +178301,7 @@ function bjCardSpot(who, k) {
 function casDealer(x, z, y, yaw) {
   let s = Math.abs(Math.round(x * 3 + z * 11)) * 9301 % 2147483000 + 49297;
   const r = () => (s = s * 16807 % 2147483647) / 2147483647, L = randomLook(r);
+  delete L.wear;
   L.top = "#1a1a1e";
   L.pants = "#141416";
   L.hat = "none";
@@ -178915,6 +180093,7 @@ function phoneStep(dt) {
   } catch {
   }
   try {
+    folkStep38(dt);
     indoorLightStep(dt);
     try {
       jungleStep(dt);
