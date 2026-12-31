@@ -44828,6 +44828,7 @@ var MALL = { UP: 8.5, HX: 2.6, W: 32, U: 10, depth: 9, FC: 16 };
 var MALL_COL = [["#7a1f3d", "#ffffff", "#f2c14e"], ["#1f4f7a", "#ffffff", "#9fd3ff"], ["#2b2d31", "#f2c14e", "#f2c14e"], ["#0a6b4a", "#ffffff", "#c8f2dc"], ["#5a2d82", "#ffffff", "#e6c8ff"], ["#c8261d", "#ffffff", "#ffd23f"], ["#e8e4da", "#1d2029", "#c9a24a"], ["#ff6a3d", "#ffffff", "#2b2d31"]];
 /* the game's own shops, for the units nobody has mapped: [name, menu, background, lettering, accent] */
 var MALL_BRANDS = [["SUNDOLLAR", "sundollar", "#7a3b12", "#ffffff", "#ffc53a"], ["GOODBUY MOBILE", "gbphones", "#0a3d9c", "#ffffff", "#ffe000"], ["GAMAZON", "gzgames", "#26262c", "#ffffff", "#e11d2e"], ["BOUGIE", "mclothes", "#1a1a1c", "#e8d6a8", "#c9a24a"], ["SLICE STREET PIZZA", "mpizza", "#0e7c47", "#ffffff", "#d62828"], ["BLICK'S SHOOTING GOODS", "mblicks", "#0f3b2c", "#ffffff", "#ff7a1a"], ["KC LENNY'S", "mclothes", "#b3121f", "#ffffff", "#ffffff"], ["SUBCLOSE", "msub", "#0a7d2c", "#ffc20e", "#ffc20e"], ["STORE 32 EXPRESS", "ms32", "#14305f", "#ffffff", "#ff8a1f"], ["LFC", "mlfc", "#c8102e", "#ffffff", "#ffffff"], ["GOODBUY AUDIO", "gbaudio", "#0a3d9c", "#ffffff", "#ffe000"], ["BABKA", "mbabka", "#6b3a1f", "#f3e6cf", "#e8b04a"], ["BURGER QUEEN", "mbq", "#1f5fa8", "#ffffff", "#f7a400"], ["25/8", "m258", "#f26b1d", "#ffffff", "#00866b"], ["GAMAZON PRE-OWNED", "gzused", "#26262c", "#ffffff", "#e11d2e"], ["THE ARCADE", "arcplay", "#1a0f2e", "#5ee0ff", "#ff3bd4"], ["BIGLE", "ms32", "#4b2a7a", "#ffffff", "#ff8a1f"], ["SOMDIS", "ms32", "#0c5a6a", "#ffffff", "#c9e03a"], ["WICDONALD'S", "wicx", "#c8261d", "#ffffff", "#ffc72c"], ["MALL MART MINI", "mgeneral", "#0071ce", "#ffffff", "#ffc220"]];
+var MALL_JB37 = ["JUNGLE BISTRO", "jungle", "#2c3a22", "#ffe9b0", "#7fc24a"];
 MALL_BRANDS.push(["SHEAR MADNESS", "mbarber", "#1d2a3a", "#ffffff", "#d2352c"]);
 /* the casino in a mall that really has one: a doorway off the corridor into a full gaming hall next door (cx, cz = the middle of
    the hall in the mall's own space; it faces the corridor) */
@@ -44871,6 +44872,1073 @@ function mallCasino(A, L2, wall, zc, x0) {
   return { X, F: F2, put, kz };
 }
 /* what the game needs to know about a mall-style interior, in the space its poi uses (2 m back from the door) */
+/* ---------- Jungle Bistro, wherever the map has one of those rainforest-themed restaurants: ours, with its own animals. Mossy the sloth hangs over the door and
+   over the bar; there's a waterfall with capybaras in the pool, a wall of fish, a treetop bar, and every couple of minutes a thunderstorm rolls through the ceiling.
+   On its own it's a big room behind a rock front; in a mall it's one wide unit with the same bits ---------- */
+var JB37 = { name: "Jungle Bistro", rx: /rain\s*forest\s*caf[eé]/i, q: "Q3391111", malls: /great lakes crossing|mall of america|gurnee mills|ontario mills|sawgrass mills|grapevine mills|arizona mills|katy mills|opry mills|ikspiari|yas mall|dubai festival/i, br: ["#2c3a22", "#ffe9b0", "#7fc24a"] };
+var isJungle37 = (t2) => !!t2 && !t2.highway && !t2.railway && (t2.amenity || t2.shop || t2.building || t2.tourism) && (t2["brand:wikidata"] === JB37.q || JB37.rx.test((t2.brand || "") + " " + (t2.name || "")));
+var JBT37 = {};
+function jbTex(k, w2, h, draw, rep) {
+  if (JBT37[k]) return JBT37[k];
+  const c = document.createElement("canvas");
+  c.width = w2;
+  c.height = h;
+  draw(c.getContext("2d"), w2, h, mulberry32(k.length * 977 + w2));
+  const t2 = new THREE5.CanvasTexture(c);
+  t2.colorSpace = THREE5.SRGBColorSpace;
+  t2.anisotropy = 4;
+  if (rep) t2.wrapS = t2.wrapT = THREE5.RepeatWrapping;
+  return JBT37[k] = t2;
+}
+/* Mossy: a round face, sleepy eyes, a leaf for a hat */
+function jbSloth(x, cx, cy2, r) {
+  x.save();
+  x.translate(cx, cy2);
+  x.scale(r, r);
+  const e = (a, b, c, d, col3, q = 0) => {
+    x.fillStyle = col3;
+    x.beginPath();
+    x.ellipse(a, b, c, d, q, 0, 7);
+    x.fill();
+  };
+  e(0, 0.04, 1, 0.94, "#6f543b");
+  e(0, 0.12, 0.8, 0.7, "#ecd9b4");
+  for (const s of [-1, 1]) {
+    e(s * 0.4, 0.06, 0.34, 0.19, "#5b412c", s * 0.5);
+    e(s * 0.36, 0.05, 0.115, 0.125, "#1b1512");
+    e(s * 0.33, 0, 0.04, 0.045, "#ffffff");
+  }
+  e(0, 0.26, 0.17, 0.12, "#33251c");
+  x.strokeStyle = "#5b412c";
+  x.lineWidth = 0.055;
+  x.lineCap = "round";
+  x.beginPath();
+  x.arc(0, 0.2, 0.34, 0.35, Math.PI - 0.35);
+  x.stroke();
+  x.fillStyle = "#6fb53d";
+  x.beginPath();
+  x.moveTo(-0.72, -0.62);
+  x.quadraticCurveTo(-0.2, -1.5, 0.86, -0.86);
+  x.quadraticCurveTo(0.3, -0.5, -0.72, -0.62);
+  x.fill();
+  x.strokeStyle = "#3f7a22";
+  x.lineWidth = 0.05;
+  x.beginPath();
+  x.moveTo(-0.68, -0.64);
+  x.quadraticCurveTo(0, -0.95, 0.8, -0.86);
+  x.stroke();
+  x.restore();
+}
+function jbSign(sub = "EAT SLOW · STAY FOR THE STORM") {
+  return signTex("jb:" + sub, (x, W3, H3) => {
+    const r = mulberry32(71);
+    x.fillStyle = "#4b321d";
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 4; i++) {
+      x.fillStyle = ["#5d3f25", "#543820", "#61432a", "#4f351f"][i];
+      x.fillRect(0, i * H3 / 4 + 2, W3, H3 / 4 - 3);
+      for (let k = 0; k < 16; k++) {
+        x.fillStyle = `rgba(20,10,4,${0.08 + r() * 0.14})`;
+        x.fillRect(r() * W3, i * H3 / 4 + r() * H3 / 4, 40 + r() * 190, 1.5);
+      }
+    }
+    x.strokeStyle = "#2c1c0f";
+    x.lineWidth = 12;
+    x.strokeRect(4, 4, W3 - 8, H3 - 8);
+    /* chunky letters, no two sitting quite level */
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    const T = "JUNGLE BISTRO", x0 = H3 * 1.12, wd = W3 - x0 - 44;
+    fitText(x, T, wd * 0.9, H3 * 0.54, "'Overpass', Satoshi, Arial, sans-serif", 900);
+    const sz = parseFloat(x.font.split(" ")[1]), tot = [...T].reduce((a, c) => a + x.measureText(c).width + 5, 0);
+    let px = x0 + (wd - tot) / 2;
+    for (const c of T) {
+      const cw2 = x.measureText(c).width + 5;
+      x.save();
+      x.translate(px + cw2 / 2, H3 * 0.43 + (r() - 0.5) * 9);
+      x.rotate((r() - 0.5) * 0.11);
+      x.lineJoin = "round";
+      x.lineWidth = sz * 0.17;
+      x.strokeStyle = "#1f130a";
+      x.strokeText(c, 0, 4);
+      const G4 = x.createLinearGradient(0, -sz / 2, 0, sz / 2);
+      G4.addColorStop(0, "#fff3c4");
+      G4.addColorStop(0.55, "#ffd45a");
+      G4.addColorStop(1, "#f08a24");
+      x.fillStyle = G4;
+      x.fillText(c, 0, 0);
+      x.restore();
+      px += cw2;
+    }
+    x.fillStyle = "#bfe08a";
+    fitText(x, sub, wd * 0.86, H3 * 0.13, void 0, 800);
+    x.fillText(sub, x0 + wd / 2, H3 * 0.83);
+    jbSloth(x, H3 * 0.62, H3 * 0.55, H3 * 0.37);
+    /* leaves creeping in at the corners */
+    for (let i = 0; i < 26; i++) {
+      const a = r() < 0.5 ? r() * W3 * 0.12 : W3 - r() * W3 * 0.1, b = r() < 0.5 ? r() * 26 : H3 - r() * 26;
+      x.save();
+      x.translate(a, b);
+      x.rotate(r() * 7);
+      x.fillStyle = ["#4f8f2f", "#76b843", "#2f6b2a"][i % 3];
+      x.beginPath();
+      x.ellipse(0, 0, 26 + r() * 14, 9 + r() * 5, 0, 0, 7);
+      x.fill();
+      x.restore();
+    }
+  }, 1536, 320);
+}
+/* one leaf, or a whole wall of them */
+function jbLeaf(x, a, b, l, w2, q, c, vein) {
+  x.save();
+  x.translate(a, b);
+  x.rotate(q);
+  x.fillStyle = c;
+  x.beginPath();
+  x.moveTo(0, 0);
+  x.quadraticCurveTo(l * 0.35, -w2, l, 0);
+  x.quadraticCurveTo(l * 0.35, w2, 0, 0);
+  x.fill();
+  if (vein) {
+    x.strokeStyle = vein;
+    x.lineWidth = Math.max(1, w2 * 0.09);
+    x.beginPath();
+    x.moveTo(0, 0);
+    x.lineTo(l * 0.93, 0);
+    for (let i = 1; i < 6; i++) for (const s of [-1, 1]) x.moveTo(l * i * 0.14, 0), x.lineTo(l * (i * 0.14 + 0.13), s * w2 * 0.46 * Math.sin((i + 0.6) / 6.6 * Math.PI));
+    x.stroke();
+  }
+  x.restore();
+}
+function jbMural() {
+  return jbTex("mural", 2048, 512, (x, W3, H3, r) => {
+    const g = x.createLinearGradient(0, 0, 0, H3);
+    g.addColorStop(0, "#123524");
+    g.addColorStop(0.42, "#4f8f63");
+    g.addColorStop(0.62, "#9cc98c");
+    g.addColorStop(1, "#1a3a20");
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H3);
+    for (let i = 0; i < 9; i++) {
+      const a = (i + 0.3 + r() * 0.4) * W3 / 9, q = x.createLinearGradient(a, 0, a + 130, H3);
+      q.addColorStop(0, "rgba(255,250,200,.34)");
+      q.addColorStop(1, "rgba(255,250,200,0)");
+      x.fillStyle = q;
+      x.beginPath();
+      x.moveTo(a - 16, 0);
+      x.lineTo(a + 26, 0);
+      x.lineTo(a + 210, H3);
+      x.lineTo(a + 70, H3);
+      x.fill();
+    }
+    /* trunks and undergrowth, further ones paler */
+    [["#7fae86", "#6b9c74", 0.5], ["#3f7550", "#4f8a55", 0.75], ["#173a24", "#2c6b35", 1]].forEach(([c, lf, k], L) => {
+      for (let i = 0; i < 13; i++) {
+        const a = (i + r()) * W3 / 13, w2 = (10 + r() * 26) * k;
+        x.fillStyle = c;
+        x.beginPath();
+        x.moveTo(a - w2 / 2, 0);
+        x.lineTo(a + w2 / 2, 0);
+        x.quadraticCurveTo(a + w2 * 0.5, H3 * 0.7, a + w2 * 1.5, H3);
+        x.lineTo(a - w2 * 1.5, H3);
+        x.quadraticCurveTo(a - w2 * 0.5, H3 * 0.7, a - w2 / 2, 0);
+        x.fill();
+        if (r() < 0.6) {
+          x.strokeStyle = c;
+          x.lineWidth = 3 * k;
+          x.beginPath();
+          x.moveTo(a, r() * 60);
+          x.quadraticCurveTo(a + 80, 130 + r() * 160, a + 160 + r() * 60, r() * 50);
+          x.stroke();
+        }
+      }
+      for (let i = 0; i < 90 + L * 70; i++) {
+        const top = r() < 0.42, a = r() * W3, b = top ? r() * H3 * 0.22 : H3 * (0.66 + L * 0.06 + r() * 0.34);
+        jbLeaf(x, a, b, (40 + r() * 80) * k, (9 + r() * 18) * k, top ? Math.PI / 2 + (r() - 0.5) * 2 : -Math.PI / 2 + (r() - 0.5) * 2.3, r() < 0.5 ? lf : c, L === 2 && r() < 0.5 ? "rgba(190,230,140,.35)" : 0);
+      }
+    });
+    for (let i = 0; i < 26; i++) {
+      x.fillStyle = ["#ff6a4a", "#ffc93c", "#ff8ac0", "#ffffff"][i % 4];
+      const a = r() * W3, b = H3 * (0.72 + r() * 0.24);
+      for (let k = 0; k < 5; k++) x.beginPath(), x.ellipse(a + Math.cos(k * 1.257) * 6, b + Math.sin(k * 1.257) * 6, 5, 3.4, k * 1.257, 0, 7), x.fill();
+    }
+  }, true);
+}
+var jbCanopy = () => jbTex("canopy", 1024, 1024, (x, W3, H3, r) => {
+  x.fillStyle = "#08150d";
+  x.fillRect(0, 0, W3, H3);
+  for (let i = 0; i < 900; i++) {
+    const k = i / 900;
+    jbLeaf(x, r() * W3, r() * H3, 60 + r() * 110, 14 + r() * 22, r() * 7, ["#0f2a17", "#163c1f", "#1f5228", "#2d6b33", "#3f8a3a"][Math.min(4, k * 3.2 + r() * 2 | 0)], k > 0.75 ? "rgba(170,220,120,.22)" : 0);
+  }
+  for (let i = 0; i < 130; i++) {
+    const a = r() * W3, b = r() * H3, q = x.createRadialGradient(a, b, 0, a, b, 7);
+    q.addColorStop(0, "rgba(255,240,180,1)");
+    q.addColorStop(1, "rgba(255,210,110,0)");
+    x.fillStyle = q;
+    x.fillRect(a - 7, b - 7, 14, 14);
+  }
+}, true);
+var jbGround = () => jbTex("ground", 1024, 1024, (x, W3, H3, r) => {
+  x.fillStyle = "#3c4a2c";
+  x.fillRect(0, 0, W3, H3);
+  for (let i = 0; i < 2600; i++) {
+    x.fillStyle = r() < 0.5 ? "rgba(110,150,60,.35)" : "rgba(20,30,14,.35)";
+    x.fillRect(r() * W3, r() * H3, 2 + r() * 5, 2 + r() * 4);
+  }
+  /* crazy paving with moss between */
+  const n = 8, P = [];
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) P.push([(i + (i % n ? (r() - 0.5) * 0.55 : 0)) * W3 / n, (j + (j % n ? (r() - 0.5) * 0.55 : 0)) * H3 / n]);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const q = [P[j * 9 + i], P[j * 9 + i + 1], P[j * 9 + i + 10], P[j * 9 + i + 9]], cx = q.reduce((a, b) => a + b[0], 0) / 4, cy2 = q.reduce((a, b) => a + b[1], 0) / 4, s = 118 + r() * 38;
+    x.fillStyle = `rgb(${s},${s * 0.93 | 0},${s * 0.8 | 0})`;
+    x.beginPath();
+    q.forEach((p, k) => {
+      const m = q[(k + 1) % 4], f = 0.9, a = [cx + (p[0] - cx) * f, cy2 + (p[1] - cy2) * f], b = [cx + (m[0] - cx) * f, cy2 + (m[1] - cy2) * f], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (!k) x.moveTo(mid[0], mid[1]);
+      const z = q[(k + 2) % 4], b2 = [cx + (z[0] - cx) * f, cy2 + (z[1] - cy2) * f];
+      x.quadraticCurveTo(b[0], b[1], (b[0] + b2[0]) / 2, (b[1] + b2[1]) / 2);
+    });
+    x.fill();
+    for (let k = 0; k < 46; k++) {
+      x.fillStyle = `rgba(${r() < 0.5 ? "255,250,230" : "30,26,18"},${r() * 0.12})`;
+      x.fillRect(cx + (r() - 0.5) * W3 / n * 0.7, cy2 + (r() - 0.5) * H3 / n * 0.7, 3 + r() * 9, 2 + r() * 4);
+    }
+  }
+}, true);
+var jbFalls = () => jbTex("falls", 256, 512, (x, W3, H3, r) => {
+  x.clearRect(0, 0, W3, H3);
+  x.fillStyle = "rgba(120,190,215,.62)";
+  x.fillRect(0, 0, W3, H3);
+  for (let i = 0; i < 260; i++) {
+    const a = r() * W3, b = r() * H3, l = 50 + r() * 190, w2 = 1 + r() * 5;
+    x.fillStyle = `rgba(${r() < 0.75 ? "240,252,255" : "50,130,165"},${0.12 + r() * 0.4})`;
+    for (const o of [0, -H3]) x.fillRect(a, b + o, w2, l);
+  }
+}, true);
+var jbSea = () => jbTex("sea", 1024, 512, (x, W3, H3, r) => {
+  const g = x.createLinearGradient(0, 0, 0, H3);
+  g.addColorStop(0, "#6fd8ea");
+  g.addColorStop(0.5, "#1f86b8");
+  g.addColorStop(1, "#0b3a66");
+  x.fillStyle = g;
+  x.fillRect(0, 0, W3, H3);
+  for (let i = 0; i < 12; i++) {
+    x.fillStyle = "rgba(220,250,255,.08)";
+    const a = r() * W3;
+    x.beginPath();
+    x.moveTo(a, 0);
+    x.lineTo(a + 40, 0);
+    x.lineTo(a - 40, H3);
+    x.lineTo(a - 160, H3);
+    x.fill();
+  }
+  x.fillStyle = "#e6d29a";
+  x.beginPath();
+  x.moveTo(0, H3);
+  for (let a = 0; a <= W3; a += 32) x.lineTo(a, H3 - 46 - Math.sin(a * 0.012) * 16);
+  x.lineTo(W3, H3);
+  x.fill();
+  for (let i = 0; i < 34; i++) {
+    const a = r() * W3, b = H3 - 36 - r() * 30, c = ["#ff6f61", "#ff9ecb", "#ffb347", "#a06bd6", "#5fd0a0", "#f4e06a"][i % 6], s = 20 + r() * 44;
+    x.strokeStyle = x.fillStyle = c;
+    if (i % 3 === 0) {
+      x.lineWidth = 7;
+      x.lineCap = "round";
+      for (let k = -2; k < 3; k++) {
+        x.beginPath();
+        x.moveTo(a, b);
+        x.quadraticCurveTo(a + k * 8, b - s * 0.6, a + k * 15, b - s * (1.5 - Math.abs(k) * 0.2));
+        x.stroke();
+      }
+    } else if (i % 3 === 1) {
+      x.beginPath();
+      x.arc(a, b, s * 0.6, Math.PI, 0);
+      x.fill();
+    } else for (let k = 0; k < 5; k++) jbLeaf(x, a + k * 6 - 12, b + 8, s * 2.2, 5, -Math.PI / 2 + (k - 2) * 0.13, ["#2f9e5a", "#4fc06a"][k & 1]);
+  }
+}, false);
+var jbMenu = () => jbTex("menu", 1024, 384, (x, W3, H3) => {
+  x.fillStyle = "#22301c";
+  x.fillRect(0, 0, W3, H3);
+  x.strokeStyle = "#8a6237";
+  x.lineWidth = 16;
+  x.strokeRect(8, 8, W3 - 16, H3 - 16);
+  x.textBaseline = "middle";
+  x.textAlign = "center";
+  x.fillStyle = "#ffd45a";
+  x.font = "900 50px Overpass, Satoshi, Arial, sans-serif";
+  x.fillText("FROM THE FOREST FLOOR", W3 / 2, 58);
+  const L = AIR_MENU.jungle.filter((m) => m.name).slice(0, 10);
+  L.forEach((m, i) => {
+    const a = i % 2 ? W3 / 2 + 20 : 44, b = 122 + (i / 2 | 0) * 50;
+    x.textAlign = "left";
+    x.fillStyle = "#f3ecd6";
+    x.font = "700 29px Overpass, Satoshi, Arial, sans-serif";
+    x.fillText(m.name, a, b, 370);
+    x.textAlign = "right";
+    x.fillStyle = "#9fd36a";
+    x.fillText("$" + m.price, a + 440, b);
+  });
+});
+/* shapes: rough rock, a big leaf you can see from both sides, a trunk with roots, a hanging vine, a bush, a leaf umbrella */
+function jbRock(A, x, y, z, a, b, c, col3, sd = 1) {
+  const g = new THREE5.IcosahedronGeometry(1, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const X = p.getX(i), Y2 = p.getY(i), Z2 = p.getZ(i), k = 0.86 + 0.2 * Math.abs(Math.sin(X * 5.1 + sd) * Math.cos(Z2 * 4.3 + sd * 1.7) + Math.sin(Y2 * 6.3 + sd) * 0.4);
+    p.setXYZ(i, X * k * a, Y2 * k * b, Z2 * k * c);
+  }
+  g.computeVertexNormals();
+  put2(A, "solid", g, col3 || ["#8f8b7a", "#a19c8a", "#7d806c"][Math.abs(sd * 7 | 0) % 3], x, y, z, 0, sd * 1.3, 0);
+}
+function jbLeafG(l, w2, dr = 0.5) {
+  const P = [], n = 4, at = (i) => {
+    const t2 = i / n;
+    return [l * t2 * (1 - dr * 0.18 * t2), -dr * l * t2 * t2 * 0.6 + l * 0.16 * Math.sin(t2 * Math.PI), w2 * Math.sin(Math.PI * Math.pow(t2, 0.75)) * 0.5];
+  };
+  for (let i = 0; i < n; i++) {
+    const a = at(i), b = at(i + 1);
+    for (const s of [-1, 1]) {
+      const m0 = [a[0], a[1], 0], m1 = [b[0], b[1], 0], e0 = [a[0], a[1] - a[2] * 0.3, s * a[2]], e1 = [b[0], b[1] - b[2] * 0.3, s * b[2]], T = [m0, e0, m1, m1, e0, e1];
+      P.push(...T.flat(), ...[...T].reverse().flat());
+    }
+  }
+  const g = new THREE5.BufferGeometry();
+  g.setAttribute("position", new THREE5.Float32BufferAttribute(P, 3));
+  g.computeVertexNormals();
+  return g;
+}
+var JBG = ["#3f8a34", "#57a53f", "#2f7030", "#74bb4a", "#4a9a4a"];
+var jbPut = (A, l, w2, x, y, z, ry, rz, i = 0, dr = 0.5) => {
+  const g = jbLeafG(l, w2, dr);
+  g.rotateZ(rz);
+  g.rotateY(ry);
+  put2(A, "solid", g, JBG[Math.abs(Math.round(i)) % 5], x, y, z);
+};
+function jbBush(A, x, y, z, s, n = 9, sd = 0) {
+  for (let i = 0; i < n; i++) jbPut(A, s * (0.8 + (i * 37 % 10) / 22), s * 0.3, x, y, z, i * 2.4 + sd, 0.5 + (i * 53 % 10) / 14, i + sd, 0.75);
+}
+function jbTrunk(A, x, z, r, h, c = "#6a4a2f", sd = 1) {
+  put2(A, "solid", new THREE5.CylinderGeometry(r * 0.72, r, h, 11, 1), c, x, h / 2, z, 0, sd, 0);
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.047 + sd, g = new THREE5.ConeGeometry(r * 0.42, h * 0.34, 5);
+    g.rotateZ(0.42);
+    g.translate(r * 1.05, h * 0.13, 0);
+    g.rotateY(a);
+    put2(A, "solid", g, i % 2 ? c : "#5a3e27", x, 0, z);
+  }
+  for (let i = 0; i < 3; i++) {
+    const y = h * (0.3 + i * 0.22), a = i * 2.1 + sd;
+    put2(A, "solid", new THREE5.TorusGeometry(r * 0.86, r * 0.055, 5, 16), "#3f7a34", x, y, z, Math.PI / 2 + 0.3 * Math.sin(a), 0.3 * Math.cos(a), 0);
+  }
+}
+function jbVine(A, a, b, sag, th = 0.05, c = "#4a6b2c", lv = 5) {
+  const m = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - sag, (a[2] + b[2]) / 2], q = new THREE5.QuadraticBezierCurve3(new THREE5.Vector3(...a), new THREE5.Vector3(...m), new THREE5.Vector3(...b));
+  put2(A, "solid", new THREE5.TubeGeometry(q, 9, th, 5), c, 0, 0, 0);
+  for (let i = 1; i <= lv; i++) {
+    const p = q.getPoint(i / (lv + 1));
+    jbPut(A, 0.34, 0.17, p.x, p.y, p.z, i * 2.3, -0.9, i, 0.4);
+  }
+}
+function jbTable(A, seats, wall, x, z, sd, H3, dirs = [0, 1, 2, 3]) {
+  const wd = "#8a5f38", dk = "#4a3220";
+  cylY(A, "solid", 0.68, 0.07, x, 0.75, z, wd, 14);
+  cylY(A, "solid", 0.6, 0.012, x, 0.792, z, "#a87a4a", 14);
+  cylY(A, "solid", 0.12, 0.74, x, 0.37, z, dk, 9);
+  jbRock(A, x, 0.06, z, 0.42, 0.13, 0.42, "#5f6153", sd);
+  wall(x, z, 1.05, 1.05);
+  /* a leaf umbrella on a bamboo pole, with a lantern under it */
+  cylY(A, "solid", 0.035, 1.95, x, 1.72, z, "#b9a052", 7);
+  for (let i = 0; i < 9; i++) jbPut(A, 1.25, 0.62, x, 2.62, z, i * 0.698 + sd, 0.06, i + sd | 0, 0.75);
+  put2(A, "glow", new THREE5.SphereGeometry(0.09, 9, 7), "#ffcf73", x + 0.12, 2.36, z);
+  for (const [i, c] of [[0, "#e2543a"], [1, "#f2c14e"]]) cylY(A, "solid", 0.045, 0.13, x - 0.2 + i * 0.34, 0.86, z + 0.2, c, 9);
+  for (const d of dirs) {
+    const a = d * Math.PI / 2 + 0.785, X = x + Math.sin(a) * 1.05, Z2 = z + Math.cos(a) * 1.05, ry = a + Math.PI, bk = (o, u) => [X + Math.sin(a) * o + Math.cos(a) * u, Z2 + Math.cos(a) * o - Math.sin(a) * u];
+    box2(A, "solid", 0.44, 0.06, 0.42, X, 0.45, Z2, wd, ry);
+    for (const u of [-0.18, 0.18]) for (const o of [-0.16, 0.18]) {
+      const [p, q] = bk(o, u);
+      cylY(A, "solid", 0.024, o > 0 ? 0.95 : 0.44, p, o > 0 ? 0.475 : 0.22, q, dk, 6);
+    }
+    const [p, q] = bk(0.19, 0);
+    box2(A, "solid", 0.42, 0.3, 0.035, p, 0.78, q, ["#4f8f3a", "#c9772e", "#3f7f8f"][Math.abs(sd | 0) % 3], ry);
+    const [ex, ez] = bk(0.62, 0);
+    seats.push([X, Z2, ry, 0.48, ex, ez, "chair"]);
+  }
+}
+/* the till: a hollow log with a plank top, under a thatched roof on bamboo */
+function jbCounter(A, x, z, w2, ry, H3) {
+  const c = Math.cos(ry), s = Math.sin(ry), at = (u, v) => [x + u * c + v * s, z - u * s + v * c], b = (k, w3, h, d, u, y, v, col3) => {
+    const [a, q] = at(u, v);
+    box2(A, k, w3, h, d, a, y, q, col3, ry);
+  };
+  for (let i = 0, n = Math.round(w2 / 0.24); i < n; i++) {
+    const [a, q] = at(-w2 / 2 + (i + 0.5) * w2 / n, 0.3);
+    cylY(A, "solid", 0.115, 0.98, a, 0.49, q, i % 2 ? "#b9a052" : "#a78f45", 7);
+  }
+  b("solid", w2, 0.9, 0.5, 0, 0.45, 0, "#4a3220");
+  b("solid", w2 + 0.2, 0.09, 0.86, 0, 1.04, 0, "#8a5f38");
+  b("solid", 0.42, 0.3, 0.06, -w2 * 0.22, 1.27, -0.12, "#1d2029");
+  b("glow", 0.36, 0.23, 0.01, -w2 * 0.22, 1.28, -0.155, "#bfe8a0");
+  for (const u of [-1, 1]) {
+    const [a, q] = at(u * (w2 / 2 + 0.05), 0.45);
+    cylY(A, "solid", 0.07, 2.7, a, 1.35, q, "#c4ab5c", 8);
+  }
+  for (let r = 0; r < 4; r++) for (let i = 0, n = Math.round(w2 / 0.42) + 2; i < n; i++) {
+    const [a, q] = at(-w2 / 2 - 0.3 + i * (w2 + 0.6) / (n - 1), 0.95 - r * 0.36), g = new THREE5.BoxGeometry(0.4, 0.05, 0.62);
+    g.rotateX(0.5);
+    g.rotateY(ry);
+    put2(A, "solid", g, ["#c9a85a", "#b3924a", "#d6b96c"][(i * 7 + r * 5) % 3], a, 2.62 + r * 0.17, q);
+  }
+}
+function jungleEntrance() {
+  const A = Acc(), r = mulberry32(37), W3 = 8.6;
+  box2(A, "solid", W3, 5.6, 0.3, 0, 2.8, 0.15, "#6a6d58");
+  /* two lamps up on the rock, shining on the sign */
+  for (const s of [-1, 1]) cylY(A, "solid", 0.03, 0.5, s * 2.2, 5.05, 1.4, "#33251a", 6), put2(A, "glow", new THREE5.SphereGeometry(0.1, 9, 7), "#ffe2a0", s * 2.2, 4.86, 1.45);
+  /* a cliff either side of the way in, and over it */
+  for (let i = 0; i < 15; i++) for (const s of [-1, 1]) {
+    const y = r() * 5.2, x = s * (1.75 + r() * 2.4);
+    jbRock(A, x, y, 0.32 + r() * 0.2, 0.62 + r() * 0.45, 0.45 + r() * 0.4, y > 3.1 ? 0.3 : 0.34 + r() * 0.28, 0, 1 + i * 1.37 + s);
+  }
+  for (let i = 0; i < 9; i++) jbRock(A, -3.2 + i * 0.8, 5.2 + r() * 0.4, 0.4, 0.62, 0.5, 0.45, 0, 40 + i * 1.7);
+  for (let i = 0; i < 5; i++) jbRock(A, -1.35 + i * 0.68, 2.95 + 0.25 * Math.sin(i / 4 * Math.PI), 0.42, 0.45, 0.32, 0.42, "#7b776a", 60 + i);
+  /* the doors: timber, in the mouth of the cave */
+  box2(A, "solid", 2.5, 2.75, 0.06, 0, 1.38, 0.31, "#120d08");
+  for (const s of [-1, 1]) {
+    box2(A, "solid", 1, 2.35, 0.09, s * 0.53, 1.2, 0.36, "#7a5230");
+    for (let i = 0; i < 4; i++) box2(A, "solid", 0.02, 2.3, 0.02, s * (0.18 + i * 0.24), 1.2, 0.41, "#4a3220");
+    box2(A, "glow", 0.62, 0.8, 0.02, s * 0.53, 1.62, 0.415, "#ffd98a");
+    box2(A, "solid", 0.7, 0.06, 0.05, s * 0.53, 1.62, 0.42, "#4a3220");
+    box2(A, "solid", 0.05, 0.36, 0.09, s * 0.13, 1.1, 0.45, "#d8b45a");
+    /* torches */
+    cylY(A, "solid", 0.045, 0.9, s * 1.55, 1.75, 0.82, "#5a3e27", 7);
+    cylY(A, "solid", 0.1, 0.16, s * 1.55, 2.24, 0.82, "#33251a", 9);
+    put2(A, "glow", new THREE5.ConeGeometry(0.1, 0.34, 8), "#ffb02e", s * 1.55, 2.48, 0.82);
+    put2(A, "glow", new THREE5.ConeGeometry(0.055, 0.2, 7), "#fff2b8", s * 1.55, 2.42, 0.87);
+    /* the big trees, their roots out over the pavement */
+    jbTrunk(A, s * 3.72, 0.62, 0.42, 6.9, "#6a4a2f", s * 2 + 3);
+    for (let i = 0; i < 20; i++) jbPut(A, 1.5 + r() * 0.8, 0.7 + r() * 0.25, s * 3.72, 6.7 + r() * 0.5, 0.6, i * 2.4, 0.6 - r() * 0.9, i, 0.9);
+    jbBush(A, s * 2.75, 0, 0.95, 0.75, 9, s + 1);
+    jbBush(A, s * 4.05, 0, 1.0, 0.6, 7, s + 4);
+    for (let i = 0; i < 3; i++) put2(A, "solid", new THREE5.DodecahedronGeometry(0.075, 0), ["#ff5a4a", "#ffc93c", "#ff8ac0"][i], s * (2.5 + i * 0.24), 0.5 + i * 0.13, 1.2);
+  }
+  /* a thin waterfall down the rock on the left */
+  box2(A, "glow", 0.52, 3.9, 0.03, -2.55, 2.3, 0.93, "#9fdcec");
+  for (let i = 0; i < 5; i++) box2(A, "glow", 0.05, 3.8, 0.02, -2.74 + i * 0.1, 2.3, 0.955, i % 2 ? "#e4f8ff" : "#6fc0d8");
+  jbRock(A, -2.55, 0.18, 1.05, 0.6, 0.24, 0.38, "#5f6153", 5);
+  cylY(A, "glow", 0.42, 0.03, -2.55, 0.4, 1.05, "#bfeaf4", 14);
+  jbVine(A, [-3.4, 5.6, 0.9], [-0.2, 5.5, 0.9], 0.5);
+  jbVine(A, [3.4, 5.6, 0.9], [0.2, 5.5, 0.9], 0.6);
+  for (let i = 0; i < 7; i++) jbVine(A, [-2 + i * 0.68, 5.5, 0.72], [-1.95 + i * 0.66, 3.3 + (i * 7 % 5) * 0.12, 0.74], 0, 0.02, "#4f7a34", 3);
+  /* the log Mossy hangs from */
+  put2(A, "solid", new THREE5.CylinderGeometry(0.12, 0.15, 7.6, 9), "#6a4a2f", 0, 6.45, 0.95, 0, 0, Math.PI / 2);
+  const g = build(A);
+  g.add(sign(jbSign(), 5.3, 1.104, 0, 4.2, 1.16));
+  const back = new THREE5.Mesh(new THREE5.BoxGeometry(5.46, 1.24, 0.14), airMats().solid);
+  back.geometry.setAttribute("color", new THREE5.Float32BufferAttribute(new Array(back.geometry.attributes.position.count * 3).fill(0).map((_2, i) => [0.05, 0.025, 0.01][i % 3]), 3));
+  back.position.set(0, 4.2, 1.075);
+  g.add(back);
+  const m = jbAnimal("sloth");
+  m.position.set(1.5, 6.4, 1);
+  g.add(m);
+  return g;
+}
+/* the animals: smooth shapes on a few joints, so they can look round, chew, wave and hang about */
+var JBM = {};
+var jbMat = (c, ro = 0.85) => JBM[c] || (JBM[c] = new THREE5.MeshStandardMaterial({ color: c, roughness: ro, metalness: 0 }));
+function jbBall(p, c, a, b, d, x, y, z, rx = 0, ry = 0, rz = 0, ro) {
+  const m = new THREE5.Mesh(JBM.ball || (JBM.ball = new THREE5.SphereGeometry(1, 13, 9)), jbMat(c, ro));
+  m.scale.set(a, b, d);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  p.add(m);
+  return m;
+}
+function jbLimb(p, c, r, l, x, y, z, rx, ry, rz) {
+  const g = new THREE5.Group(), k = r.toFixed(3) + "|" + l.toFixed(2), m = new THREE5.Mesh(JBM["l" + k] || (JBM["l" + k] = new THREE5.CapsuleGeometry(r, l, 4, 9).translate(0, -l / 2, 0)), jbMat(c));
+  g.add(m);
+  g.position.set(x, y, z);
+  g.rotation.set(rx, ry, rz);
+  p.add(g);
+  return g;
+}
+function jbAnimal(k) {
+  const g = new THREE5.Group(), J = g.userData.J = { k };
+  if (k === "sloth") {
+    /* hangs from its hands and feet: 0,0,0 is the top of the branch it's on */
+    const f = "#8a6d4d", B2 = J.body = new THREE5.Group();
+    g.add(B2);
+    jbBall(B2, f, 0.62, 0.33, 0.34, 0, -0.78, 0);
+    jbBall(B2, "#a58a64", 0.46, 0.26, 0.28, 0.02, -0.7, 0);
+    for (const [x, s] of [[-0.42, 1], [-0.34, -1], [0.38, 1], [0.44, -1]]) {
+      jbLimb(B2, f, 0.085, 0.62, x, -0.08, s * 0.13, 0, 0, x > 0 ? -0.08 : 0.08);
+      for (let i = -1; i < 2; i++) jbBall(B2, "#efe2c2", 0.018, 0.09, 0.03, x + i * 0.05, 0.05, s * 0.1);
+    }
+    const H3 = J.head = new THREE5.Group();
+    H3.position.set(-0.72, -0.86, 0);
+    B2.add(H3);
+    jbBall(H3, f, 0.25, 0.24, 0.26, 0, 0, 0);
+    const F2 = new THREE5.Group();
+    F2.rotation.y = -0.45;
+    H3.add(F2);
+    jbBall(F2, "#ecd9b4", 0.21, 0.19, 0.12, 0, -0.01, 0.17);
+    for (const s of [-1, 1]) jbBall(F2, "#5b412c", 0.085, 0.045, 0.04, s * 0.09, 0.015, 0.262, 0, s * 0.3, s * -0.45), jbBall(F2, "#120d0a", 0.027, 0.028, 0.02, s * 0.085, 0.018, 0.3, 0, 0, 0, 0.2);
+    jbBall(F2, "#33251c", 0.045, 0.032, 0.035, 0, -0.045, 0.3, 0, 0, 0, 0.4);
+    J.jaw = jbBall(F2, "#c9a884", 0.075, 0.03, 0.03, 0, -0.115, 0.27);
+    const lf = new THREE5.Mesh(jbLeafG(0.42, 0.2, 0.5), jbMat("#6fb53d"));
+    lf.position.set(-0.16, 0.2, 0.05);
+    lf.rotation.z = 0.35;
+    F2.add(lf);
+    J.arm = jbLimb(B2, f, 0.08, 0.5, -0.5, -0.66, 0.24, 0.5, 0, -0.5);
+  } else if (k === "capy") {
+    const f = "#a8794a";
+    jbBall(g, f, 0.3, 0.29, 0.52, 0, 0.3, 0);
+    for (const [x, z] of [[-0.16, 0.3], [0.16, 0.3], [-0.16, -0.3], [0.16, -0.3]]) jbLimb(g, "#7d5632", 0.06, 0.14, x, 0.18, z, 0, 0, 0);
+    const H3 = J.head = new THREE5.Group();
+    H3.position.set(0, 0.5, 0.5);
+    g.add(H3);
+    jbBall(H3, f, 0.16, 0.17, 0.24, 0, 0.02, 0.06);
+    jbBall(H3, "#8a6038", 0.135, 0.13, 0.12, 0, -0.01, 0.24);
+    for (const s of [-1, 1]) jbBall(H3, "#7d5632", 0.035, 0.05, 0.03, s * 0.11, 0.17, -0.06), jbBall(H3, "#14100c", 0.022, 0.022, 0.022, s * 0.145, 0.075, 0.12, 0, 0, 0, 0.2);
+    jbBall(H3, "#3a2a1c", 0.055, 0.03, 0.03, 0, 0.055, 0.34, 0, 0, 0, 0.4);
+    J.jaw = jbBall(H3, "#7d5632", 0.1, 0.04, 0.1, 0, -0.12, 0.22);
+    /* there's always an orange */
+    jbBall(H3, "#ff9a2e", 0.07, 0.066, 0.07, 0, 0.245, 0);
+  } else if (k === "toucan") {
+    const b = J.body = new THREE5.Group();
+    g.add(b);
+    jbBall(b, "#16181d", 0.17, 0.26, 0.17, 0, 0.27, 0, 0.35);
+    jbBall(b, "#f7f2dc", 0.12, 0.14, 0.09, 0, 0.36, 0.1);
+    jbBall(b, "#16181d", 0.07, 0.2, 0.03, 0, 0.02, -0.17, 0.6);
+    J.wing = [-1, 1].map((s) => jbBall(b, "#23262d", 0.04, 0.2, 0.11, s * 0.165, 0.27, -0.03, 0.35, 0, 0));
+    const H3 = J.head = new THREE5.Group();
+    H3.position.set(0, 0.54, 0.06);
+    b.add(H3);
+    jbBall(H3, "#16181d", 0.12, 0.12, 0.125, 0, 0, 0);
+    for (const s of [-1, 1]) jbBall(H3, "#2f9ad8", 0.02, 0.045, 0.045, s * 0.1, 0.02, 0.045), jbBall(H3, "#0b0b0d", 0.014, 0.02, 0.02, s * 0.115, 0.02, 0.05, 0, 0, 0, 0.2);
+    jbBall(H3, "#ffa51f", 0.055, 0.06, 0.2, 0, 0.005, 0.25, 0.14);
+    J.jaw = jbBall(H3, "#e8541f", 0.042, 0.035, 0.17, 0, -0.045, 0.23, 0.12);
+    jbBall(H3, "#1c1c20", 0.03, 0.035, 0.05, 0, -0.03, 0.43, 0.3);
+    for (const s of [-1, 1]) jbLimb(g, "#5f7f9a", 0.016, 0.07, s * 0.05, 0.08, 0.02, 0, 0, 0);
+  } else if (k === "tapir") {
+    const a = "#23242a", w2 = "#e9e6dc";
+    jbBall(g, a, 0.4, 0.42, 0.52, 0, 0.78, 0.36);
+    jbBall(g, w2, 0.425, 0.435, 0.52, 0, 0.8, -0.18);
+    jbBall(g, w2, 0.39, 0.4, 0.4, 0, 0.78, -0.48);
+    for (const [x, z] of [[-0.2, 0.55], [0.2, 0.55], [-0.2, -0.55], [0.2, -0.55]]) jbLimb(g, a, 0.1, 0.42, x, 0.52, z, 0, 0, 0);
+    const H3 = J.head = new THREE5.Group();
+    H3.position.set(0, 0.98, 0.84);
+    g.add(H3);
+    jbBall(H3, a, 0.2, 0.22, 0.3, 0, 0, 0.08, 0.35);
+    J.jaw = jbBall(H3, a, 0.09, 0.1, 0.2, 0, -0.12, 0.34, 0.85);
+    for (const s of [-1, 1]) jbBall(H3, a, 0.05, 0.1, 0.03, s * 0.15, 0.2, -0.08), jbBall(H3, w2, 0.03, 0.03, 0.02, s * 0.16, 0.28, -0.07), jbBall(H3, "#0c0c0e", 0.024, 0.024, 0.024, s * 0.175, 0.04, 0.2, 0, 0, 0, 0.2);
+  }
+  return jbBake(g, J);
+}
+/* one piece per joint that moves, colours in the points: a whole animal is three or four draws */
+function jbBake(g, J) {
+  const live = new Set([g]);
+  for (const k in J) for (const o of [].concat(J[k])) if (o && o.isObject3D) live.add(o);
+  g.updateMatrixWorld(true);
+  const piles = new Map(), gone = [], inv = new THREE5.Matrix4(), c = new THREE5.Color();
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    let h = o;
+    while (!live.has(h)) h = h.parent;
+    let q = o.geometry.clone();
+    if (q.index) q = q.toNonIndexed();
+    q.deleteAttribute("uv");
+    q.applyMatrix4(inv.copy(h.matrixWorld).invert().multiply(o.matrixWorld));
+    c.copy(o.material.color);
+    const n = q.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a[i * 3] = c.r, a[i * 3 + 1] = c.g, a[i * 3 + 2] = c.b;
+    q.setAttribute("color", new THREE5.BufferAttribute(a, 3));
+    if (!piles.has(h)) piles.set(h, []);
+    piles.get(h).push(q);
+    if (h !== o) gone.push(o);
+  });
+  const M2 = JBM.skin || (JBM.skin = new THREE5.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }));
+  for (const o of gone) o.parent.remove(o);
+  for (const [h, L] of piles) {
+    const m = mergeGeometries3(L, false);
+    if (h.isMesh) h.geometry = m, h.material = M2;
+    else h.add(new THREE5.Mesh(m, M2));
+    L.forEach((q) => q !== m && q.dispose());
+  }
+  return g;
+}
+/* the big room */
+function jungleInterior(name) {
+  const W3 = 22, D = 24, H3 = 6.4, walls2 = [], spots2 = [], shops = [], seats = [], wall = (x, z, w2, d) => walls2.push([x, z, w2, d]), root = new THREE5.Group(), S0 = Acc();
+  const TB = [[-5, -5.3, 1], [-8.5, -4.6, 2], [3.9, -5.4, 3], [6.7, -9.2, 4], [6.5, -13.2, 5], [6.7, -17.2, 6], [-5.4, -18.3, 7], [-8.6, -19.8, 8]];
+  /* (seats and what you bump into are needed at once; the rest waits until somebody walks in) */
+  for (const [x, z, s] of TB) jbTable(S0, seats, wall, x, z, s, H3);
+  const nT = seats.length;
+  for (let i = 0; i < 11; i++) {
+    const a = i / 12 * Math.PI * 2 + 0.55, x = Math.sin(a) * 3.3, z = -11 + Math.cos(a) * 3.3;
+    seats.push([x, z, a + Math.PI, 0.76, Math.sin(a) * 4, -11 + Math.cos(a) * 4, "chair"]);
+  }
+  wall(0, -11, 5.4, 2.6);
+  wall(0, -11, 2.6, 5.4);
+  wall(0, -11, 4.3, 4.3);
+  wall(-9.35, -12, 3.4, 7.6);
+  wall(10.4, -13.4, 1.3, 7.6);
+  wall(0, -20.5, 8, 0.9);
+  wall(9.1, -3.9, 0.9, 4);
+  wall(-9.7, -23, 2.4, 2.2);
+  for (const [x, z] of [[-2.7, -1.5], [2.7, -1.5], [-10, -1.4], [10, -7.6], [9.8, -22.6], [-3.9, -1.9]]) wall(x, z, 1.3, 1.3);
+  spots2.push([-1.2, -5.6], [1.6, -6.6], [-5.4, -9], [-5.6, -13.6], [4.6, -11.4], [-2, -17.4], [3, -17.8], [6.4, -3.2], [-6.6, -2.4], [8.6, -20.6], [4.4, -15.4], [0.4, -3.4]);
+  shops.push({ id: "jungle", name: "the kitchen", side: 1, z: -20.5, bg: "#2c3a22", fg: "#ffe9b0", acc: "#7fc24a", stand: [0, -19.3], clerk: [0, -21.5], face: 0 }, { id: "jbbar", name: "the treetop bar", side: 1, z: -11, bg: "#2c3a22", fg: "#ffe9b0", acc: "#7fc24a", stand: [0, -7.5], clerk: [0, -9.35], face: 0 }, { id: "jbgift", name: "the trading post", side: 1, z: -3.9, bg: "#2c3a22", fg: "#ffe9b0", acc: "#7fc24a", stand: [8, -3.9], clerk: [10.1, -3.9], face: -Math.PI / 2 });
+  const make = () => {
+    const A = S0, r = mulberry32(5), PI = Math.PI;
+    box2(A, "solid", W3, 0.2, D, 0, -0.12, -D / 2, "#3c4a2c");
+    box2(A, "solid", W3, 0.3, D, 0, H3 + 0.2, -D / 2, "#0a1a10");
+    /* rock round the bottom of the walls, leaves along the top */
+    for (let i = 0; i < 44; i++) {
+      const s = i % 2 ? 1 : -1, z = -0.6 - (i >> 1) * 1.08;
+      if (!(s > 0 && z < -9.6 && z > -17.2)) jbRock(A, s * (W3 / 2 - 0.1), 0.3 + r() * 0.5, z, 0.5 + r() * 0.3, 0.45 + r() * 0.5, 0.7 + r() * 0.2, 0, i * 1.9 + 2);
+      jbPut(A, 1.3 + r() * 0.9, 0.6 + r() * 0.3, s * (W3 / 2 - 0.05), H3 - 0.2 - r() * 0.7, z, s > 0 ? PI + (r() - 0.5) : (r() - 0.5), -0.2 - r() * 0.7, i, 0.9);
+    }
+    for (let i = 0; i < 20; i++) {
+      const x = -W3 / 2 + 0.6 + i * 1.09;
+      if (Math.abs(x) > 4.8) jbRock(A, x, 0.35, -D + 0.1, 0.7, 0.5 + r() * 0.5, 0.5, 0, i + 80);
+      if (Math.abs(x) > 1.6) jbRock(A, x, 0.3, -0.1, 0.65, 0.4 + r() * 0.4, 0.4, 0, i + 120);
+      jbPut(A, 1.4 + r() * 0.8, 0.7, x, H3 - 0.2 - r() * 0.6, -D + 0.05, -PI / 2 + (r() - 0.5), -0.3 - r() * 0.6, i, 0.9);
+    }
+    /* the way in and out */
+    box2(A, "glow", 2, 2.4, 0.05, 0, 1.2, 0.02, "#cfe3f2");
+    roomPane2(A, "out", 2, 2.4, 0, 1.2, -0.01, PI, "#ffffff", 0.02, 1.8);
+    for (const s of [-1, 1]) jbTrunk(A, s * 2.7, -1.5, 0.55, 4.2, "#6a4a2f", s + 2);
+    put2(A, "solid", new THREE5.CylinderGeometry(0.34, 0.42, 7, 10), "#6a4a2f", 0, 4.1, -1.5, 0, 0, PI / 2);
+    for (let i = 0; i < 18; i++) jbPut(A, 1 + r() * 0.5, 0.45, -3.4 + i * 0.4, 4.4, -1.5 + (r() - 0.5) * 0.4, r() * 6.3, 0.3 - r() * 1.2, i, 0.8);
+    for (let i = 0; i < 9; i++) jbVine(A, [-1.7 + i * 0.42, 4, -1.35], [-1.7 + i * 0.42, 3 + (i * 3 % 4) * 0.14, -1.3], 0, 0.018, "#4f7a34", 3);
+    /* the host's stand */
+    box2(A, "solid", 0.75, 1.05, 0.5, -3.9, 0.52, -2.3, "#7a5230");
+    box2(A, "solid", 0.95, 0.06, 0.66, -3.9, 1.08, -2.3, "#a87a4a");
+    /* the tree in the middle, and the bar round it */
+    jbTrunk(A, 0, -11, 0.95, H3, "#75522f", 4);
+    for (const [r1, y, h, c] of [[2.62, 0.5, 1, "#5a3e27"], [2.8, 1.05, 0.08, "#a87a4a"]]) {
+      put2(A, "solid", new THREE5.CylinderGeometry(r1, r1, h, 40, 1, true), c, 0, y, -11);
+      const R5 = new THREE5.RingGeometry(r1 - 0.62, r1, 40);
+      R5.rotateX(-PI / 2);
+      put2(A, "solid", R5, c, 0, y + h / 2, -11);
+    }
+    for (let i = 0; i < 44; i++) {
+      const a = i / 44 * PI * 2;
+      cylY(A, "solid", 0.1, 0.98, Math.sin(a) * 2.64, 0.5, -11 + Math.cos(a) * 2.64, i % 2 ? "#b9a052" : "#9c8440", 6);
+    }
+    for (const [i, s] of seats.slice(nT).entries()) {
+      cylY(A, "solid", 0.05, 0.72, s[0], 0.36, s[1], "#4a3220", 7);
+      cylY(A, "solid", 0.21, 0.08, s[0], 0.74, s[1], ["#c9772e", "#4f8f3a", "#3f7f8f"][i % 3], 14);
+      cylY(A, "solid", 0.2, 0.03, s[0], 0.02, s[1], "#4a3220", 12);
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * PI * 2;
+      if (Math.cos(a) > 0.8) continue;
+      cylY(A, "glow", 0.05, 0.26, Math.sin(a) * 1.22, 1.5 + (i % 2) * 0.42, -11 + Math.cos(a) * 1.22, ["#ff7a5a", "#ffd23f", "#6fd0a0", "#b98cff", "#ff9ecb"][i % 5], 8);
+    }
+    for (const y of [1.34, 1.76]) {
+      const R5 = new THREE5.RingGeometry(0.9, 1.36, 24);
+      R5.rotateX(-PI / 2);
+      put2(A, "solid", R5, "#8a5f38", 0, y, -11);
+    }
+    /* its branches, going right across the ceiling */
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.698 + 0.2, l = 4.4 + r() * 2.2, g = new THREE5.CylinderGeometry(0.09, 0.24, l, 7);
+      g.translate(0, l / 2, 0);
+      g.rotateZ(-1.28);
+      g.rotateY(a);
+      put2(A, "solid", g, "#6a4a2f", 0, H3 - 1.9, -11);
+      for (let k = 1; k < 7; k++) {
+        const d = l * k / 6.3;
+        for (let q = 0; q < 3; q++) jbPut(A, 1.15 + r() * 0.7, 0.55 + r() * 0.2, Math.cos(-a) * d * 0.96, H3 - 1.9 + d * 0.29, -11 + Math.sin(-a) * d * 0.96, r() * 6.3, 0.35 - r() * 1.1, i + k + q, 0.85);
+      }
+      put2(A, "glow", new THREE5.SphereGeometry(0.11, 9, 7), ["#ffcf73", "#ff9a5a", "#ffe9a8"][i % 3], Math.cos(-a) * l * 0.62, H3 - 1.55, -11 + Math.sin(-a) * l * 0.62);
+    }
+    /* Mossy's branch */
+    put2(A, "solid", new THREE5.CylinderGeometry(0.1, 0.16, 4.4, 8), "#6a4a2f", -2.5, 3.72, -9.6, 0, 0.5, PI / 2 + 0.05);
+    /* the waterfall: ledges down a cliff into a pool with a stone rim */
+    for (let i = 0; i < 46; i++) {
+      const z = -8.4 - r() * 7.2, y = r() * 6, inn = Math.abs(z + 12) < 2.1;
+      jbRock(A, -10.7 + (inn ? 0 : r() * 0.7), y, z, inn ? 0.45 : 0.6 + r() * 0.5, 0.45 + r() * 0.4, 0.6 + r() * 0.35, 0, i * 2.3 + 200);
+    }
+    for (let i = 0; i < 19; i++) {
+      const a = i / 18 * PI - PI / 2;
+      jbRock(A, -10.4 + Math.cos(a) * 2.75, 0.2, -12 + Math.sin(a) * 3.7, 0.4, 0.3, 0.42, "#7b776a", i + 300);
+    }
+    for (const [z, s] of [[-8.5, 1], [-15.6, 1.1], [-9.3, 0.7]]) jbBush(A, -8.6, 0.2, z, 0.9 * s, 11, z);
+    /* the fish tank, set in rock */
+    const tz = -13.4;
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * PI * 2;
+      jbRock(A, 10.75, 1.9 + Math.sin(a) * 1.75, tz + Math.cos(a) * 3.75, 0.55, 0.45, 0.6, 0, i + 400);
+    }
+    box2(A, "solid", 1.1, 0.55, 7, 10.5, 0.26, tz, "#5f6153");
+    /* the kitchen: a pass with heat lamps, menus over it, pans on the wall */
+    jbCounter(A, 0, -20.5, 8, 0, H3);
+    box2(A, "solid", 9.4, 4.4, 0.3, 0, 2.2, -D + 0.5, "#5a3e27");
+    for (let i = 0; i < 24; i++) cylY(A, "solid", 0.19, 4.4, -4.6 + i * 0.4, 2.2, -D + 0.68, i % 2 ? "#6a4a2f" : "#5f4229", 7);
+    box2(A, "solid", 5.6, 1.35, 0.1, 0, 1.75, -D + 0.86, "#1c130c");
+    box2(A, "glow", 5.4, 1.15, 0.04, 0, 1.75, -D + 0.92, "#ffcf8a");
+    box2(A, "solid", 5.8, 0.08, 0.5, 0, 1.08, -D + 1.05, "#b9bec6");
+    for (let i = 0; i < 5; i++) {
+      const x = -2.2 + i * 1.1;
+      put2(A, "solid", new THREE5.ConeGeometry(0.17, 0.2, 12), "#c9772e", x, 2.22, -D + 1.1);
+      cylY(A, "glow", 0.11, 0.02, x, 2.12, -D + 1.1, "#fff0c8", 12);
+      cylY(A, "solid", 0.2, 0.03, x, 1.14, -D + 1.1, "#f2ede0", 14);
+      jbRock(A, x, 1.2, -D + 1.1, 0.11, 0.06, 0.09, ["#c9772e", "#7fae4a", "#d8b45a", "#a8442a", "#e8c66a"][i], i);
+    }
+    box2(A, "solid", 5.2, 2.9, 0.12, 0, 4.5, -19.98, "#3a2816");
+    for (const s of [-1, 1]) cylY(A, "solid", 0.06, 3.3, s * 2.65, 4.75, -19.98, "#c4ab5c", 8);
+    /* the trading post */
+    jbCounter(A, 9.1, -3.9, 3.6, -PI / 2, H3);
+    for (let y = 0; y < 3; y++) {
+      box2(A, "solid", 0.42, 0.05, 4, 10.6, 0.7 + y * 0.62, -3.9, "#8a5f38");
+      for (let i = 0; i < 9; i++) {
+        const z = -5.6 + i * 0.42, k = (i + y * 2) % 4;
+        if (k === 0) for (const [a, b, c] of [[0.13, 0.15, 0], [0.1, 0.09, 0.2]]) put2(A, "solid", new THREE5.SphereGeometry(a, 9, 7), c ? "#a58a64" : "#8a6d4d", 10.55, 0.86 + y * 0.62 + c, z);
+        else if (k === 1) cylY(A, "solid", 0.06, 0.2, 10.55, 0.83 + y * 0.62, z, "#e2543a", 9);
+        else if (k === 2) box2(A, "solid", 0.2, 0.26, 0.22, 10.55, 0.86 + y * 0.62, z, ["#4f8f3a", "#3f7f8f", "#f2c14e"][y]);
+        else put2(A, "solid", new THREE5.CylinderGeometry(0.1, 0.17, 0.12, 12), "#d6b96c", 10.55, 0.79 + y * 0.62, z);
+      }
+    }
+    /* trees in the corners, bushes, and vines slung from one to the next */
+    for (const [x, z, s] of [[-10, -1.4, 1], [10, -7.6, 2], [9.8, -22.6, 3], [-10.1, -17.2, 5]]) {
+      jbTrunk(A, x, z, 0.5, H3, "#5f4229", s);
+      for (let i = 0; i < 10; i++) jbPut(A, 1.7 + r(), 0.8, x, H3 - 0.9 - r() * 0.8, z, r() * 6.3, 0.2 - r() * 0.8, i + s, 0.9);
+      jbBush(A, x + (x > 0 ? -0.5 : 0.5), 0, z - 0.4, 0.95, 10, s);
+    }
+    for (const [a, b, g] of [[[-10, 5.4, -1.4], [-2.7, 4.3, -1.5], 1], [[2.7, 4.3, -1.5], [10, 5.3, -7.6], 0.9], [[10, 5.4, -7.6], [3.5, 5.2, -10], 0.7], [[-3.5, 5.3, -13], [-10.1, 5.2, -17.2], 0.8], [[9.8, 5.4, -22.6], [3.4, 5.2, -13], 1.1], [[-10.1, 5.3, -17.2], [-4.6, 4.5, -23.2], 0.6]]) jbVine(A, a, b, g, 0.05, "#4a6b2c", 8);
+    for (const [x, z, s] of [[-6.8, -7.4, 0.7], [4.6, -22.6, 0.9], [-6.2, -22.8, 0.9], [8.6, -10.9, 0.6], [4.2, -1, 0.7], [-6.4, -0.9, 0.8]]) jbBush(A, x, 0, z, s, 9, x);
+    /* a ledge for the tapir, bottom left, with a rope across */
+    for (let i = 0; i < 6; i++) jbRock(A, -10.6 + i * 0.44, 0.12, -21.8, 0.36, 0.22, 0.3, "#7b776a", i + 500);
+    for (let i = 0; i < 40; i++) {
+      const y = H3 - 0.05, x = (r() - 0.5) * (W3 - 1), z = -0.8 - r() * (D - 1.6), l = 0.3 + r() * 1;
+      cylY(A, "solid", 0.014, l, x, y - l / 2, z, "#4f7a34", 4);
+      jbPut(A, 0.4, 0.2, x, y - l, z, r() * 6, -1, i, 0.5);
+    }
+    const g = build(A), flat = (tex4, w2, h, x, y, z, rx, ry, rp, c = "#ffffff", side) => {
+      const q = new THREE5.PlaneGeometry(w2, h), u = q.attributes.uv;
+      if (rp) for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * rp[0], u.getY(i) * rp[1]);
+      const m = new THREE5.Mesh(q, rx ? new THREE5.MeshStandardMaterial({ map: tex4, roughness: 0.95, color: c }) : new THREE5.MeshBasicMaterial({ map: tex4, color: c }));
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, 0);
+      g.add(m);
+      return m;
+    };
+    flat(jbGround(), W3, D, 0, 4e-3, -D / 2, -PI / 2, 0, [5, 5.5]).receiveShadow = true;
+    const cn = flat(jbCanopy(), W3, D, 0, H3, -D / 2, PI / 2, 0, [2.2, 2.4]);
+    cn.material = new THREE5.MeshBasicMaterial({ map: jbCanopy(), color: "#cfd8c4" });
+    const mu = "#c4cdbb";
+    flat(jbMural(), D, H3, -W3 / 2 + 0.01, H3 / 2, -D / 2, 0, PI / 2, [0.95, 1], mu);
+    flat(jbMural(), D, H3, W3 / 2 - 0.01, H3 / 2, -D / 2, 0, -PI / 2, [0.95, 1], mu);
+    flat(jbMural(), W3, H3, 0, H3 / 2, -D + 0.01, 0, 0, [0.86, 1], mu);
+    flat(jbMural(), W3, H3, 0, H3 / 2, 0.03, 0, PI, [0.86, 1], mu);
+    g.add(sign(jbSign(), 4.6, 0.96, 0, 4.1, -1.02, PI), sign(jbSign(), 4.6, 0.96, 0, 5.42, -19.9), sign(jbMenu(), 4.9, 1.84, 0, 4.02, -19.9), sign(jbSign("TRADING POST"), 3, 0.625, 8.55, 3.5, -3.9, -PI / 2));
+    root.add(g);
+  };
+  return { group: root, make, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, seats, checkin: [], gate: null, doorIn: [0, -1.2], jb: { big: 1 } } };
+}
+/* a unit in a mall: 20 m of front. u = metres in from the front, v = along it (the till's already there, at u 6.4) */
+function jungleUnit(A, xo, sx, zc, w2, wl, seats, jb) {
+  const r = mulberry32(88), PI = Math.PI, hw = w2 / 2, X = (u) => xo + sx * u, wall = (x, z, a, b) => wl(sx * (x - xo), z - zc, a, b);
+  for (let i = 0; i < 26; i++) {
+    const s = i % 2 ? 1 : -1, u = 0.5 + (i >> 1) * 0.64;
+    jbRock(A, X(u), 0.4 + r() * 0.8, zc + s * (hw - 0.35), 0.5, 0.5 + r() * 0.5, 0.42, 0, i * 1.7 + 3);
+    jbPut(A, 1.2 + r() * 0.7, 0.6, X(u), 4 + r() * 1, zc + s * (hw - 0.2), s > 0 ? PI / 2 + (r() - 0.5) : -PI / 2 + (r() - 0.5), -0.3 - r() * 0.6, i, 0.9);
+  }
+  for (const s of [-1, 1]) {
+    wall(X(4.4), zc + s * (hw - 0.4), 8.4, 0.9);
+    jbTrunk(A, X(0.75), zc + s * 4.6, 0.36, 5.3, "#6a4a2f", s + 2);
+    wall(X(0.75), zc + s * 4.6, 0.9, 0.9);
+    for (let i = 0; i < 12; i++) jbPut(A, 1.4 + r() * 0.7, 0.62, X(0.75), 4.9 + r() * 0.4, zc + s * 4.6, r() * 6.3, 0.25 - r() * 0.8, i, 0.9);
+    jbBush(A, X(0.7), 0, zc + s * 7.6, 0.85, 10, s + 2);
+    for (const [u, v] of [[2.7, 3], [2.5, 6.9], [5.3, 6]]) jbTable(A, seats, wall, X(u), zc + s * v, u + v, 5, [0, 1, 2, 3]);
+  }
+  put2(A, "solid", new THREE5.CylinderGeometry(0.17, 0.22, 9.6, 9), "#6a4a2f", X(0.75), 4.55, zc, PI / 2, 0, 0);
+  for (let i = 0; i < 20; i++) jbPut(A, 0.9 + r() * 0.5, 0.42, X(0.75), 4.7, zc - 4.4 + i * 0.46, r() * 6.3, 0.2 - r() * 1.1, i, 0.8);
+  for (let i = 0; i < 13; i++) jbVine(A, [X(0.75), 4.45, zc - 3.9 + i * 0.65], [X(0.75), 3.5 + (i * 3 % 5) * 0.13, zc - 3.9 + i * 0.65], 0, 0.018, "#4f7a34", 3);
+  /* the cliff behind the till, with a fall either side of the menu */
+  for (let i = 0; i < 44; i++) {
+    const s = i % 2 ? 1 : -1, y = (i >> 1) / 22 * 4.9, o = i % 4 < 2 ? 1 : -1;
+    jbRock(A, X(8.6), y, zc + s * 6.3 + o * (1.15 + r() * 0.45), 0.45, 0.42 + r() * 0.2, 0.42 + r() * 0.25, 0, i * 2.1 + 20);
+  }
+  for (let i = 0; i < 24; i++) jbRock(A, X(8.45), 0.2 + r() * 0.35, zc + (i / 23 - 0.5) * (w2 - 1.6), 0.4, 0.35 + r() * 0.35, 0.5, 0, i * 1.7 + 90);
+  /* timber over the front, with greenery hanging off it */
+  for (let i = 0; i < 6; i++) box2(A, "solid", 0.1, 0.35, w2 - 0.1, X(-0.16), 3.5 + i * 0.36, zc, ["#5d3f25", "#543820", "#61432a"][i % 3]);
+  for (let i = 0; i < 34; i++) jbPut(A, 0.8 + r() * 0.6, 0.4, X(-0.2), 5.35 - r() * 0.3, zc + (i / 33 - 0.5) * (w2 - 0.8), (sx > 0 ? PI : 0) + (r() - 0.5) * 1.6, -0.5 - r() * 0.8, i, 0.8);
+  for (let i = 0; i < 46; i++) {
+    const l = 0.4 + r() * 1.1, a = X(0.8 + r() * 7.6), z = zc + (r() - 0.5) * (w2 - 1.4);
+    cylY(A, "solid", 0.014, l, a, 5.35 - l / 2, z, "#4f7a34", 4);
+    jbPut(A, 0.75 + r() * 0.7, 0.36, a, 5.35 - l * 0.5, z, r() * 6, -0.5 - r() * 0.6, i, 0.7);
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) put2(A, "glow", new THREE5.SphereGeometry(0.09, 9, 7), ["#ffcf73", "#ff9a5a", "#ffe9a8"][i % 3], X(1.8 + i * 1.3), 3.9, zc + s * (2 + i * 13 % 6));
+  jb.push({ x: X(0), z: zc, sx, w: w2 });
+}
+/* everything that moves, made the first time you go in */
+function jungleLive(o) {
+  const g = new THREE5.Group(), L = g.userData.L = { an: [], fall: [], fish: [], fly: [], t: 0, storm: 26 + Math.random() * 20, on: 0, zap: 0 }, PI = Math.PI, add2 = (k, x, y, z, ry = 0, s = 1) => {
+    const a = jbAnimal(k);
+    a.position.set(x, y, z);
+    a.rotation.y = ry;
+    a.scale.setScalar(s);
+    a.userData.J.y = y;
+    a.userData.J.ry = ry;
+    a.userData.J.ph = L.an.length * 1.7;
+    g.add(a);
+    L.an.push(a);
+    return a;
+  }, fall = (w2, h, x, y, z, ry, n = 2) => {
+    for (let i = 0; i < n; i++) {
+      const t2 = jbFalls().clone();
+      t2.needsUpdate = true;
+      t2.repeat.set(w2 / 1.6 * (1 + i * 0.4), h / 3.4);
+      const m = new THREE5.Mesh(new THREE5.PlaneGeometry(w2, h, 1, 8), new THREE5.MeshBasicMaterial({ map: t2, transparent: true, opacity: i ? 0.55 : 0.92, depthWrite: false, side: THREE5.DoubleSide })), p = m.geometry.attributes.position;
+      for (let k = 0; k < p.count; k++) p.setZ(k, 0.16 * i + 0.34 * Math.pow(Math.max(0, 0.5 - p.getY(k) / h), 1.6));
+      m.position.set(x, y, z);
+      m.rotation.y = ry;
+      m.renderOrder = 3 + i;
+      g.add(m);
+      L.fall.push([t2, 0.62 + i * 0.33]);
+    }
+  }, puff = (n, bx3, col3, sz, op) => {
+    const G4 = new THREE5.BufferGeometry(), a = new Float32Array(n * 3), s = [];
+    for (let i = 0; i < n; i++) s.push([Math.random(), Math.random(), Math.random(), Math.random()]);
+    G4.setAttribute("position", new THREE5.BufferAttribute(a, 3));
+    const m = new THREE5.Points(G4, new THREE5.PointsMaterial({ color: col3, size: sz, map: jbTex("puff", 64, 64, (x) => {
+      const q = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      q.addColorStop(0, "rgba(255,255,255,.9)");
+      q.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = q;
+      x.fillRect(0, 0, 64, 64);
+    }), transparent: true, opacity: op, depthWrite: false }));
+    m.frustumCulled = false;
+    m.renderOrder = 6;
+    g.add(m);
+    return { m, a, s, b: bx3, n };
+  };
+  if (o.big) {
+    fall(3.6, 5.5, -10.05, 2.95, -12, PI / 2);
+    const pool = new THREE5.Mesh(new THREE5.CircleGeometry(1, 30, -PI / 2, PI), new THREE5.MeshStandardMaterial({ color: "#3f93a6", roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.86 }));
+    pool.rotation.x = -PI / 2;
+    pool.scale.set(2.6, 3.6, 1);
+    pool.position.set(-10.4, 0.27, -12);
+    g.add(pool);
+    L.mist = puff(26, [-9.6, 0.4, -12, 0.8, 1.3, 3.2], "#eafaff", 1.1, 0.3);
+    add2("capy", -8.75, 0.12, -13.6, 2.3);
+    add2("capy", -8.6, 0.04, -11.2, 1.2, 0.85);
+    add2("capy", -9.3, 0.14, -9.9, 0.7, 0.62);
+    add2("sloth", -3.1, 3.78, -9.3, 0.5, 1.15);
+    add2("toucan", 3.05, 4.2, -7.8, 0.4, 1.1);
+    add2("toucan", 2.55, 4.36, -1.5, PI + 0.5);
+    add2("toucan", -8.9, 2.5, -8.6, 1.4, 0.95);
+    add2("tapir", -9.7, 0, -23, 0.9);
+    /* the tank: a painted reef behind, fish in front of it, glass */
+    const tz = -13.4, back = new THREE5.Mesh(new THREE5.PlaneGeometry(6.6, 3), new THREE5.MeshBasicMaterial({ map: jbSea(), color: "#ffffff" }));
+    back.position.set(10.86, 1.95, tz);
+    back.rotation.y = -PI / 2;
+    g.add(back);
+    const gl2 = new THREE5.Mesh(new THREE5.PlaneGeometry(6.6, 3), airMats().glass);
+    gl2.position.set(10.12, 1.95, tz);
+    gl2.rotation.y = -PI / 2;
+    gl2.renderOrder = 5;
+    g.add(gl2);
+    L.tank = { x: 10.5, y: 1.95, z: tz, w: 2.9, h: 1.05 };
+  } else {
+    const s = o.sx, X = (u) => o.x + s * u, fy = -s * PI / 2, pane = (tex4, a, b, x, y, z, rx, ry, rp, c) => {
+      const q = new THREE5.PlaneGeometry(a, b), u = q.attributes.uv;
+      for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * rp[0] + (rp[2] || 0), u.getY(i) * rp[1]);
+      const m = new THREE5.Mesh(q, tex4 === jbGround() ? new THREE5.MeshStandardMaterial({ map: tex4, roughness: 0.95 }) : new THREE5.MeshBasicMaterial({ map: tex4, color: c }));
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, 0);
+      g.add(m);
+    };
+    /* the forest painted round it, stones underfoot, leaves overhead */
+    pane(jbMural(), o.w - 0.4, 5.4, X(8.86), 2.7, o.z, 0, fy, [0.9, 1], "#c4cdbb");
+    for (const v of [-1, 1]) pane(jbMural(), 8.7, 5.4, X(4.5), 2.7, o.z + v * (o.w / 2 - 0.17), 0, v > 0 ? PI : 0, [0.4, 1, v > 0 ? 0.2 : 0.6], "#c4cdbb");
+    pane(jbGround(), 8.7, o.w - 0.4, X(4.5), 0.032, o.z, -PI / 2, 0, [2.2, 5], "#ffffff");
+    pane(jbCanopy(), 8.7, o.w - 0.4, X(4.5), 5.37, o.z, PI / 2, 0, [0.95, 2.1], "#cfd8c4");
+    for (const v of [-6.3, 6.3]) fall(1.9, 4.4, X(8.15), 2.3, o.z + v, fy);
+    L.mist = puff(18, [X(7.8), 0.3, o.z, 0.5, 0.9, 14], "#eafaff", 0.9, 0.26);
+    add2("sloth", X(0.75), 4.42, o.z + 1.9, s > 0 ? -PI / 2 - 0.4 : PI / 2 - 0.4, 1.15);
+    add2("toucan", X(0.75), 4.74, o.z - 2.4, fy);
+    add2("toucan", X(6.9), 1.1, o.z + 1.35, fy, 0.85);
+    add2("capy", X(7.5), 0, o.z + 6.2, fy + 0.4);
+    add2("capy", X(7.6), 0, o.z - 6, fy - 0.5, 0.8);
+  }
+  /* fish and butterflies: one flat shape each, folded and flapped */
+  const FC2 = ["#ff7a2e", "#ffd23f", "#3f7fe0", "#ff5a8a", "#8a5ad6", "#f4f4f4", "#39c0a0"], fishG = new THREE5.BufferGeometry();
+  fishG.setAttribute("position", new THREE5.Float32BufferAttribute([0.16, 0, 0, 0.02, 0.085, 0, -0.09, 0.02, 0, 0.16, 0, 0, -0.09, 0.02, 0, -0.09, -0.02, 0, 0.16, 0, 0, -0.09, -0.02, 0, 0.02, -0.085, 0, -0.08, 0, 0, -0.19, 0.075, 0, -0.16, 0, 0, -0.08, 0, 0, -0.16, 0, 0, -0.19, -0.075, 0], 3));
+  if (L.tank) for (let i = 0; i < 22; i++) {
+    const m = new THREE5.Mesh(fishG, JBM["f" + i % 7] || (JBM["f" + i % 7] = new THREE5.MeshBasicMaterial({ color: FC2[i % 7], side: THREE5.DoubleSide })));
+    m.scale.setScalar(0.8 + i * 7 % 10 * 0.09);
+    g.add(m);
+    L.fish.push([m, Math.random() * 7, (0.22 + Math.random() * 0.4) * (i % 2 ? 1 : -1), Math.random() * 2 - 1, Math.random() * 0.6]);
+  }
+  const wg = new THREE5.BufferGeometry();
+  wg.setAttribute("position", new THREE5.Float32BufferAttribute([0, 0, 0.05, 0.16, 0, 0.12, 0.13, 0, -0.02, 0, 0, 0.05, 0.13, 0, -0.02, 0, 0, -0.04, 0, 0, -0.02, 0.11, 0, -0.03, 0.08, 0, -0.13], 3));
+  for (let i = 0; i < (o.big ? 9 : 5); i++) {
+    const b = new THREE5.Group(), mt = JBM["b" + i % 3] || (JBM["b" + i % 3] = new THREE5.MeshBasicMaterial({ color: ["#38a8ff", "#ffb52e", "#ff6fae"][i % 3], side: THREE5.DoubleSide })), a = new THREE5.Mesh(wg, mt), c = new THREE5.Mesh(wg, mt);
+    c.scale.x = -1;
+    b.add(a, c);
+    b.scale.setScalar(0.75);
+    g.add(b);
+    L.fly.push([b, a, c, Math.random() * 50]);
+  }
+  L.box = o.big ? [0, -12, 8, 9] : [o.x + o.sx * 3.5, o.z, 2.6, 7];
+  /* the storm: rain round the edges, where nobody's dinner is */
+  const N3 = o.big ? 420 : 200, rp = new Float32Array(N3 * 6), sd = [];
+  for (let i = 0; i < N3; i++) {
+    const e = i % 4, k = Math.random(), j = Math.random();
+    sd.push(o.big ? [e < 2 ? (e ? 1 : -1) * (9.9 + j * 0.9) : e === 2 ? (k < 0.5 ? -1 : 1) * (3.4 + Math.abs(k - 0.5) * 14) : (k - 0.5) * 21, Math.random(), e < 2 ? -0.5 - k * 23 : e === 2 ? -0.3 - j * 0.5 : -23.2 - j * 0.4] : [o.x + o.sx * (7.4 + j * 0.9), Math.random(), o.z + (k - 0.5) * (o.w - 2)]);
+  }
+  const RG = new THREE5.BufferGeometry();
+  RG.setAttribute("position", new THREE5.BufferAttribute(rp, 3));
+  L.rain = new THREE5.LineSegments(RG, new THREE5.LineBasicMaterial({ color: "#cfeaf6", transparent: true, opacity: 0.7, depthWrite: false }));
+  L.rain.frustumCulled = false;
+  L.rain.visible = false;
+  L.rainS = sd;
+  L.rainH = o.big ? 6.2 : 5.2;
+  g.add(L.rain);
+  return g;
+}
+var jbNow37 = null;
+function jungleLeave37() {
+  if (!jbNow37) return;
+  jbNow37 = null;
+  W2.jbRain = 0;
+  W2.jbTone = 1;
+  tone32();
+  try {
+    Audio2.rain(0);
+  } catch {
+  }
+}
+function jungleStep(dt) {
+  const p = foot && foot.room, I = p && p.mallI, jb = I && I.L.jb;
+  if (!jb || mode !== "world") return jungleLeave37();
+  let U3 = null;
+  if (jb.big) U3 = jb;
+  else {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = foot.x - p.x, dz = foot.z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c + 2;
+    for (const q of jb) if (Math.abs(lz - q.z) < 44 && (I.secN == null || I.secN === q.fi)) U3 = q;
+    if (U3) U3.near = Math.max(0, 1 - Math.max(0, Math.hypot(lx - U3.x, lz - U3.z) - 9) / 14);
+  }
+  if (!U3) return jungleLeave37();
+  if (!U3.g) {
+    U3.g = jungleLive(U3);
+    (jb.big ? I.group : I.secG[U3.fi] || I.group).add(U3.g);
+  }
+  const L = U3.g.userData.L, near = jb.big ? 1 : U3.near;
+  jbNow37 = L;
+  dt = Math.min(dt, 0.1);
+  L.t += dt;
+  const t2 = L.t, calm = MOTION_CALM37.matches;
+  /* the storm: it gets dark, it pours, it flashes, the animals have opinions. Then it's over */
+  if ((L.storm -= dt) <= 0) {
+    if (L.on) L.on = 0, L.storm = 80 + Math.random() * 60;
+    else {
+      L.on = 1;
+      L.storm = 24;
+      L.next = 1.2;
+      if (near > 0.5) hudMsg("⛈️ STORM'S ROLLING IN", 1800);
+    }
+  }
+  L.k = (L.k || 0) + ((L.on ? 1 : 0) - (L.k || 0)) * Math.min(1, dt * 0.8);
+  if (L.on && (L.next -= dt) <= 0) {
+    L.next = 3 + Math.random() * 4.5;
+    L.zap = 1;
+    const v = (0.45 + Math.random() * 0.4) * near;
+    if (v > 0.05) setTimeout(() => {
+      try {
+        Audio2.thunder(v);
+      } catch {
+      }
+    }, 200 + Math.random() * 700);
+  }
+  L.zap = Math.max(0, L.zap - dt * 2.4);
+  const fl = calm ? L.zap * 0.25 : L.zap > 0.72 || L.zap > 0.4 && L.zap < 0.56 ? 0.9 : L.zap * 0.35;
+  W2.jbTone = 1 + near * (jb.big ? 1 : 0.6) * (fl * 1.15 - 0.62 * L.k);
+  tone32();
+  if ((L.sndT = (L.sndT || 0) - dt) <= 0) {
+    L.sndT = 0.25;
+    W2.jbRain = (0.07 + 0.5 * L.k) * near;
+    if (!weather || S.weather === "off") try {
+      Audio2.rain(W2.jbRain);
+    } catch {
+    }
+  }
+  for (const [q, v] of L.fall) q.offset.y = (q.offset.y + dt * v * (1 + L.k * 0.5)) % 1;
+  L.rain.visible = L.k > 0.05;
+  if (L.rain.visible) {
+    const a = L.rain.geometry.attributes.position, A = a.array, n = Math.floor(L.rainS.length * Math.min(1, L.k * 1.1));
+    for (let i = 0; i < n; i++) {
+      const s = L.rainS[i];
+      s[1] -= dt * 1.5;
+      if (s[1] < 0) s[1] += 1;
+      const y = s[1] * L.rainH;
+      A[i * 6] = A[i * 6 + 3] = s[0];
+      A[i * 6 + 2] = A[i * 6 + 5] = s[2];
+      A[i * 6 + 1] = y;
+      A[i * 6 + 4] = y + 0.55;
+    }
+    L.rain.geometry.setDrawRange(0, n * 2);
+    a.needsUpdate = true;
+  }
+  {
+    const M2 = L.mist, b = M2.b;
+    for (let i = 0; i < M2.n; i++) {
+      const s = M2.s[i];
+      s[3] = (s[3] + dt * (0.09 + s[0] * 0.1)) % 1;
+      M2.a[i * 3] = b[0] + (s[0] - 0.5) * b[3] * 2 + s[3] * 0.4;
+      M2.a[i * 3 + 1] = b[1] + s[3] * b[4];
+      M2.a[i * 3 + 2] = b[2] + (s[2] - 0.5) * b[5];
+    }
+    M2.m.geometry.attributes.position.needsUpdate = true;
+  }
+  for (const f of L.fish) {
+    f[1] += dt * f[2];
+    const q = L.tank, a = f[1], w2 = Math.sin(a);
+    f[0].position.set(q.x - 0.24 + f[4] * 0.4, q.y + f[3] * q.h * 0.86 + Math.sin(a * 2.3) * 0.12, q.z + w2 * q.w);
+    f[0].rotation.set(0, (Math.cos(a) * f[2] > 0 ? -Math.PI / 2 : Math.PI / 2) + Math.sin(t2 * 9 + f[3] * 9) * 0.25, 0);
+  }
+  for (const [b, a, c, s] of L.fly) {
+    const q = t2 * 0.32 + s, B2 = L.box, px = b.position.x, pz = b.position.z;
+    b.position.set(B2[0] + Math.sin(q) * B2[2] * (0.6 + 0.4 * Math.sin(q * 0.37)), 2.2 + Math.sin(q * 2.7) * 0.7 + Math.sin(t2 * 5 + s) * 0.07 + (jb.big ? 0.5 : 0), B2[1] + Math.cos(q * 0.83) * B2[3] * 0.9);
+    b.rotation.y = Math.atan2(b.position.x - px, b.position.z - pz);
+    a.rotation.z = Math.abs(Math.sin(t2 * 11 + s)) * 1.15;
+    c.rotation.z = -a.rotation.z;
+  }
+  for (const a of L.an) {
+    const J = a.userData.J, q = t2 + J.ph, up2 = L.k;
+    if (J.k === "sloth") {
+      /* very, very slowly */
+      J.body.rotation.x = Math.sin(q * 0.55) * 0.09;
+      J.head.rotation.y = Math.sin(q * 0.31) * 0.75;
+      J.head.rotation.z = Math.sin(q * 0.23) * 0.2;
+      J.arm.rotation.z = -0.5 + Math.max(0, Math.sin(q * 0.42)) * (2.1 + Math.sin(q * 3) * 0.22);
+    } else if (J.k === "capy") {
+      J.head.rotation.y = Math.sin(q * 0.4) * 0.5;
+      J.head.rotation.x = Math.sin(q * 0.7) * 0.06;
+      J.jaw.position.x = Math.sin(q * 6) * 0.018 * (Math.sin(q * 0.5) > 0 ? 1 : 0);
+      a.position.y = J.y + Math.sin(q * 1.1) * 0.012;
+    } else if (J.k === "toucan") {
+      const n = Math.floor(q * 0.9);
+      J.head.rotation.y += ((n * 37 % 10) / 5 - 1 - J.head.rotation.y) * Math.min(1, dt * 9);
+      J.head.rotation.z = (n * 13 % 5 - 2) * 0.1;
+      const cl2 = Math.sin(q * 0.8) > 0.75 || up2 > 0.4;
+      J.jaw.rotation.x = 0.12 + (cl2 ? Math.max(0, Math.sin(q * 13)) * 0.35 : 0);
+      J.wing.forEach((w2, i) => w2.rotation.z = (i ? 1 : -1) * up2 * Math.max(0, Math.sin(q * 15)) * 0.8);
+      J.body.rotation.x = up2 * Math.sin(q * 7) * 0.08;
+    } else if (J.k === "tapir") {
+      J.head.rotation.y = Math.sin(q * 0.35) * 0.55;
+      J.head.rotation.x = Math.sin(q * 0.5) * 0.18;
+      J.jaw.rotation.x = 0.85 + Math.sin(q * 3.4) * 0.16;
+    }
+  }
+}
+/* (kept here, so the step above always finds it) */
+var MOTION_CALM37 = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 function mallAirport(I, y) {
   const L = I.L, sh = (q) => [q[0], q[1] - 2];
   return { walls: L.walls.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]), spots: L.spots.map(sh), checkin: [], gate: null, shops: L.shops.map((S2) => ({ ...S2, stand: sh(S2.stand), clerk: sh(S2.clerk), ...S2.play ? { play: S2.play.map((q) => [q[0], q[1] - 2, q[2], q[3]]) } : {} })), y, ...L.pool ? { pool: sh(L.pool) } : {}, ...L.dart ? { dart: sh(L.dart) } : {}, ...L.cake ? { cake: L.cake.map(sh), show: sh(L.show) } : {}, ...L.bowl ? { bowl: { x: L.bowl.x, z: L.bowl.z - 2 } } : {}, ...L.secs && L.secs.length > 1 ? { secs: L.secs.map((q) => ({ z0: q.z0 - 2, z1: q.z1 - 2, esc: [0, q.esc - 2], t: q.t, o: q.o, ...q.hall ? { hall: true } : {} })) } : {}, ...L.hall ? { hall: { z0: L.hall.z0 - 2, z1: L.hall.z1 - 2, scr: { ...L.hall.scr, z: L.hall.scr.z - 2 } } } : {} };
@@ -44881,7 +45949,7 @@ function mallBox(L) {
 }
 /* big malls the map doesn't say enough about: how many floors they really have, and whether there are films upstairs */
 /* what a business becomes when a mall goes up over it: [name] of one of the mall's brands, or [name, what it sells, fittings] */
-var MALL_FIT = { sundollar: ["SUNDOLLAR"], wic: ["WICDONALD'S"], pizza: ["SLICE STREET PIZZA"], lfc: ["LFC"], bq: ["BURGER QUEEN"], subclose: ["SUBCLOSE"], babka: ["BABKA"], blicks: ["BLICK'S SHOOTING GOODS"], kclennys: ["KC LENNY'S"], gb: ["GOODBUY MOBILE"], gamazon: ["GAMAZON"], arcade: ["THE ARCADE"], bar: ["The Local", "barbar", "food"], jewel: ["Jewelry", "mjewel", "jewel"], bakery: ["Bakery", "bakery", "food"], barber: ["Barber Shop", "mbarber", "barber"], bowl: ["Bowling Alley", "arcplay", "arcade"], dispo: ["Dispensary", "mgeneral", "gen"], cine: ["The Picture House", "mcinema", "cinema"] };
+var MALL_FIT = { sundollar: ["SUNDOLLAR"], wic: ["WICDONALD'S"], pizza: ["SLICE STREET PIZZA"], lfc: ["LFC"], bq: ["BURGER QUEEN"], subclose: ["SUBCLOSE"], babka: ["BABKA"], blicks: ["BLICK'S SHOOTING GOODS"], kclennys: ["KC LENNY'S"], gb: ["GOODBUY MOBILE"], gamazon: ["GAMAZON"], arcade: ["THE ARCADE"], bar: ["The Local", "barbar", "food"], jewel: ["Jewelry", "mjewel", "jewel"], jungle: ["JUNGLE BISTRO"], bakery: ["Bakery", "bakery", "food"], barber: ["Barber Shop", "mbarber", "barber"], bowl: ["Bowling Alley", "arcplay", "arcade"], dispo: ["Dispensary", "mgeneral", "gen"], cine: ["The Picture House", "mcinema", "cinema"] };
 var MALL_KNOWN = [[/mall of america/i, 4, 1], [/king of prussia/i, 2, 1], [/crossgates/i, 2, 1], [/destiny usa|carousel center/i, 3, 1], [/walden galleria/i, 2, 1], [/roosevelt field/i, 2, 1], [/palisades center/i, 4, 1], [/champlain cent/i, 1, 1], [/university mall.*|umall/i, 1, 0], [/natick mall/i, 2, 0], [/burlington mall/i, 2, 0], [/south shore plaza/i, 2, 0], [/providence place/i, 4, 1], [/copley place/i, 2, 0], [/the galleria$|houston galleria/i, 3, 0], [/water tower place/i, 6, 0], [/woodfield/i, 2, 0], [/ala moana/i, 4, 0], [/aventura mall/i, 3, 1], [/dolphin mall/i, 1, 1], [/sawgrass mills/i, 1, 1], [/twelve oaks/i, 2, 0], [/somerset collection/i, 3, 0], [/great lakes crossing/i, 1, 1], [/fairlane/i, 3, 1], [/briarwood/i, 1, 1], [/lakeside mall/i, 2, 0], [/oakland mall/i, 2, 0], [/american dream/i, 3, 1], [/westfield (garden state|valley fair|century city|topanga)/i, 2, 1], [/garden state plaza/i, 2, 1], [/galleria at tyler|glendale galleria/i, 2, 0], [/del amo/i, 2, 1], [/eaton cent/i, 4, 1], [/west edmonton/i, 2, 1], [/yorkdale/i, 2, 1], [/galeria krakowska/i, 3, 0], [/bonarka/i, 2, 1, "CINEMA SILLY"], [/galeria kazimierz/i, 2, 1, "CINEMA SILLY"], [/z[łl]ote tarasy/i, 4, 1, "MULTIPINO"], [/arkadia|westfield arkadia/i, 3, 1, "CINEMA SILLY"], [/galeria mokot[oó]w|westfield mokot[oó]w/i, 3, 1, "CINEMA SILLY"], [/manufaktura/i, 2, 1, "CINEMA SILLY"], [/silesia city/i, 2, 1, "CINEMA SILLY"], [/stary browar/i, 3, 1, "MULTIPINO"], [/galeria ba[łl]tycka/i, 3, 0], [/forum gda[nń]sk/i, 3, 1, "HELLIOS"], [/wroclavia/i, 3, 1, "CINEMA SILLY"], [/pasa[zż] grunwaldzki/i, 3, 1, "MULTIPINO"], [/posnania/i, 2, 1, "HELLIOS"], [/blue city/i, 5, 1, "HELLIOS"], [/galeria katowicka/i, 3, 1, "MULTIPINO"], [/westfield london|westfield stratford/i, 3, 1], [/trafford centre/i, 2, 1], [/bluewater/i, 2, 1]];
 var mallKnown = (n) => MALL_KNOWN.find((q) => q[0].test(String(n || "")));
 /* ---- malls laid out from the map: every mapped shop in its real order along the building, on its real side and floor, big shops
@@ -44933,6 +46001,13 @@ function mallPlan(name, area, stores = [], door = null, lvls = 0) {
     }
     /* a cinema whose floor isn't written down goes at the top, where they nearly always are */
     for (const s of S2) if (s.kind === "cinema" && (s.lv0 ?? null) == null) s.lv = Math.max(0, ...S2.filter((q) => q !== s).map((q) => q.lv ?? 0));
+    /* the malls that have one of these in real life get theirs even if nobody's put it on the map: near the doors, one wide unit */
+    for (const s of S2) if (s.cat === "jungle") s.kind = "jungle", s.big = true, s.ff = 0;
+    if (JB37.malls.test(String(name || "")) && !S2.some((s) => s.kind === "jungle")) {
+      const l = S2.filter((s) => s.lv != null && s.lv >= 0).map((s) => s.lv);
+      S2.push({ name: MALL_JB37[0], cat: "jungle", kind: "jungle", big: true, lv: l.length ? Math.min(...l) : null, t: -1e6, s: 1e3, x: 0, z: 0, own: 1 });
+      S2.sort((a, b) => a.t - b.t || (a.name < b.name ? -1 : 1));
+    }
     if (KN && KN[2] && !S2.some((s) => s.kind === "cinema")) {
       const top = Math.max(0, ...S2.map((s) => s.lv ?? 0));
       S2.push({ name: KN[3] || "LEGAL CINEMAS", cat: "mcinema", kind: "cinema", big: true, lv: top, t: 1e6, s: 1, x: 0, z: 0, own: 1 });
@@ -45888,7 +46963,7 @@ function mallInterior(name, n, cas = false, plan = null) {
   const cabs = [], glassF = [];
   plan = plan || mallPlan(name, (n | 0) * 1500);
   if (cas) plan = { ...plan, f: plan.f.map((F2) => ({ ...F2, l: [...F2.l], r: [...F2.r] })) };
-  const W3 = MALL.W, CW2 = 14, half = CW2 / 2, FC = MALL.FC, H3 = 8, LK = mallLook(name, "").P, walls2 = [], spots2 = [], shops = [], seats = [], L2 = {}, secs = [], secG = [], root = new THREE5.Group(), wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
+  const W3 = MALL.W, CW2 = 14, half = CW2 / 2, FC = MALL.FC, H3 = 8, LK = mallLook(name, "").P, walls2 = [], spots2 = [], shops = [], seats = [], L2 = {}, secs = [], secG = [], jb37 = [], root = new THREE5.Group(), wall = (x, z, w2, d) => walls2.push([x, z, w2, d]);
   const floorC = ["#e9e5dc", "#dfe3e6", "#ece4d6", "#e4e0ea"][mallHash(name) % 4], band = ["#c9a24a", "#8fa3b3", "#b5744a", "#8a7fb0"][mallHash(name) % 4];
   let zs = 0, CS2 = null, zcas = 0, nUnit = 0;
   const many = plan.f.length > 1, pad0 = many ? 25 : 4, sum = (l) => l.reduce((a, u) => a + u[2], 0);
@@ -46005,7 +47080,7 @@ function mallInterior(name, n, cas = false, plan = null) {
           zcas = zc;
           continue;
         }
-        const br = MALL_BRANDS.find((b) => b[0] === nm), [bg, fg, ac] = br ? br.slice(2) : MALL_COL[mallHash(nm) % MALL_COL.length], big = w2 > 12, op = big ? 8 : Math.min(6.4, w2 - 2.4), pl = (w2 - op) / 2;
+        const br = cat2 === "jungle" ? MALL_JB37 : MALL_BRANDS.find((b) => b[0] === nm), [bg, fg, ac] = br ? br.slice(2) : MALL_COL[mallHash(nm) % MALL_COL.length], big = w2 > 12, op = big ? 8 : Math.min(6.4, w2 - 2.4), pl = (w2 - op) / 2;
         side(zc + w2 / 2);
         side(zc - w2 / 2);
         for (const dz of [-1, 1]) {
@@ -46034,7 +47109,8 @@ function mallInterior(name, n, cas = false, plan = null) {
         pt9.face("+u", 0.4, 0.26, u9 + 0.055, 1.33, -1.1, "w", "#8fd3ff", 1);
         pt9.box(0.16, 0.05, 0.12, u9 - 0.3, 1.14, -0.7, "#2b2d31", "t-u+v-v");
         const pen9 = goodsPen(Af, xo, sx, zc);
-        mallFit(kind, P, wl, w2, rnd, ac, bg, (u, v, s, k) => {
+        if (kind === "jungle" && w2 > 15) jungleUnit(Af, xo, sx, zc, w2, wl, seats, jb37), jb37[jb37.length - 1].fi = fi;
+        else mallFit(kind, P, wl, w2, rnd, ac, bg, (u, v, s, k) => {
           const x = xo + sx * u, z2 = zc + v, ry = s > 0 ? Math.PI : 0;
           cabs.push([x, z2 - s * 0.95, ry, k, x, z2, 0.42]);
           glassF.push([x, z2, ry, k, 0.42, 0.66]);
@@ -46243,7 +47319,7 @@ function mallInterior(name, n, cas = false, plan = null) {
     wall(0, 0.35, W3, 0.5);
     L2.box = { x0: -W3 / 2, x1: W3 / 2 + 0.4 + MALL_CAS.D, z0, z1: zt };
   }
-  return { group: root, secG, plan, L: { W: W3, D: -zEnd, H: H3, walls: walls2, spots: spots2, shops, seats, cabs, checkin: [], gate: null, doorIn: [0, -1.2], units: n, secs, ...L2 } };
+  return { group: root, secG, plan, L: { W: W3, D: -zEnd, H: H3, walls: walls2, spots: spots2, shops, seats, cabs, checkin: [], gate: null, doorIn: [0, -1.2], units: n, secs, ...jb37.length ? { jb: jb37 } : {}, ...L2 } };
 }
 /* ---------- what's on: old films anybody may show, straight from Wikimedia Commons, which lets a page draw its videos (the Internet
    Archive's own links don't, so a film from there could never reach the screen). All are out of copyright in the US.
@@ -54835,6 +55911,7 @@ function poiKind(t2) {
   if ((t2.amenity === "hospital" || t2.healthcare === "hospital" || t2.building === "hospital" && t2.name) && !t2.highway && !t2.railway && !/^(veterinary|parking|pharmacy)$/.test(t2.amenity || "") && !/animal|veterinar/i.test(t2.name || "")) return "hosp";
   if (!t2.highway && !t2.railway && t2.golf !== "hole" && (t2.leisure === "miniature_golf" || /(^|;)\s*(miniature_golf|minigolf|mini_golf)\s*(;|$)/.test(t2.sport || "") || (t2.leisure || t2.tourism || t2.sport || t2.building || t2.shop) && /mini[\s-]*golf|miniature\s+golf|putt[\s-]*putt|(crazy|adventure|pirate|jungle|glow)\s+golf/i.test(t2.name || ""))) return "minigolf";
   if (!t2.highway && !t2.railway && !/^(hotel|motel)$/.test(t2.tourism || "") && (t2.leisure === "bowling_alley" || (t2.leisure || t2.amenity || t2.building) && /(^|;)\s*(10pin|9pin|5pin|bowling)\s*(;|$)/.test(t2.sport || "") || t2.leisure && /\bbowling\b(?!\s+(green|club))|kr[eę]gielnia/i.test(t2.name || "") && !/lawn|bowls/i.test((t2.name || "") + (t2.sport || "")))) return "bowl";
+  if (isJungle37(t2)) return "jungle";
   if (t2.leisure === "amusement_arcade" || t2.amenity === "arcade" || /dave\s*(&|and)\s*buster|\bround\s*1\b|chuck\s*e\.?\s*cheese/i.test((t2.brand || "") + " " + (t2.name || "")) && !t2.highway && !t2.railway) return "arcade";
   if (/^(bar|pub|biergarten)$/.test(t2.amenity || "") && !t2.highway) return "bar";
   if (t2.amenity === "cinema" && !t2.highway) return t2.drive_in === "yes" || /drive[\s-]?in/i.test(t2.name || "") || t2.cinema === "drive_in" ? "drivein" : "cinema";
@@ -78930,7 +80007,7 @@ function collectPois(els, center) {
       lon: c[1],
       wayId: el.type === "way" ? el.id : null,
       building: !!el.tags.building,
-      name: chain ? CHAIN_NAME[chain] : kind === "store32" && isStore32(el.tags) ? "Store 32" : c258 ? "25/8" : kind === "goodbuy" ? "GoodBuy" : kind === "subclose" ? "Subclose" : kind === "sundollar" ? "Sundollar" : kind === "bq" ? "Burger Queen" : kind === "lfc" ? "LFC" : kind === "wic" ? "Wicdonald's" : el.tags.name || "",
+      name: kind === "jungle" ? JB37.name : chain ? CHAIN_NAME[chain] : kind === "store32" && isStore32(el.tags) ? "Store 32" : c258 ? "25/8" : kind === "goodbuy" ? "GoodBuy" : kind === "subclose" ? "Subclose" : kind === "sundollar" ? "Sundollar" : kind === "bq" ? "Burger Queen" : kind === "lfc" ? "LFC" : kind === "wic" ? "Wicdonald's" : el.tags.name || "",
       /* (never the real chain's name) */
       sign: el.tags.traffic_sign || el.tags.highway || "",
       ...decor === "exit" ? { exRef: el.tags.ref || "", exTo: el.tags.exit_to || el.tags.name || "", nodeKey: el.type === "node" ? Math.round(el.lat * 1e5) + "," + Math.round(el.lon * 1e5) : "" } : {},
@@ -81130,7 +82207,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};${baseQuery9(F3)}nwr["amenity"~"^(university|college|place_of_worship)$"]${F3};nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["shop"~"^(bakery|pastry)$"]["name"]${F3};nwr["amenity"~"^(library|post_office|townhall|pharmacy|arts_centre)$"]["name"]${F3};nwr["tourism"="gallery"]["name"]${F3};nwr["shop"~"^(games|collector|trading_cards|comics)$"]["name"]${F3};nwr["leisure"="fitness_centre"]["name"]${F3};nwr["amenity"="gym"]["name"]${F3};nwr["leisure"="stadium"]["name"]${F3};nwr["shop"="hairdresser"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["leisure"~"^(miniature_golf|bowling_alley)$"]${F3};nwr["amenity"="cinema"]${F3};nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"]${F3};nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};${baseQuery9(F3)}nwr["amenity"~"^(university|college|place_of_worship)$"]${F3};nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["shop"~"^(bakery|pastry)$"]["name"]${F3};nwr["amenity"~"^(library|post_office|townhall|pharmacy|arts_centre)$"]["name"]${F3};nwr["tourism"="gallery"]["name"]${F3};nwr["shop"~"^(games|collector|trading_cards|comics)$"]["name"]${F3};nwr["leisure"="fitness_centre"]["name"]${F3};nwr["amenity"="gym"]["name"]${F3};nwr["leisure"="stadium"]["name"]${F3};nwr["shop"="hairdresser"]["name"]${F3};nwr["amenity"]["name"~"rain ?forest caf",i]${F3};nwr["brand:wikidata"="Q3391111"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["leisure"~"^(miniature_golf|bowling_alley)$"]${F3};nwr["amenity"="cinema"]${F3};nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"]${F3};nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -81151,7 +82228,7 @@ var World = class {
             continue;
           }
           const chain = poiChain(t2);
-          out.push({ key: el.type[0] + el.id, kind: chain === "iseea" ? "iseea" : kind, ...chain ? { chain } : {}, la: ll[0], lo: ll[1], name: isStore32(t2) && kind === "store32" ? "Store 32" : chain ? CHAIN_NAME[chain] : kind === "casino" ? "Emerald Heights Casino" : kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : kind === "sundollar" ? "Sundollar" : isWk31(kind) ? wkName(kind, t2.name || t2.brand) : t2.name || t2.brand || "" });
+          out.push({ key: el.type[0] + el.id, kind: chain === "iseea" ? "iseea" : kind, ...chain ? { chain } : {}, la: ll[0], lo: ll[1], name: kind === "jungle" ? JB37.name : isStore32(t2) && kind === "store32" ? "Store 32" : chain ? CHAIN_NAME[chain] : kind === "casino" ? "Emerald Heights Casino" : kind === "bank" ? BANKS[bankBrand(t2, el.id)].name : kind === "sundollar" ? "Sundollar" : isWk31(kind) ? wkName(kind, t2.name || t2.brand) : t2.name || t2.brand || "" });
         }
         return out;
       } catch (e2) {
@@ -81164,7 +82241,7 @@ var World = class {
     const span9=Math.min(.08,.025/Math.max(.25,Math.cos((n+s)*Math.PI/360)));
     const baseBB9="("+[Math.max(-90,s-.025),Math.max(-180,w2-span9),Math.min(90,n+.025),Math.min(180,e+span9)].map(v=>v.toFixed(5)).join(",")+")";
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["amenity"~"^(university|college|place_of_worship)$"](${bbox});node["entrance"~"^(main|yes)$"](${bbox});way["historic"~"^(city_gate|gate)$"](${bbox});way["tower:type"="gate"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox});way["leisure"~"^(stadium|track)$"](${bbox});relation["leisure"="stadium"](${bbox});relation["building"="stadium"](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["historic"~"^(city_gate|gate)$"](${bbox});rel["historic"~"^(city_gate|gate)$"](${bbox});node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["amenity"~"^(library|post_office|post_depot|townhall|pharmacy|arts_centre)$"](${bbox});nwr["healthcare"="pharmacy"](${bbox});nwr["tourism"="gallery"](${bbox});nwr["shop"~"^(games|collector|trading_cards|comics|anime|art)$"](${bbox});nwr["shop"~"^(toys|hobby|chemist)$"]["name"](${bbox});nwr["office"]["name"](${bbox});nwr["leisure"="fitness_centre"](${bbox});nwr["amenity"="gym"](${bbox});nwr["leisure"="sports_centre"]["sport"~"fitness|gym|weightlifting|crossfit|bodybuilding"](${bbox});nwr["leisure"="sports_centre"]["name"~"gym|fitness|crossfit|si[lł]owni",i](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["amenity"~"^(university|college|place_of_worship)$"](${bbox});node["entrance"~"^(main|yes)$"](${bbox});way["historic"~"^(city_gate|gate)$"](${bbox});way["tower:type"="gate"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox});way["leisure"~"^(stadium|track)$"](${bbox});relation["leisure"="stadium"](${bbox});relation["building"="stadium"](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["historic"~"^(city_gate|gate)$"](${bbox});rel["historic"~"^(city_gate|gate)$"](${bbox});node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["amenity"~"^(library|post_office|post_depot|townhall|pharmacy|arts_centre)$"](${bbox});nwr["healthcare"="pharmacy"](${bbox});nwr["tourism"="gallery"](${bbox});nwr["shop"~"^(games|collector|trading_cards|comics|anime|art)$"](${bbox});nwr["shop"~"^(toys|hobby|chemist)$"]["name"](${bbox});nwr["office"]["name"](${bbox});nwr["leisure"="fitness_centre"](${bbox});nwr["amenity"="gym"](${bbox});nwr["leisure"="sports_centre"]["sport"~"fitness|gym|weightlifting|crossfit|bodybuilding"](${bbox});nwr["leisure"="sports_centre"]["name"~"gym|fitness|crossfit|si[lł]owni",i](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["amenity"]["name"~"rain ?forest caf",i](${bbox});nwr["brand:wikidata"="Q3391111"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
@@ -82456,7 +83533,7 @@ var World = class {
     /* GoodBuy (Best Buy): a walk-in electronics store through a door in its real building */
     if (!partial) try {
       for (const p0 of ways.pois || []) {
-        if (p0.kind !== "goodbuy" && p0.kind !== "dispo" && p0.kind !== "gamazon" && p0.kind !== "arcade" && p0.kind !== "bowl" && p0.kind !== "bar" && p0.kind !== "jewel" && p0.kind !== "bakery" && p0.kind !== "barber" && p0.kind !== "gym" && !isWk31(p0.kind) && p0.kind !== "cinema") continue;
+        if (p0.kind !== "goodbuy" && p0.kind !== "dispo" && p0.kind !== "gamazon" && p0.kind !== "arcade" && p0.kind !== "bowl" && p0.kind !== "bar" && p0.kind !== "jewel" && p0.kind !== "bakery" && p0.kind !== "jungle" && p0.kind !== "barber" && p0.kind !== "gym" && !isWk31(p0.kind) && p0.kind !== "cinema") continue;
         if (p0.kind === "bar" && (t2.nBars = (t2.nBars || 0) + 1) > 10) continue;
         const [x, z] = this.proj(p0.lat, p0.lon);
         if (x < t2.i * TILE || x >= (t2.i + 1) * TILE || z < t2.j * TILE || z >= (t2.j + 1) * TILE) continue;
@@ -82479,10 +83556,10 @@ var World = class {
           }
         }
         let poly, standalone = false;
-        const h = p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" ? 6 : p0.kind === "gym" || isWk31(p0.kind) || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" ? 7 : p0.kind === "bowl" ? 9 : p0.kind === "cinema" ? 11 : 22;
+        const h = p0.kind === "jungle" ? 7.5 : p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" ? 6 : p0.kind === "gym" || isWk31(p0.kind) || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" ? 7 : p0.kind === "bowl" ? 9 : p0.kind === "cinema" ? 11 : 22;
         if (bw) poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
         /* a jeweller's in a mall is one of the mall's own shops */
-        if ((p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" || p0.kind === "gym" || isWk31(p0.kind) || p0.kind === "cinema") && (bw && (bw.tags.shop === "mall" || /^(mall|train_station|airport|terminal)$/.test(bw.tags.building || "")) || ways.some((w2) => w2.tags && w2.tags.shop === "mall" && w2.geom && w2.geom.length > 3 && pip3(p0.lat, p0.lon, w2.geom)))) continue;
+        if ((p0.kind === "jungle" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" || p0.kind === "gym" || isWk31(p0.kind) || p0.kind === "cinema") && (bw && (bw.tags.shop === "mall" || /^(mall|train_station|airport|terminal)$/.test(bw.tags.building || "")) || ways.some((w2) => w2.tags && w2.tags.shop === "mall" && w2.geom && w2.geom.length > 3 && pip3(p0.lat, p0.lon, w2.geom)))) continue;
         /* a bar inside something bigger (a casino, hotel, mall, stadium) or sharing its building with another place: it doesn't
            take the building over, it gets its own little pub on open ground next door */
         if (bw && p0.kind === "bar") {
@@ -82517,7 +83594,8 @@ var World = class {
           poly = [[qx - h, qz - h], [qx + h, qz - h], [qx + h, qz + h], [qx - h, qz + h]];
           standalone = true;
         }
-        if (p0.kind === "dispo") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Dispensary", area: 300, standalone, at0: [x, z], half: h }, "dispo");
+        if (p0.kind === "jungle") this.placeMall(t2, { id: p0.key, poly, name: JB37.name, area: 600, standalone, at0: [x, z], half: h, near: [x, z] }, "jungle");
+        else if (p0.kind === "dispo") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Dispensary", area: 300, standalone, at0: [x, z], half: h }, "dispo");
         else if (p0.kind === "gamazon") this.placeMall(t2, { id: p0.key, poly, name: "Gamazon", area: 300, standalone, at0: [x, z], half: h }, "gamazon");
         else if (p0.kind === "arcade") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Arcade", area: 300, standalone, at0: [x, z], half: h }, "arcade");
         else if (p0.kind === "bowl") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Bowling Alley", area: 900, standalone, at0: [x, z], half: h, near: [x, z] }, "bowl");
@@ -83333,7 +84411,7 @@ var World = class {
   preparePois(t2, ways) {
     const out = [], x0 = t2.i * TILE, z0 = t2.j * TILE;
     for (const p0 of ways.pois || []) {
-      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || p0.kind === "bowl" || p0.kind === "cinema" || p0.kind === "drivein" || p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" || p0.kind === "gym" || isWk31(p0.kind) || p0.kind === "stadium" || p0.kind === "hosp" || p0.kind === "minigolf" || p0.kind === "zoo" || this.poiKeys.has(p0.key)) continue;
+      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || p0.kind === "bowl" || p0.kind === "cinema" || p0.kind === "drivein" || p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "jungle" || p0.kind === "barber" || p0.kind === "gym" || isWk31(p0.kind) || p0.kind === "stadium" || p0.kind === "hosp" || p0.kind === "minigolf" || p0.kind === "zoo" || this.poiKeys.has(p0.key)) continue;
       const [x, z] = this.proj(p0.lat, p0.lon);
       if (p0.bb === CASINO) {
         const cs = this.casinoSpots || (this.casinoSpots = []);
@@ -85565,7 +86643,7 @@ var World = class {
     if (!M2.host && !M2.inCas && this.hostRooms) for (const h of this.hostRooms.values()) {
       if (h.gb !== gb) continue;
       const [hx, hz] = this.proj(h.la, h.lo), hp = h.ll.map(([a, b]) => this.proj(a, b));
-      if (h.key !== (gb ? gb + ":" : "mall:") + M2.id && !(gb ? hyp2(hx - cx, hz - cz) < (gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) ? 30 : 90) : pip3(cx, cz, hp) || pip3(hx, hz, P))) continue;
+      if (h.key !== (gb ? gb + ":" : "mall:") + M2.id && !(gb ? hyp2(hx - cx, hz - cz) < (gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "jungle" || gb === "barber" || gb === "gym" || isWk31(gb) ? 30 : 90) : pip3(cx, cz, hp) || pip3(hx, hz, P))) continue;
       if (this.poiKeys.has(h.key)) return;
       M2 = this.hostM2(h);
       P = M2.poly;
@@ -85588,7 +86666,7 @@ var World = class {
       cx = s[0];
       cz = s[1];
     }
-    if (!M2.host) if (gb ? this.mallSpots.some((q) => q.gb === gb && hyp2(q.x - cx, q.z - cz) < (gb === "bar" ? 16 : gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) ? 12 : gb === "hosp" ? 260 : 60)) : this.mallSpots.some((q) => !q.gb && (hyp2(q.x - cx, q.z - cz) < 60 || q.poly && (pip3(cx, cz, q.poly) || pip3(q.x, q.z, P))))) return;
+    if (!M2.host) if (gb ? this.mallSpots.some((q) => q.gb === gb && hyp2(q.x - cx, q.z - cz) < (gb === "bar" ? 16 : gb === "jewel" || gb === "bakery" || gb === "jungle" || gb === "barber" || gb === "gym" || isWk31(gb) ? 12 : gb === "hosp" ? 260 : 60)) : this.mallSpots.some((q) => !q.gb && (hyp2(q.x - cx, q.z - cz) < 60 || q.poly && (pip3(cx, cz, q.poly) || pip3(q.x, q.z, P))))) return;
     /* a mall's doors don't have to keep clear of shops that are about to move into it */
     const mk = !gb && (M2.host ? M2.host.key : "mall:" + M2.id), eats = gb ? [] : this.mallEats(P);
     const savedClaims20=this.claims;
@@ -85607,7 +86685,7 @@ var World = class {
       /* Standalone venues still use their original storefront rules. */
       for (let pass = 0; gb && pass < 2 && !best; pass++) for (let i = 0; i < P.length; i++) {
         const a = P[i], b = P[(i + 1) % P.length], l = hyp2(b[0] - a[0], b[1] - a[1]);
-        if (l < (!gb ? [14, 8, 5, 2][pass] : pass ? 3.4 : gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) ? 5 : gb === "hosp" ? 9 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bowl" || gb === "golf" || gb === "cine" ? 7 : 14)) continue;
+        if (l < (!gb ? [14, 8, 5, 2][pass] : pass ? 3.4 : gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) ? 5 : gb === "hosp" ? 9 : gb === "jungle" ? 8 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bowl" || gb === "golf" || gb === "cine" ? 7 : 14)) continue;
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
         let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
         if (pip3(mx + nx * 1.5, mz + nz * 1.5, P)) {
@@ -85638,7 +86716,7 @@ var World = class {
     const compact21=!gb&&(best.compact||best.room<3);
     if (!M2.inCas) this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
     if (M2.standalone) this.claimAdd(t2.key, cx, cz, yaw, M2.half, M2.half);
-    const ent = isWk31(gb) ? wkEntrance(gb, M2.name) : gb === "gym" ? gymEntrance(M2.name) : gb === "barber" ? barbEntrance(M2.name) : gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : compact21 ? mallSide21(M2.name,M2.id) : mallEntrance(M2.name, M2.id);
+    const ent = gb === "jungle" ? jungleEntrance() : isWk31(gb) ? wkEntrance(gb, M2.name) : gb === "gym" ? gymEntrance(M2.name) : gb === "barber" ? barbEntrance(M2.name) : gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : compact21 ? mallSide21(M2.name,M2.id) : mallEntrance(M2.name, M2.id);
     const eb = new THREE33.Box3().setFromObject(ent);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
@@ -85650,7 +86728,7 @@ var World = class {
     }
     if (M2.standalone) {
       /* its own little building behind the front, solid like any other */
-      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : gb === "cine" ? 9 : under ? 5.2 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : isWk31(gb) ? WK_STY[gb].out : gb === "gym" ? gymSty(M2.name).wall : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
+      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "jungle" ? 5.7 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : gb === "cine" ? 9 : under ? 5.2 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : isWk31(gb) ? WK_STY[gb].out : gb === "gym" ? gymSty(M2.name).wall : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "jungle" ? "#5b6148" : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
       if(cuts22.length){
         body.geometry.rotateY(yaw);
         body.geometry.translate(cx,y+H3/2-.2,cz);
@@ -85686,13 +86764,13 @@ var World = class {
         if (b2 && !sp2.hiddenBy && pip3((b2.x0 + b2.x1) / 2, (b2.z0 + b2.z1) / 2, P)) this.hideDrawn(wid, t2);
       }
       /* (a small shop never puts up a block of its own over what's there) */
-      if (!solid && !(/^(bar|jewel|bakery|barber|gym|dispo|gamazon|arcade|wk_\w+)$/.test(gb || "") && (!M2.host || this.builtAt(cx, cz, 0.5)))) try {
-        const H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) ? 5 : gb === "bowl" || gb === "golf" ? 6 : gb === "hosp" ? 13 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
+      if (!solid && !(/^(bar|jewel|bakery|jungle|barber|gym|dispo|gamazon|arcade|wk_\w+)$/.test(gb || "") && (!M2.host || this.builtAt(cx, cz, 0.5)))) try {
+        const H3 = gb === "jungle" ? 5.7 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) ? 5 : gb === "bowl" || gb === "golf" ? 6 : gb === "hosp" ? 13 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
         const dig = Math.max(0.3, y - this.groundUnder(P).vis + 1.5), geo4 = new THREE33.ExtrudeGeometry(sh2, { depth: H3 + dig - 0.3, bevelEnabled: false });
         geo4.rotateX(-Math.PI / 2);
         geo4.translate(0, y - dig, 0);
         geo4.computeVertexNormals();
-        const body = new THREE33.Mesh(cutMallBody22(geo4,cuts22), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : isWk31(gb) ? WK_STY[gb].out : gb === "gym" ? gymSty(M2.name).wall : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
+        const body = new THREE33.Mesh(cutMallBody22(geo4,cuts22), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : isWk31(gb) ? WK_STY[gb].out : gb === "gym" ? gymSty(M2.name).wall : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "jungle" ? "#5b6148" : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
         body.castShadow = body.receiveShadow = true;
         this.group.add(body);
         t2.meshes.push(body);
@@ -85718,7 +86796,7 @@ var World = class {
       this.footing(t2,d.x+d.nx*.48,d.z+d.nz*.48,d.yaw,2.83,.48,d.y);
     }
     const casW = gb ? null : (this.casWait || []).find((q) => pip3(q.x, q.z, M2.areaPoly || P) || P.some(([a, b]) => hyp2(a - q.x, b - q.z) < 60)) || null;
-    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, this.mallWith(mk, M2.stores), { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = isWk31(gb) ? wkInterior(gb, M2.name) : gb === "gym" ? gymInterior(M2.name) : gb === "barber" ? barbInterior(M2.name) : gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
+    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, this.mallWith(mk, M2.stores), { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "jungle" ? jungleInterior(M2.name) : isWk31(gb) ? wkInterior(gb, M2.name) : gb === "gym" ? gymInterior(M2.name) : gb === "barber" ? barbInterior(M2.name) : gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
       /* the outline as you'd see it from the front door */
       const dx = a - best.mx, dz = b - best.mz;
       return [dx * c - dz * sn, dx * sn + dz * c];
@@ -85728,7 +86806,7 @@ var World = class {
     this.group.add(I.group);
     t2.meshes.push(I.group);
     const L = I.L, AL = mallAirport(I, fy);
-    const key2 = M2.host ? M2.host.key : (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "jewel" || gb === "hosp" || gb === "bakery" || gb === "barber" || gb === "gym" || isWk31(gb) || gb === "cine" ? M2.name : gb === "bar" ? M2.name || "The Local" : gb === "arcade" ? M2.name || "Arcade" : gb === "bowl" ? M2.name || "Bowling Alley" : gb === "golf" ? M2.name || "Glow Golf" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
+    const key2 = M2.host ? M2.host.key : (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "jewel" || gb === "hosp" || gb === "bakery" || gb === "jungle" || gb === "barber" || gb === "gym" || isWk31(gb) || gb === "cine" ? M2.name : gb === "bar" ? M2.name || "The Local" : gb === "arcade" ? M2.name || "Arcade" : gb === "bowl" ? M2.name || "Bowling Alley" : gb === "golf" ? M2.name || "Glow Golf" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
     const poi = {
       key: M2.host ? M2.host.key : key2,
       kind: "mall",
@@ -85744,7 +86822,7 @@ var World = class {
       roomG: I.group,
       ...M2.at0 ? { at0: M2.at0 } : {},
       ...gb ? {} : { stores: M2.stores || [], lvls: M2.levels || 0 },
-      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : gb === "cine" ? { cine: true } : gb === "bowl" ? { bowl: true } : gb === "golf" ? { golf: true } : gb === "bar" ? { bar: true } : isWk31(gb) ? { wk: gb } : gb === "gym" ? { gym: true } : gb === "barber" ? { barber: true } : gb === "bakery" ? { bakery: true } : gb === "jewel" ? { jewel: true } : gb === "hosp" ? { hosp: true } : {},
+      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : gb === "cine" ? { cine: true } : gb === "bowl" ? { bowl: true } : gb === "golf" ? { golf: true } : gb === "bar" ? { bar: true } : isWk31(gb) ? { wk: gb } : gb === "gym" ? { gym: true } : gb === "barber" ? { barber: true } : gb === "jungle" ? { jungle: true } : gb === "bakery" ? { bakery: true } : gb === "jewel" ? { jewel: true } : gb === "hosp" ? { hosp: true } : {},
       ...I.L.tall ? { tallWalls: I.L.tall.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]) } : {},
       ...gb ? {} : { mallN: units, plan },
       gbK: gb || false,
@@ -86463,7 +87541,7 @@ var World = class {
   }
   /* the one of mine that's the same place as the host's h */
   roomMine(h, x, z) {
-    let best = null, bd = h.gb ? h.gb === "bar" || h.gb === "jewel" || h.gb === "bakery" || h.gb === "barber" || h.gb === "gym" || isWk31(h.gb) ? 45 : 130 : 420;
+    let best = null, bd = h.gb ? h.gb === "bar" || h.gb === "jewel" || h.gb === "bakery" || h.gb === "jungle" || h.gb === "barber" || h.gb === "gym" || isWk31(h.gb) ? 45 : 130 : 420;
     for (const q of this.pois) {
       if (q.kind !== "mall" || !q.poly || q.lm || q.inCas || (q.gbK || false) !== h.gb) continue;
       if (q.key === h.key) return q;
@@ -86561,10 +87639,10 @@ var World = class {
           const la = el.lat ?? (el.center && el.center.lat), lo = el.lon ?? (el.center && el.center.lon);
           if (!Number.isFinite(la)) continue;
           seen.add(sig);
-          const k = poiKind(t2), br = { sundollar: "SUNDOLLAR", goodbuy: "GOODBUY MOBILE", gamazon: "GAMAZON", arcade: "THE ARCADE", blicks: "BLICK'S SHOOTING GOODS", kclennys: "KC LENNY'S", babka: "BABKA", c258: "25/8", pizza: "SLICE STREET PIZZA", lfc: "LFC", bq: "BURGER QUEEN", subclose: "SUBCLOSE", wic: "WICDONALD'S", store32: { somdis: "SOMDIS", bigle: "BIGLE", iseea: "ISEEA", milla: "MILLA", mesco: "MESCO" }[poiChain(t2)] || "STORE 32 EXPRESS" }[k];
+          const k = poiKind(t2), br = { jungle: "JUNGLE BISTRO", sundollar: "SUNDOLLAR", goodbuy: "GOODBUY MOBILE", gamazon: "GAMAZON", arcade: "THE ARCADE", blicks: "BLICK'S SHOOTING GOODS", kclennys: "KC LENNY'S", babka: "BABKA", c258: "25/8", pizza: "SLICE STREET PIZZA", lfc: "LFC", bq: "BURGER QUEEN", subclose: "SUBCLOSE", wic: "WICDONALD'S", store32: { somdis: "SOMDIS", bigle: "BIGLE", iseea: "ISEEA", milla: "MILLA", mesco: "MESCO" }[poiChain(t2)] || "STORE 32 EXPRESS" }[k];
           if (br && out.some((q2) => q2.brand === br)) continue;
-          const [x, z] = this.proj(la, lo), c = k === "store32" && poiChain(t2) !== "iseea" ? "ms32" : cat2(t2), b = br && MALL_BRANDS.find((v) => v[0] === br);
-          out.push({ name: br || (c === "mcinema" && cineName(n) !== n ? cineName(n) : parody(n, t2)).slice(0, 30), cat: b ? b[1] : c, kind: fit(b && b[1] === "sundollar" ? "sundollar" : c, t2), x: +x.toFixed(1), z: +z.toFixed(1), lv: lvl(t2.level ?? t2["addr:floor"]), big: /^(department_store|supermarket|furniture|doityourself)$/.test(t2.shop || "") || /^(cinema)$/.test(t2.amenity || "") || t2.leisure === "fitness_centre" || t2.leisure === "bowling_alley" || /^(electronics|sports)$/.test(t2.shop || "") && el.type !== "node", ff: /^(fast_food|food_court|ice_cream)$/.test(t2.amenity || ""), ...br ? { brand: br } : {} });
+          const [x, z] = this.proj(la, lo), c = k === "store32" && poiChain(t2) !== "iseea" ? "ms32" : cat2(t2), b = br && (k === "jungle" ? MALL_JB37 : MALL_BRANDS.find((v) => v[0] === br));
+          out.push({ name: br || (c === "mcinema" && cineName(n) !== n ? cineName(n) : parody(n, t2)).slice(0, 30), cat: b ? b[1] : c, kind: k === "jungle" ? "jungle" : fit(b && b[1] === "sundollar" ? "sundollar" : c, t2), x: +x.toFixed(1), z: +z.toFixed(1), lv: lvl(t2.level ?? t2["addr:floor"]), big: /^(department_store|supermarket|furniture|doityourself)$/.test(t2.shop || "") || /^(cinema)$/.test(t2.amenity || "") || t2.leisure === "fitness_centre" || t2.leisure === "bowling_alley" || /^(electronics|sports)$/.test(t2.shop || "") && el.type !== "node", ff: /^(fast_food|food_court|ice_cream)$/.test(t2.amenity || ""), ...br ? { brand: br } : {} });
     }
     return out;
   }
@@ -113548,7 +114626,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.31i";
+var GAME_VER = "2026.12.31j";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -114359,7 +115437,7 @@ var TONES32 = [["aces", "Film (ACES)", "ACESFilmicToneMapping", 1], ["agx", "Sof
 function tone32() {
   const q = TONES32.find((e) => e[0] === S.tone) || TONES32[0], v = THREE76[q[2]];
   if (renderer.toneMapping !== v) renderer.toneMapping = v;
-  renderer.toneMappingExposure = 1.05 * q[3] * Math.max(0.6, Math.min(1.6, +S.expo || 1));
+  renderer.toneMappingExposure = 1.05 * (W2.jbTone || 1) * q[3] * Math.max(0.6, Math.min(1.6, +S.expo || 1));
 }
 function fx32Set() {
   const eco = S.gfxLvl >= 5 || LITE9 > 1, on = (k) => S[k] !== false && !FX32.bad ? 1 : 0;
@@ -124604,6 +125682,12 @@ function updateBlicks() {
     hudMsg("BLICK'S SHOOTING GOODS", 1400);
   }
 }
+/* the walls of a walk-in room that go right up: the thin, long ones (tables and counters are fatter, and you can see over them) */
+function roomThin37(p) {
+  if (p.thin37) return p.thin37;
+  const L = (p.shop.walls || p.airport && p.airport.walls || []).filter((w2) => Math.min(w2[2], w2[3]) < 0.36 && Math.max(w2[2], w2[3]) > 1.1);
+  return p.thin37 = [...L, ...p.tallWalls || []];
+}
 function roomShotWall(p, x, y, z) {
   const sh = p.shop, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c, h = y - sh.y;
   if (Math.abs(lx - sh.x) > sh.w / 2 || Math.abs(lz - sh.z) > sh.d / 2 || h > (sh.h || 5)) return true;
@@ -127962,7 +129046,135 @@ vr.onEnd = () => {
 };
 /* settings, sorted into categories: tabs on the settings screen, a list of categories on the phone (that's also how you reach
    them in VR). The phone reads the rows from the settings screen itself, so both always show the same things */
-var SET_CATS = [["sound", "🔊", "Sound"], ["controls", "🎮", "Controls"], ["driving", "🚗", "Driving"], ["graphics", "🖥️", "Graphics"], ["vr", "🥽", "VR"], ["world", "🌍", "World & weather"], ["game", "🎯", "Game rules"], ["mp", "👥", "Multiplayer"]];
+/* ---------- Settings, Opening: what plays when the game starts. Pictures are painted once each, when the page is first looked at. The playing itself is in index.html,
+   because it has to be ready before any of this is ---------- */
+var OP36T = {};
+function open36Html() {
+  const A = window.__op36;
+  if (!A) return `<p class="note">Upload the new index.html to pick an opening.</p>`;
+  const o = A.get();
+  if (S.open36 != null) {
+    if (A.K[S.open36] || /^(classic|shuffle)$/.test(S.open36) || S.open36 === "video" && o.vn) o.k = S.open36, A.set(o);
+    delete S.open36;
+  }
+  const T = [["classic", "Road sign", "The usual one, at your time of day"], ...Object.entries(A.K).map(([k, q]) => [k, q.n, q.sub]), ["video", "My video", o.vn ? escapeHtml(o.vn) : "Any clip from this device"], ["shuffle", "Surprise me", "A different one each time"]], K4 = A.K[o.k], pv = { classic: "linear-gradient(#10214a,#e2475a 62%,#ffab45)", video: "#0f131c", shuffle: "linear-gradient(120deg,#ff2e88,#7a3cff 50%,#25d9ff)" };
+  const inn = { classic: '<svg viewBox="0 0 160 90" width="100%" height="100%"><path d="M0 62h160v28H0z" fill="#17131f"/><path d="M76 62h8l34 28H42z" fill="#2b2e36"/><path d="M80 64v5M80 73v8" stroke="#ffc533" stroke-width="2"/><path d="M46 40v24M114 40v24" stroke="#b9bfc8" stroke-width="3"/><rect x="26" y="18" width="108" height="30" rx="5" fill="#00693e" stroke="#f4f7f0" stroke-width="2"/><text x="80" y="38.500" text-anchor="middle" font-family="Overpass,system-ui,sans-serif" font-weight="800" font-size="16" fill="#fff">OVERPASS</text></svg>', video: "🎬", shuffle: "🔀" };
+  return `<style>[data-settings] .op36g{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;margin-top:12px}[data-settings] .op36g button{display:flex;flex-direction:column;gap:2px;padding:7px 7px 9px;border-radius:14px;border:2px solid var(--line-2,rgba(255,255,255,.16));background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;touch-action:manipulation}[data-settings] .op36g button.on{border-color:var(--accent,#ff5a3c);background:rgba(255,255,255,.09)}[data-settings] .op36g i{display:grid;place-items:center;aspect-ratio:16/9;border-radius:9px;overflow:hidden;margin-bottom:5px;background-size:cover;background-position:center;font-style:normal;font-size:30px}[data-settings] .op36g b{font-size:var(--t-sm,.9rem)}[data-settings] .op36g small{opacity:.7;font-size:var(--t-xs,.75rem);line-height:1.25;overflow-wrap:anywhere}[data-settings] .op36r{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:10px}[data-settings] .op36r .dt{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.22);padding:0;cursor:pointer}[data-settings] .op36r .dt.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent,#ff5a3c)}[data-settings] .op36r .b9{min-height:44px;padding:0 15px;border-radius:12px;border:1px solid var(--line-2,rgba(255,255,255,.2));background:rgba(255,255,255,.07);color:inherit;font:inherit;font-weight:700;cursor:pointer}[data-settings] .op36r .b9.go{background:var(--accent,#ff5a3c);border-color:transparent;color:#fff}</style>` + `<h4>What plays when the game starts</h4><div class="op36r">${K4 ? Object.entries(K4.cols).map(([k, c]) => `<button class="dt ${o.cols[o.k] === k ? "on" : ""}" data-o36c="${k}" title="${c[0]}" aria-label="${c[0]}" aria-pressed="${o.cols[o.k] === k}" style="background:${open36Dot(o.k, c[1])}"></button>`).join("") : ""}${o.k === "classic" ? "" : `<button class="b9 go" data-o36="play">▶ Watch it</button><button class="b9" data-o36="snd">${o.snd ? "🔊 Sound on" : "🔇 Sound off"}</button>`}<button class="b9" data-o36="up">🎬 ${o.vn ? "Change my video" : "Use my own video"}</button>${o.vn ? `<button class="b9" data-o36="del">🗑️ Remove it</button>` : ""}</div><p class="note" data-o36say role="status" style="margin:8px 0 0;min-height:1.2em"></p><div class="op36g">${T.map(([k, n, s]) => `<button data-o36k="${k}" class="${o.k === k ? "on" : ""}" aria-pressed="${o.k === k}"><i ${A.K[k] ? `data-th="${k}|${o.cols[k]}"` : ""} style="background:${pv[k] || "#10131a"}">${inn[k] || ""}</i><b>${n}</b><small>${s}</small></button>`).join("")}</div><div class="set" hidden><label>Opening animation<small class="sub">What plays when the game starts</small></label><div class="seg">${T.filter((q) => q[0] !== "video" || o.vn).map(([k, n]) => `<button data-seg="open36" data-v="${k}" class="${o.k === k ? "on" : ""}">${n}</button>`).join("")}</div></div><p class="note" style="opacity:.6;margin-top:12px">Tap or press any key to skip it. Browsers often keep the first sound of a page quiet until you've touched it, so the opening may play without. Installed as an app, it usually has its sound.</p>`;
+}
+function open36Dot(k, c) {
+  const [a, b] = { road: [0, 2], map: [0, 5], orbit: [1, 4], neon: [1, 2], dash: [0, 2], toy: [0, 3] }[k] || [0, 1];
+  return `linear-gradient(135deg,${c[a]} 50%,${c[b]} 50%)`;
+}
+function open36Thumbs() {
+  const L = [...document.querySelectorAll("[data-settings] [data-th]")].filter((e) => e.offsetParent), one = () => {
+    const e = L.shift();
+    if (!e) return;
+    const k = e.dataset.th;
+    try {
+      if (!OP36T[k]) OP36T[k] = window.__op36.thumb(...k.split("|"));
+      e.style.background = `#10131a url(${OP36T[k]}) center/cover`;
+    } catch {
+    }
+    setTimeout(one, 0);
+  };
+  one();
+}
+function open36Watch() {
+  const A = window.__op36, o = A.get(), d = document.createElement("div");
+  if (document.querySelector(".op36w")) return;
+  d.className = "op36w";
+  d.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:#000;touch-action:manipulation";
+  document.body.appendChild(d);
+  let P5 = null, off = false;
+  const t0 = performance.now(), bye = () => {
+    if (off) return;
+    off = true;
+    window.removeEventListener("keydown", key, true);
+    if (P5) P5.stop();
+    d.style.transition = "opacity .35s";
+    d.style.opacity = 0;
+    setTimeout(() => d.remove(), 400);
+  }, key = (e) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat && performance.now() - t0 > 400) bye();
+  };
+  window.addEventListener("keydown", key, true);
+  d.onclick = (e) => {
+    e.stopPropagation();
+    if (performance.now() - t0 > 400) bye();
+  };
+  P5 = A.play(d, { ...o }, { end: () => setTimeout(bye, 700), gone: () => {
+    bye();
+    toast("That one couldn't be played on this device", 2200);
+  } });
+  if (off) P5.stop();
+}
+async function open36Video() {
+  const i = document.createElement("input");
+  i.type = "file";
+  i.accept = "video/*";
+  i.onchange = async () => {
+    const f = i.files && i.files[0], say = (t2) => document.querySelectorAll("[data-o36say]").forEach((e) => e.textContent = t2);
+    if (!f) return;
+    if (f.size > 120 * 1048576) return say("That one's too big. Pick a video under 120 MB.");
+    say("Checking your video…");
+    const v = document.createElement("video"), u = URL.createObjectURL(f);
+    v.muted = true;
+    v.preload = "metadata";
+    const ok = await new Promise((r) => {
+      const t2 = setTimeout(() => r(0), 12e3);
+      v.onloadedmetadata = () => (clearTimeout(t2), r(v.videoWidth > 0));
+      v.onerror = () => (clearTimeout(t2), r(0));
+      v.src = u;
+    });
+    v.removeAttribute("src");
+    URL.revokeObjectURL(u);
+    if (!ok) return say("This device can't play that video. Try an MP4.");
+    try {
+      await idbSet("open:video", new Blob([await f.arrayBuffer()], { type: f.type || "video/mp4" }));
+      const d = await db(), kept = d && await new Promise((r) => {
+        const q = d.transaction("kv").objectStore("kv").get("open:video");
+        q.onsuccess = () => r(q.result instanceof Blob);
+        q.onerror = () => r(false);
+      });
+      if (!kept) return say("There wasn't enough room to keep that video. Try a shorter one.");
+    } catch {
+      return say("There wasn't enough room to keep that video. Try a shorter one.");
+    }
+    const A = window.__op36, o = A.get();
+    o.vn = String(f.name || "My video").slice(0, 60);
+    o.k = "video";
+    A.set(o);
+    renderSettings();
+    say("Saved! That's your opening now. It plays the first 30 seconds at most.");
+  };
+  i.click();
+}
+function open36Bind(el) {
+  const A = window.__op36, re = (f) => {
+    const o = A.get();
+    f(o);
+    A.set(o);
+    Audio2.click();
+    renderSettings();
+  };
+  el.querySelectorAll("[data-o36k]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.o36k;
+    if (k === "video" && !A.get().vn) return open36Video();
+    re((o) => o.k = k);
+  });
+  el.querySelectorAll("[data-o36c]").forEach((b) => b.onclick = () => re((o) => o.cols[o.k] = b.dataset.o36c));
+  el.querySelectorAll("[data-o36]").forEach((b) => b.onclick = () => {
+    const a = b.dataset.o36;
+    if (a === "play") open36Watch();
+    else if (a === "snd") re((o) => o.snd = !o.snd);
+    else if (a === "up") open36Video();
+    else if (a === "del") idbSet("open:video", null), re((o) => (o.vn = "", o.k === "video" && (o.k = "classic")));
+  });
+  setTimeout(open36Thumbs, 0);
+}
+var SET_CATS = [["sound", "🔊", "Sound"], ["controls", "🎮", "Controls"], ["driving", "🚗", "Driving"], ["graphics", "🖥️", "Graphics"], ["vr", "🥽", "VR"], ["world", "🌍", "World & weather"], ["game", "🎯", "Game rules"], ["mp", "👥", "Multiplayer"], ["opening", "🎬", "Opening"]];
 var setRev = 0;
 var setCat = "sound";
 try {
@@ -128065,12 +129277,15 @@ function renderSettings() {
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
       world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + timeSetting9(seg) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("wetRoads", "Wet roads", "Puddles, reflections and raindrop rings on streets and pavements when it rains") + tog("relief9", "Surface depth", "Nearby soil, gravel, pavement and textured walls catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
-      mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo")
+      mp: tog("openRide", "Friends can hop straight in", "They ride as passengers without asking first") + tog("storyMp", "Multiplayer in Story mode", "Friends can join your Michigan. Off keeps Story solo"),
+      opening: open36Html()
     };
     /* Enter VR stays on top whenever this device can do it: it's the one people come looking for */
     el.innerHTML = `<style>[data-settings] .setcats{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}[data-settings] .setcats button{padding:9px 13px;border-radius:11px;border:1px solid var(--line-2,rgba(255,255,255,.16));background:rgba(255,255,255,.04);font-size:var(--t-sm);font-weight:600;white-space:nowrap}[data-settings] .setcats button.on{background:var(--accent,#ff5a3c);border-color:var(--accent,#ff5a3c);color:#fff}[data-settings] h4{margin:20px 0 2px;font-size:var(--t-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--gold,#ffc531)}[data-settings] [data-setcat]>h4:first-child{margin-top:8px}[data-settings] .seg{flex-wrap:wrap}[data-settings] .set>.seg{max-width:62%;flex:none}@media(max-width:560px){[data-settings] .set:has(>.seg){flex-direction:column;align-items:stretch;gap:9px}[data-settings] .set>.seg{max-width:none}}</style>` + (xrState === "yes" ? vrRow() : "") + `<div class="setcats" role="tablist">${SET_CATS.map(([id, ic, n]) => `<button role="tab" data-cat="${id}" class="${id === setCat ? "on" : ""}" aria-selected="${id === setCat}">${ic} ${n}</button>`).join("")}</div>` + SET_CATS.map(([id]) => `<div data-setcat="${id}"${id === setCat ? "" : " hidden"}>${C2[id]}</div>`).join("") + `<p class="note" style="opacity:.55;text-align:center;margin-top:10px">Game version ${GAME_VER}</p>`;
+    open36Bind(el);
     el.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
       setCat = b.dataset.cat;
+      if (setCat === "opening") setTimeout(open36Thumbs, 30);
       try {
         localStorage.setItem("osm.setcat", setCat);
       } catch {
@@ -134671,7 +135886,7 @@ function footOn9(at = foot, p = foot && foot.room) {
     if (p.bowl || p.bar) return "wood";
     if (p.nest || p.fac || p.kind === "den" || p.kind === "garage") return "stone";
     if (p.lm) return /church|castle|palace|tomb|museum|ruin|tower|arena/.test(p.lmKind || "") ? "stone" : "wood";
-    return /^(wic|bq|lfc|subclose|sundollar|pizza|babka|store32|c258|airport|mall|bank|fuel|goodbuy)$/.test(p.kind) || p.hosp || p.bakery || p.barber || p.jewel || p.gym || /^wk_(mail|tcg|rx)$/.test(p.wk || "") ? "tile" : "wood";
+    return /^(wic|bq|lfc|subclose|sundollar|pizza|babka|store32|c258|airport|mall|bank|fuel|goodbuy)$/.test(p.kind) && !p.jungle || p.hosp || p.bakery || p.barber || p.jewel || p.gym || /^wk_(mail|tcg|rx)$/.test(p.wk || "") ? "tile" : "wood";
   }
   if (at === foot && foot.tram) return "metal";
   const x = at.x, z = at.z;
@@ -140517,6 +141732,7 @@ function roomTo(p, inside, entrance21=null) {
   else if (inside && p.wk) {
   } else if (inside && p.gym) hudMsg(`🏋️ ${String(p.name || "GYM").toUpperCase()} · WALK UP TO ANYTHING TO WORK OUT · JUST FOR FUN`, 3200);
   else if (inside && p.barber) hudMsg(`💈 ${String(p.name || "BARBER").toUpperCase()} · WALK UP TO A CHAIR FOR A HAIRCUT`, 3200);
+  else if (inside && p.jungle) hudMsg("🦥 JUNGLE BISTRO · FOOD AT THE BACK · DRINKS ROUND THE BIG TREE · MIND THE WEATHER ⛈️", 3600);
   else if (inside && p.bakery) hudMsg(`🥐 ${String(p.name || "BAKERY").toUpperCase()} · THE COUNTER'S STRAIGHT AHEAD · THE CAKE BENCHES ARE THROUGH THE ARCH ON THE RIGHT 🎂`, 3600);
   else if (inside && p.bar) hudMsg(`🍺 ${String(p.name || "THE BAR").toUpperCase()} · DRINKS ON YOUR LEFT · POOL AND DARTS AT THE BACK 🎱🎯`, 3200);
   else if (inside && p.jewel) hudMsg(`💎 ${String(p.name || "JEWELRY").toUpperCase()} · BROWSE AT A COUNTER${S.police ? ", OR SMASH A CASE" : ""} · THE ALARM PANEL'S IN THE BACK`, 3400);
@@ -144182,7 +145398,21 @@ function footCamStep(dt) {
   let dist = foot.tram ? Math.min(footCam.dist, 2.4) : inside ? Math.min(footCam.dist, inside.p.kind === "airport" || inside.p.kind === "mall" ? 4 : 2.6) : hf ? Math.min(footCam.dist, 2.2) : foot.van ? Math.min(footCam.dist, 2.3) : foot.jet && !foot.jet.stand ? Math.max(footCam.dist, 4.4 + foot.jet.hs * 0.07) : footCam.dist;
   if(gunReady9())dist=Math.min(dist,3.25)+(Math.min(dist,1.67)-Math.min(dist,3.25))*ads;
   if (foot.room && foot.room.kind === "den") dist = Math.max(0.55, Math.min(dist, denReach9(tx2, tz, -Math.sin(footCam.yaw), -Math.cos(footCam.yaw), dist * cp) / Math.max(0.35, cp) - 0.2));
-  else if (!foot.tram) {
+  else if (foot.room && foot.room.shop && foot.room.y != null && foot.room.y - foot.room.shop.y > 12) {
+    const p = foot.room, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), sx = Math.sin(footCam.yaw) * cp, sz = Math.cos(footCam.yaw) * cp, W37 = roomThin37(p);
+    for (let t2 = 0.35; t2 <= dist; t2 += 0.15) {
+      const dx = tx2 - sx * t2 - p.x, dz = tz - sz * t2 - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+      /* back against the wall: closer in, not up on the ceiling looking down */
+      if (Math.abs(lx - p.shop.x) > p.shop.w / 2 - 0.4 || Math.abs(lz - p.shop.z) > p.shop.d / 2 - 0.4) {
+        dist = Math.max(1.5, t2 - 0.1);
+        break;
+      }
+      if (W37.some((w2) => Math.abs(lx - w2[0]) < w2[2] / 2 + 0.16 && Math.abs(lz - w2[1]) < w2[3] / 2 + 0.16)) {
+        dist = Math.max(0.6, t2 - 0.3);
+        break;
+      }
+    }
+  } else if (!foot.tram) {
     const sx = Math.sin(footCam.yaw) * cp, sz = Math.cos(footCam.yaw) * cp, sy = Math.sin(footCam.pitch);
     for (let t2 = 0.35; t2 <= dist; t2 += 0.15) {
       const py = ty + sy * t2;
@@ -148469,6 +149699,8 @@ function eatShapes() {
       for (let i = 0; i < 6; i++) K.it(), K.tube([[0, 0, 0.034], [0, 0.028, 0.044], [0, 0.026, 0.062], [0, 0, 0.066]], (t2) => 8e-3 * (1 - 0.5 * t2), (u, v) => Math.sin(v * 34) > 0 ? "#f79a7c" : "#ffd3c2", { ry: i * 1.047, y: 0.03, k: "g" }, 7, 12);
       K.it(0);
     },
+    jb_burger: F3.whopr || F3.burger, jb_wings: F3.wings, jb_tend: F3.tenders, jb_flat: F3.slice, jb_nach: nach, jb_soup: tub("#6a4a2f", "#f0d08a"), jb_fries: (K) => K.fries("#2f5a2a", "#f0c860"), jb_mud: F3.is_almcake, jb_sund: F3.is_ice,
+    jb_punch: (K) => K.cup("#ff9a3a", { dome: 1, straw: "#4fae3a" }), jb_float: (K) => K.cup("#ffc24a", { dome: 1, cherry: 1, straw: "#ff5a8a" }), jb_storm: pint("#5a3a6a"), jb_water: F3.water, jb_vine: pint("#e85a4a"), jb_sting: pint("#a8b83a"),
     bw_dog: F3.hotdog, bj_cone: F3.is_ice, bj_pint: tub("#7a4a2a", "#f1dcc4"), hc_soup: tub("#e8ecef", "#e8c66a"), hc_jello: tub("#e8ecef", "#e0394a"), hc_sand: F3.kanapka, bk_sand: (K) => K.sub(0.2, [["leaf"], ["ham"], ["cheese"]], { r: 0.026, ht: 0.026 }), bk_crois: F3.sd_crois, bk_paczek: F3.paczek, bk_slice: F3.is_almcake, gym_bar: F3.candy, vt_pretzel: F3.pretzel,
     bar_ipa: pint("#e8a032"), bar_stout: pint("#24140e"), bar_cider: pint("#e0b040"), bar_soda: pint("#dcebf2"), gym_shake: F3.qshake, bj_shake: F3.qshake, bw_slush: (K) => K.cup("#3a9be8", { dome: 1, straw: "#ff4f8b" }), cas_soda: F3.cola, bk_choc: F3.sd_cocoa, vt_cider: F3.coffee,
     bar_wine: glass([[0, 0.05], [0.03, 0.05], [0.028, 0.07], [0.036, 0.04], [0.032, 0.015], [5e-3, 0], [4e-3, -0.055], [0.03, -0.062], [0, -0.064]], (u, v) => v < 0.5 ? "#6b1226" : "#dcebf2"),
@@ -150695,7 +151927,7 @@ function walkerGround(x, z, fw, y) {
 }
 /* Where I am indoors, for everybody else: which room, and where in it. Rooms are matched by name, so a friend's shown at the same
    counter as you even if the two phones put the building's door in slightly different places */
-var roomTag = (p) => p.kind + (p.gb ? ":gb" : p.dispo ? ":dispo" : p.gamazon ? ":gamazon" : p.arcade ? ":arcade" : p.bowl ? ":bowl" : p.golf ? ":golf" : p.bar ? ":bar" : p.jewel ? ":jewel" : p.barber ? ":barber" : p.wk ? ":" + p.wk : p.gym ? ":gym" : p.bakery ? ":bakery" : p.hosp ? ":hosp" : p.lm ? ":lm" : "");
+var roomTag = (p) => p.kind + (p.gb ? ":gb" : p.dispo ? ":dispo" : p.gamazon ? ":gamazon" : p.arcade ? ":arcade" : p.bowl ? ":bowl" : p.golf ? ":golf" : p.bar ? ":bar" : p.jewel ? ":jewel" : p.barber ? ":barber" : p.wk ? ":" + p.wk : p.gym ? ":gym" : p.jungle ? ":jungle" : p.bakery ? ":bakery" : p.hosp ? ":hosp" : p.lm ? ":lm" : "");
 function roomNet() {
   const p = foot && foot.room;
   if (!p || !p.shop) return "";
@@ -151746,7 +152978,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { mallDoor21:["#ffce52","#122239",'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 13V2h8v11M7 8h2"/></svg>'], milbase:["#384c36","#ffe09b","★"], campus:["#163855","#ffda87","🎓"], church:["#51416b","#fff","✝"], synagogue:["#164a83","#fff","✡"], worship:["#625236","#fff","◆"], barber: ["#f4efe6", "#1f3550", "💈"], gym: ["#23272f", "#ffcf24", "🏋"], wk_gov: ["#5a1c22", "#f1ead9", "🏛"], wk_lib: ["#2f6b4a", "#fff6e0", "📚"], wk_mail: ["#1f3f7a", "#fff", "✉"], wk_rx: ["#18a558", "#fff", "✚"], wk_art: ["#f4f2ee", "#1b1c1f", "🎨"], wk_tcg: ["#7b4be0", "#ffcf3a", "🃏"], wk_office: ["#22303f", "#cfe3f4", "🖨"], stadium: ["#1d5b34", "#fff", "🏟"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { mallDoor21:["#ffce52","#122239",'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 13V2h8v11M7 8h2"/></svg>'], milbase:["#384c36","#ffe09b","★"], campus:["#163855","#ffda87","🎓"], church:["#51416b","#fff","✝"], synagogue:["#164a83","#fff","✡"], worship:["#625236","#fff","◆"], barber: ["#f4efe6", "#1f3550", "💈"], gym: ["#23272f", "#ffcf24", "🏋"], wk_gov: ["#5a1c22", "#f1ead9", "🏛"], wk_lib: ["#2f6b4a", "#fff6e0", "📚"], wk_mail: ["#1f3f7a", "#fff", "✉"], wk_rx: ["#18a558", "#fff", "✚"], wk_art: ["#f4f2ee", "#1b1c1f", "🎨"], wk_tcg: ["#7b4be0", "#ffcf3a", "🃏"], wk_office: ["#22303f", "#cfe3f4", "🖨"], stadium: ["#1d5b34", "#fff", "🏟"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], jungle: ["#24401f", "#ffe9b0", "🦥"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -155933,6 +157165,7 @@ var PLACE_KINDS = [
   ["sundollar", "Sundollar", 1],
   ["jewel", "Jewelry stores", 1],
   ["bakery", "Bakeries", 1],
+  ["jungle", "Jungle Bistros", 1],
   ["barber", "Barbers & salons", 1],
   ["gym", "Gyms", 1],
   ["wk_gov", "Town halls", 1],
@@ -156034,7 +157267,7 @@ function placesFromWorld() {
   }
   for (const p of world.pois) {
     if (p.lm||p.inMall) continue;
-    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.wk ? p.wk : p.gym ? "gym" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.chain === "iseea" ? "iseea" : p.kind;
+    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.wk ? p.wk : p.gym ? "gym" : p.barber ? "barber" : p.jungle ? "jungle" : p.bakery ? "bakery" : p.bar ? "bar" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.chain === "iseea" ? "iseea" : p.kind;
     if (!p.key || !PLACE_OK.has(k)) continue;
     const door=p.mallDoors21?.[0];
     const [la, lo] = door?world.unproj(door.px,door.pz):world.unproj(p.x, p.z);
@@ -156060,7 +157293,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { milbase:"Military base", campus:"University / College", church:"Church", synagogue:"Synagogue", worship:"Place of worship", cinema: "Cinema", drivein: "Drive-in movies", fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", barber: "Barber", gym: "Gym", wk_gov: "Town hall", wk_lib: "Library", wk_mail: "Post office", wk_rx: "Pharmacy", wk_art: "Gallery", wk_tcg: "Card shop", wk_office: "Office", stadium: "Stadium", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { milbase:"Military base", campus:"University / College", church:"Church", synagogue:"Synagogue", worship:"Place of worship", cinema: "Cinema", drivein: "Drive-in movies", fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", jungle: "Jungle Bistro", bakery: "Bakery", barber: "Barber", gym: "Gym", wk_gov: "Town hall", wk_lib: "Library", wk_mail: "Post office", wk_rx: "Pharmacy", wk_art: "Gallery", wk_tcg: "Card shop", wk_office: "Office", stadium: "Stadium", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -156711,7 +157944,7 @@ function drawMini() {
       if(p.inMall||p.mallDoors21)continue;
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
-      const ic = POI_ICON[p.fac ? "uph" : p.nest ? "nest" : p.lm ? "landmark" : p.wk ? p.wk : p.gym ? "gym" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
+      const ic = POI_ICON[p.fac ? "uph" : p.nest ? "nest" : p.lm ? "landmark" : p.wk ? p.wk : p.gym ? "gym" : p.barber ? "barber" : p.jungle ? "jungle" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
       if (hyp2(a - w2 / 2, b - h / 2) > w2 / 2 + 6) continue;
       c.fillStyle = "rgba(0,0,0,.4)";
       c.beginPath();
@@ -170424,7 +171657,7 @@ function frame(now) {
         } catch {
         }
         try {
-          Audio2.rain(wx.rain * (cockpitView() ? 1 : 0.8));
+          Audio2.rain(Math.max(W2.jbRain || 0, wx.rain * (cockpitView() ? 1 : 0.8)));
         } catch {
         }
       } else if (weather && paused) {
@@ -177683,6 +178916,11 @@ function phoneStep(dt) {
   }
   try {
     indoorLightStep(dt);
+    try {
+      jungleStep(dt);
+    } catch (e) {
+      if (!W2.jbErr) W2.jbErr = 1, console.error("[overpass] jungle:", e);
+    }
   } catch {
   }
   try {
@@ -178024,9 +179262,13 @@ last = performance.now();
 renderer.setAnimationLoop(safeFrame);
 BS("ok");
 setTimeout(() => {
-  const b = $("#boot");
-  b.style.opacity = 0;
-  setTimeout(() => b.remove(), 320);
+  const b = $("#boot"), go36 = () => {
+    b.style.opacity = 0;
+    setTimeout(() => b.remove(), 320);
+  };
+  /* (an opening animation that's still playing gets to finish first, or you tap it away) */
+  if (window.__op36) window.__op36.ready(go36);
+  else go36();
 }, 60);
 window.__game = { THREE: THREE76, trains, arriveTest: () => {
   W2.arrive = { dest: { name: "Test", code: "TST" }, t: 0 };
@@ -180589,6 +181831,9 @@ var AIR_MENU = {
   /* Gamazon */
   /* the arcade: play a cabinet (opens the game full screen, ✕ EXIT to come back), the claw machine, snacks */
   arcclaw: [{ id: "arc_claw", name: "Claw Machine", price: 10, kind: "claw", icon: "🧸", desc: "Drop the claw and hope · plushies, sometimes a big one" }],
+  jungle: [{ id: "jb_burger", name: "Canopy Burger", price: 120, kind: "food", hp: 42, bites: 5, icon: "🍔", desc: "+42 health · stacked as high as it goes" }, { id: "jb_wings", name: "Thunder Wings", price: 95, kind: "food", hp: 30, bites: 4, icon: "🍗", desc: "+30 health · they rumble a bit" }, { id: "jb_tend", name: "Big Dipper Tenders", price: 90, kind: "food", hp: 30, bites: 4, icon: "🍗", desc: "+30 health · chicken, not toucan" }, { id: "jb_flat", name: "Forest Flatbread", price: 85, kind: "food", hp: 28, bites: 4, icon: "🍕", desc: "+28 health · mushrooms and hot honey" }, { id: "jb_nach", name: "Landslide Nachos", price: 85, kind: "food", hp: 28, bites: 5, icon: "🧀", desc: "+28 health · watch your lap" }, { id: "jb_soup", name: "Mangrove Chowder", price: 70, kind: "food", hp: 24, bites: 4, icon: "🍲", desc: "+24 health · warm, corn and prawn" }, { id: "jb_fries", name: "Twig Fries", price: 50, kind: "food", hp: 18, bites: 5, icon: "🍟", desc: "+18 health · thin ones" }, { id: "jb_mud", name: "Riverbank Mud Cake", price: 75, kind: "food", hp: 26, bites: 3, icon: "🍫", desc: "+26 health · dark, sticky, no actual mud" }, { id: "jb_sund", name: "Mossy's Slow Sundae", price: 70, kind: "food", hp: 24, bites: 3, icon: "🍨", desc: "+24 health · nobody's rushing you" }, { id: "jb_punch", name: "Capybara Punch", price: 45, kind: "drink", hp: 8, speed: 30, icon: "🍹", desc: "Orange, obviously · a bit faster" }, { id: "jb_water", name: "Waterfall Water", price: 20, kind: "drink", hp: 6, icon: "💧", desc: "Bottled. Not from that waterfall" }],
+  jbbar: [{ id: "jb_storm", name: "Storm Warning", price: 80, kind: "drink", drunk: 55, icon: "⛈️", desc: "Dark rum, ginger, a small umbrella that won't help" }, { id: "jb_vine", name: "Vine Swinger", price: 75, kind: "drink", drunk: 45, icon: "🍹", desc: "Passion fruit · hold on to something" }, { id: "jb_sting", name: "Leaf Cutter Ale · pint", price: 65, kind: "drink", drunk: 40, icon: "🍺", desc: "Hoppy, green, fine" }, { id: "jb_float", name: "Toucan Float", price: 40, kind: "drink", hp: 8, speed: 30, icon: "🥤", desc: "No alcohol · mango and cream" }, "soda"],
+  jbgift: [{ id: "jb_mossy", name: "Mossy the Sloth Plush", price: 90, kind: "gadget", gadget: true, icon: "🦥", desc: "Very soft. Velcro hands" }, { id: "jb_capy", name: "Capybara Plush", price: 80, kind: "gadget", gadget: true, icon: "🟠", desc: "The orange comes off" }, { id: "jb_toucan", name: "Toucan Hand Puppet", price: 55, kind: "gadget", gadget: true, icon: "🐦", desc: "Bites. On purpose" }, { id: "jb_hat", name: "Explorer Hat", price: 60, kind: "gadget", gadget: true, icon: "👒", desc: "For exploring the car park" }, { id: "jb_cup", name: "Light-up Storm Cup", price: 45, kind: "gadget", gadget: true, icon: "🥤", desc: "Flashes when you shake it" }, { id: "jb_stick", name: "Rain Stick", price: 40, kind: "gadget", gadget: true, icon: "🎋", desc: "Turn it over. Now it's raining" }, { id: "jb_magnet", name: "Jungle Bistro Magnet", price: 20, kind: "gadget", gadget: true, icon: "🧲", desc: "For the fridge at home" }],
   bakery: [{ id: "bk_crois", name: "Butter Croissant", price: 35, kind: "food", hp: 14, bites: 3, icon: "🥐", desc: "+14 health · flakes everywhere" }, { id: "bk_paczek", name: "Jam Donut", price: 30, kind: "food", hp: 14, bites: 3, icon: "🍩", desc: "+14 health · filled right to the edge" }, { id: "bk_eclair", name: "Chocolate Éclair", price: 45, kind: "food", hp: 16, bites: 3, icon: "🍫", desc: "+16 health" }, { id: "bk_slice", name: "Slice of Cake", price: 60, kind: "food", hp: 24, bites: 4, icon: "🍰", desc: "+24 health · today's, from the back" }, { id: "bk_sand", name: "Ham & Cheese Baguette", price: 75, kind: "food", hp: 30, bites: 5, icon: "🥖", desc: "+30 health" }, { id: "bk_loaf", name: "Sourdough Loaf", price: 50, kind: "food", hp: 34, bites: 6, icon: "🍞", desc: "+34 health · you'll be chewing a while" }, "coffee", { id: "bk_choc", name: "Hot Chocolate", price: 50, kind: "drink", hp: 6, speed: 30, icon: "☕", desc: "+6 health · a bit faster, with cream" }],
   barbar: ["lager", { id: "bar_ipa", name: "Hazy IPA · pint", price: 70, kind: "drink", drunk: 55, icon: "🍺", desc: "Juicy, a bit strong · the room gets wobbly" }, { id: "bar_stout", name: "Irish Stout · pint", price: 75, kind: "drink", drunk: 50, icon: "🍺", desc: "Black, creamy head" }, { id: "bar_cider", name: "Hard Cider", price: 60, kind: "drink", drunk: 40, icon: "🍏", desc: "Crisp apple" }, { id: "bar_wine", name: "Glass of Red", price: 70, kind: "drink", drunk: 45, icon: "🍷", desc: "House red" }, { id: "bar_marg", name: "Margarita", price: 95, kind: "drink", drunk: 60, icon: "🍹", desc: "Salt on the rim" }, { id: "bar_martini", name: "Martini", price: 110, kind: "drink", drunk: 70, icon: "🍸", desc: "Shaken, obviously" }, { id: "bar_shot", name: "Tequila Shot", price: 55, kind: "drink", drunk: 65, icon: "🥃", desc: "Lime and salt · one gulp" }, "whiskey", { id: "bar_soda", name: "Club Soda & Lime", price: 25, kind: "drink", hp: 4, icon: "🥤", desc: "Designated driver" }, { id: "bar_wings", name: "Buffalo Wings", price: 140, kind: "food", hp: 30, bites: 5, icon: "🍗", desc: "+30 health · extra napkins" }, { id: "bar_nachos", name: "Loaded Nachos", price: 120, kind: "food", hp: 26, bites: 5, icon: "🧀", desc: "+26 health" }, { id: "bar_fries", name: "Basket of Fries", price: 70, kind: "food", hp: 12, bites: 4, icon: "🍟", desc: "+12 health" }],
   bowlsnack: ["soda", { id: "bw_dog", name: "Lane Dog", price: 60, kind: "food", hp: 22, bites: 3, icon: "🌭", desc: "+22 health · it's been going round since noon" }, { id: "bw_fries", name: "Cheese Fries", price: 55, kind: "food", hp: 18, bites: 5, icon: "🍟", desc: "+18 health" }, { id: "bw_nachos", name: "Gutter Nachos", price: 70, kind: "food", hp: 22, bites: 5, icon: "🧀", desc: "+22 health · orange cheese, no questions" }, { id: "bw_slush", name: "Blue Slush", price: 35, kind: "drink", boost: 0.3, icon: "🥤", desc: "Blue flavour. Some nitrous" }, "lager"],
@@ -180653,7 +181898,7 @@ function airAct() {
     const fa = barbAct(p) || cabAct(p) || mallFloorAct(p) || innerAct(p) || cineAct(p);
     if (fa) return fa;
   }
-  for (const S2 of A.shops) if (S2.id !== "arcclaw" && near(S2.stand, p.jewel || p.hosp ? 1.7 : 2.4)) return { ic: S2.id === "arcclaw" ? "🧸" : S2.id === "barbar" ? "🍺" : "🛍️", label: (S2.id === "hosdesk" ? "Talk to " : S2.id === "hosvend" ? "Use " : S2.id === "barbar" ? "Order at " : "Shop at ") + S2.name, go: () => airShopOpen(S2) };
+  for (const S2 of A.shops) if (S2.id !== "arcclaw" && near(S2.stand, p.jewel || p.hosp ? 1.7 : 2.4)) return { ic: S2.id === "arcclaw" ? "🧸" : S2.id === "barbar" ? "🍺" : S2.id === "jungle" ? "🍔" : S2.id === "jbbar" ? "🍹" : "🛍️", label: (S2.id === "hosdesk" ? "Talk to " : S2.id === "hosvend" ? "Use " : S2.id === "barbar" || S2.id === "jungle" || S2.id === "jbbar" ? "Order at " : "Shop at ") + S2.name, go: () => airShopOpen(S2) };
   if (A.gate && near(A.gate.stand, 2.6)) return { ic: "🛫", label: W2.ticket ? "Board your flight" : "Gate A1", go: boardStart };
   if (p.lmI) for (const a of p.lmI.L.acts) if (near([a.at[0], a.at[1] - 2], a.r || 1.4)) return { ic: a.ic, label: a.label, go: () => lmAct(p, a) };
   return null;
@@ -181032,7 +182277,7 @@ function airShopOpen(S2) {
     hudMsg(`${it.icon} ${it.name.toUpperCase()} · $${it.price} · X AGAIN NOW TO BUY`, 2600);
     return true;
   }
-  const own = gadgets(), ownN = Object.values(own).reduce((a, b) => a + b, 0), roomK = (airOf() || {}).bar ? `${(airOf() || {}).name || "The bar"} · 21+` : (airOf() || {}).arcade ? (airOf() || {}).name || "Arcade" : (airOf() || {}).bowl || (airOf() || {}).golf ? (airOf() || {}).name : (airOf() || {}).gamazon ? "Gamazon" : (airOf() || {}).dispo ? "Dispensary · 21+" : (airOf() || {}).jewel || (airOf() || {}).bakery || (airOf() || {}).hosp ? (airOf() || {}).name : (airOf() || {}).gb ? "GoodBuy" : (airOf() || {}).kind === "mall" ? "In the mall" : "Airside";
+  const own = gadgets(), ownN = Object.values(own).reduce((a, b) => a + b, 0), roomK = (airOf() || {}).bar ? `${(airOf() || {}).name || "The bar"} · 21+` : (airOf() || {}).arcade ? (airOf() || {}).name || "Arcade" : (airOf() || {}).bowl || (airOf() || {}).golf ? (airOf() || {}).name : (airOf() || {}).gamazon ? "Gamazon" : (airOf() || {}).dispo ? "Dispensary · 21+" : (airOf() || {}).jewel || (airOf() || {}).bakery || (airOf() || {}).jungle || (airOf() || {}).hosp ? (airOf() || {}).name : (airOf() || {}).gb ? "GoodBuy" : (airOf() || {}).kind === "mall" ? "In the mall" : "Airside";
   airPanelShow(S2.name, `${roomK} · you have $${(wallet() | 0).toLocaleString()}${ownN ? ` · ${ownN} gadgets owned` : ""}`, menu.map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => airBuy(it) })));
   return true;
 }
@@ -181147,7 +182392,7 @@ function airBuy(it) {
   } catch {
   }
   food.serve = { t: 0.5, id: it.id, n: it.give || 1 };
-  return `${it.icon} ${it.name} · have a good flight!`;
+  return `${it.icon} ${it.name} · ${(airOf() || {}).kind === "airport" ? "have a good flight!" : (airOf() || {}).jungle || /^jb_/.test(it.id) ? "enjoy the jungle!" : "enjoy!"}`;
 }
 function airStation(r = 2.6) {
   const p = airOf();
@@ -183350,11 +184595,11 @@ function jobStoreName(p) {
 /* what there is to do where. go = carry a load from the trolley to the marked spot; clean = messes turn up around the place and you
    deal with them. [who hires for it, job title, what one piece of work is called, what's on the trolley, pay] */
 var JOBS = {
-  stock: { go: 1, title: "Stocking shelves", unit: "box", many: "boxes", ic: "📥", do: "STOCK THE SHELF", doing: "STOCKING", col: "#c49a64", at: (p) => p.kind === "store32" || p.kind === "babka" || p.kind === "mall" && !p.wk && !p.gym && !p.bar && !p.barber && !p.bakery && !p.hosp && !p.jewel && !p.arcade && !p.bowl && !p.golf, pay: 1 },
+  stock: { go: 1, title: "Stocking shelves", unit: "box", many: "boxes", ic: "📥", do: "STOCK THE SHELF", doing: "STOCKING", col: "#c49a64", at: (p) => p.kind === "store32" || p.kind === "babka" || p.kind === "mall" && !p.wk && !p.gym && !p.bar && !p.barber && !p.bakery && !p.jungle && !p.hosp && !p.jewel && !p.arcade && !p.bowl && !p.golf, pay: 1 },
   bar: { go: 1, title: "Barback", unit: "crate", many: "crates", ic: "🍾", do: "PUT THE BOTTLES OUT", doing: "RESTOCKING", col: "#7a4a2a", at: (p) => p.bar, pay: 1.05 },
   jewel: { go: 1, title: "Dressing the display cases", unit: "tray", many: "trays", ic: "💍", do: "SET THE TRAY OUT", doing: "ARRANGING", col: "#23302c", at: (p) => p.jewel, pay: 1.3 },
   prize: { go: 1, title: "Restocking the prize counter", unit: "box of plushies", many: "boxes", ic: "🧸", do: "PUT THE PRIZES OUT", doing: "RESTOCKING", col: "#d85a9a", at: (p) => p.arcade, pay: 0.95 },
-  kitchen: { go: 1, title: "Kitchen restock", unit: "delivery", many: "deliveries", ic: "🥫", do: "PUT IT AWAY", doing: "PUTTING IT AWAY", col: "#d8dde2", at: (p) => p.kind === "pizza" || p.kind === "sundollar" || p.kind === "lfc", pay: 1 },
+  kitchen: { go: 1, title: "Kitchen restock", unit: "delivery", many: "deliveries", ic: "🥫", do: "PUT IT AWAY", doing: "PUTTING IT AWAY", col: "#d8dde2", at: (p) => p.kind === "pizza" || p.kind === "sundollar" || p.kind === "lfc" || p.jungle, pay: 1 },
   supply: { go: 1, title: "Hospital orderly", unit: "supply run", many: "supply runs", ic: "🩺", do: "DROP THE SUPPLIES OFF", doing: "UNPACKING", col: "#7fc4e8", at: (p) => p.hosp, pay: 1.2 },
   bags: { go: 1, title: "Baggage handler", unit: "suitcase", many: "suitcases", ic: "🧳", do: "SET THE CASE DOWN", doing: "TAGGING IT", col: "#2a4a8a", at: (p) => p.kind === "airport", pay: 1.1 },
   cake: { cake: 1, title: "Cake decorator", unit: "cake", many: "cakes", ic: "🎂", do: "DECORATE", doing: "DECORATING", at: (p) => p.bakery, pay: 1.9 },
@@ -183409,7 +184654,7 @@ function jobOffer() {
 }
 function jobMake(p, type) {
   const P = foot || player, T3 = JOBS[type];
-  const big = p.kind === "mall" && !p.dispo && !p.gamazon && !p.bar && !p.jewel && !p.barber && !p.gym && !p.wk && !p.bakery || p.kind === "airport", perBox = Math.round((190 + Math.random() * 130 + (p.gb || big ? 40 : 0)) * T3.pay / 10) * 10, boxes = T3.cake ? 3 + Math.floor(Math.random() * 3) : 7 + Math.floor(Math.random() * 5);
+  const big = p.kind === "mall" && !p.dispo && !p.gamazon && !p.bar && !p.jewel && !p.barber && !p.gym && !p.wk && !p.bakery && !p.jungle || p.kind === "airport", perBox = Math.round((190 + Math.random() * 130 + (p.gb || big ? 40 : 0)) * T3.pay / 10) * 10, boxes = T3.cake ? 3 + Math.floor(Math.random() * 3) : 7 + Math.floor(Math.random() * 5);
   return { key: p.key, store: jobStoreName(p), x: p.x, z: p.z, type, title: T3.title, unit: T3.unit, many: T3.many, perBox, boxes, bonus: perBox * 2, dist: fmtDist(hyp2(p.x - P.x, p.z - P.z)) };
 }
 function jobAccept(o, quiet) {
