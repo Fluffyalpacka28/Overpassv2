@@ -100751,19 +100751,43 @@ var PhoneOS = class {
     const r = this.viewRect;
     if (!r || !src) return;
     try {
-      const g = this.g, sw = src.width, sh = src.height, a = r.w / r.h;
-      let w2 = sw, h = sw / a;
+      const sw = src.width, sh = src.height, a = r.w / r.h;
+      let w2 = sw, h = sw / a, B9 = this.camB;
       if (h > sh) {
         h = sh;
         w2 = sh * a;
       }
-      g.save();
-      this.rr(r.x, r.y, r.w, r.h, 24);
-      g.clip();
-      g.drawImage(src, (sw - w2) / 2, (sh - h) / 2, w2, h, r.x, r.y, r.w, r.h);
-      g.restore();
+      if (!B9) {
+        B9 = this.camB = document.createElement("canvas");
+        B9.width = r.w;
+        B9.height = r.h;
+      }
+      B9.getContext("2d").drawImage(src, (sw - w2) / 2, (sh - h) / 2, w2, h, 0, 0, r.w, r.h);
+      this.camAt = performance.now();
+      this.camPic(true);
     } catch {
     }
+  }
+  /* is there a picture from the lens, from just now? */
+  get camOk() {
+    return !!this.camB && performance.now() - (this.camAt || -1e9) < 1500;
+  }
+  /* put it on the screen. Between redraws it goes under the same screen effect and shutter flash as everything round it */
+  camPic(top) {
+    const r = this.viewRect, g = this.g;
+    if (!r || !this.camB) return;
+    g.save();
+    this.rr(r.x, r.y, r.w, r.h, 24);
+    g.clip();
+    g.drawImage(this.camB, r.x, r.y, r.w, r.h);
+    if (top) {
+      if (PH9_NOW.lcd) phLcd9(g, PH9_NOW.lcd, SW3, SH4);
+      if (this.flash > 0) {
+        g.fillStyle = `rgba(255,255,255,${this.flash})`;
+        g.fillRect(r.x, r.y, r.w, r.h);
+      }
+    }
+    g.restore();
   }
   update(dt) {
     this.t += dt;
@@ -101628,13 +101652,15 @@ var PhoneOS = class {
     const A = this.api, g = this.g;
     if (this.view === "gallery" || this.view === "photo") return this.gallery();
     const r = this.viewRect;
+    const pic9 = !A.vr() && this.camOk;
     this.rr(r.x, r.y, r.w, r.h, 24);
     g.fillStyle = "#000";
     g.fill();
-    if (!A.vr()) this.txt("Live view", r.x + 20, r.y + 40, 20, "rgba(255,255,255,.6)", 200, "left", 600);
+    if (pic9) this.camPic();
+    else if (!A.vr()) this.txt("Live view", r.x + 20, r.y + 40, 20, "rgba(255,255,255,.6)", 200, "left", 600);
     g.strokeStyle = "rgba(255,255,255,.25)";
     g.lineWidth = 2;
-    for (let i = 1; i < 3; i++) {
+    if (!pic9) for (let i = 1; i < 3; i++) {
       g.beginPath();
       g.moveTo(r.x + r.w * i / 3, r.y);
       g.lineTo(r.x + r.w * i / 3, r.y + r.h);
@@ -113906,7 +113932,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.31d";
+var GAME_VER = "2026.12.31e";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -171004,7 +171030,7 @@ function frame(now) {
     }
     if (phoneScr && phoneScr.open_ && phoneOS.viewRect) {
       W2.phPrevT = (W2.phPrevT || 0) + 1;
-      if (W2.phPrevT % 3 === 0) phoneOS.preview(canvas4);
+      if (W2.phPrevT % 3 === 0 || !phoneOS.camOk) phoneOS.preview(canvas4);
     }
   }
 }
