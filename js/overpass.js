@@ -12697,6 +12697,7 @@ function buildDriver(look, opts = {}) {
       const a = (U3 * U3 + dist * dist - Fa * Fa) / (2 * U3 * dist), ang = Math.acos(Math.max(-1, Math.min(1, a)));
       const dir = _d2.clone().normalize(), hang = step1(-0.72, -0.94, dir.y), pole = _w.set(A.s * (0.6 - 0.42 * hang), -1 + 0.8 * hang, -0.2 - 0.8 * hang).normalize();
       if (T3 && T3.tuck > 0) pole.lerp(_pf.set(A.s * 0.22, -0.35, -1), T3.tuck);
+      if (T3 && T3.down) pole.set(A.s * 0.2, -1, 0.1).normalize();
       pole.addScaledVector(dir, -pole.dot(dir)).normalize();
       _e4.copy(A.sh).addScaledVector(dir, Math.cos(ang) * U3).addScaledVector(pole, Math.sin(ang) * U3);
       _pf.copy(pole).multiplyScalar(-1);
@@ -35869,6 +35870,7 @@ var Audio2 = (() => {
     get samples() {
       return Object.keys(BUF);
     },
+    voiceCtx: () => ctx,
     setMusic(on) {
       musicOn = on;
       if (on) startMusic();
@@ -54638,10 +54640,12 @@ function poiKind(t2) {
   if (t2.shop && /price\s*chopper|market\s*32/i.test((t2.brand || "") + " " + (t2.name || "") + " " + (t2.operator || ""))) return "store32";
   if (t2.shop && (t2["brand:wikidata"] === "Q2589061" || /[żz]abka/i.test((t2.brand || "") + " " + (t2.name || "")))) return "babka";
   if ((t2.shop || t2.amenity === "fuel") && (t2["brand:wikidata"] === "Q259340" || /\b7[\s-]*eleven\b|\b7-11\b/i.test((t2.brand || "") + " " + (t2.name || "")))) return "c258";
+  if (isGym(t2)) return "gym";
   if (!t2.highway && !t2.railway && (t2.shop === "hairdresser" || t2.shop === "beauty" && /barber|hair|fryz|coiff|friseur|peluquer/i.test(t2.name || ""))) return "barber";
   if (!t2.highway && !t2.railway && (/^(bakery|pastry)$/.test(t2.shop || "") || t2.shop === "confectionery" && /cake|cukierni|tiss|konditor|pasticc|pasteler/i.test(t2.name || ""))) return "bakery";
   const food2 = t2.amenity === "fast_food" || t2.amenity === "restaurant" || t2.shop && /domino/i.test((t2.brand || "") + " " + (t2.name || "")), nm = (t2.brand || "") + " " + (t2.name || ""), q = t2["brand:wikidata"];
   if ((q === "Q37158" || /\bstarbucks\b/i.test(nm)) && !t2.highway && !t2.railway && (t2.amenity || t2.shop || t2.building)) return "sundollar";
+  if (!food2 && isStad31(t2) && t2.name) return "stadium";
   if (!food2) return null;
   if (q === "Q38076" || /mc\s*donald/i.test(nm)) return "wic";
   if (q === "Q177054" || /burger\s*king/i.test(nm)) return "bq";
@@ -73082,6 +73086,2429 @@ function krkWieza() {
   return { group: build2(A), solid: [[0, 0, 11.6, 11.6, 21]] };
 }
 
+// js/voice.js
+/* ---------- voice chat. Each pair of players has a direct line for sound (the game's own connection only carries the introductions).
+   Out in the world your voice fades with distance and comes from where you're standing; past VOX_FAR it isn't sent at all. A phone
+   call ignores distance: everybody on it hears everybody, wherever they are ---------- */
+var VOX_FAR = 36, VOX_NEAR = 2.5;
+var VOX = { mic: null, want: false, muted: false, err: "", P: /* @__PURE__ */ new Map(), rem: /* @__PURE__ */ new Map(), call: null, ring: null, t: 0, t9: 0, sid: 0, out: null, ui: "", log: [], n: 0, busy: false };
+try {
+  VOX.want = localStorage.getItem("osm.voice") === "1";
+  VOX.vol = Math.max(0, Math.min(1.5, +(localStorage.getItem("osm.voice.vol") ?? 1)));
+} catch {
+  VOX.vol = 1;
+}
+/* how loud somebody d metres off is: full up close, gone by VOX_FAR */
+function voxGain(d) {
+  if (!(d < VOX_FAR)) return 0;
+  if (d <= VOX_NEAR) return 1;
+  const k = 1 - (d - VOX_NEAR) / (VOX_FAR - VOX_NEAR);
+  return k * k * (0.35 + 0.65 * k);
+}
+/* which way they are from you, in your own ears' directions: x to the right, z behind */
+function voxPan(dx, dy, dz, yaw) {
+  const s = Math.sin(yaw), c = Math.cos(yaw), f = dx * s + dz * c, r = -dx * c + dz * s, d = Math.hypot(f, r, dy), k = Math.min(1, d / 1.2);
+  if (d < 1e-3) return [0, 0, -1];
+  return [r / d * k, dy / d * k, -f / d * k - (1 - k)];
+}
+var voxName = (id) => (net.players.get(id) || {}).name || "Driver";
+var voxOthers = () => net.active ? [...net.players.keys()].filter((id) => id !== net.myId) : [];
+var voxOnCall = (id) => !!(VOX.call && VOX.call.m.get(id) === "on");
+function voxSend(id, k, o) {
+  try {
+    net.sendTo(id, { k, j: JSON.stringify(o) });
+  } catch {
+  }
+}
+function voxTell(id) {
+  for (const q of id ? [id] : voxOthers()) voxSend(q, "vh", { on: VOX.mic ? 1 : 0, mu: VOX.muted ? 1 : 0 });
+}
+/* ---- the microphone ---- */
+async function voxMic(on, quiet) {
+  if (!on) {
+    VOX.want = false;
+    voxSave();
+    if (VOX.mic) for (const t2 of VOX.mic.getTracks()) t2.stop();
+    VOX.mic = null;
+    for (const p of VOX.P.values()) voxFeed(p, false);
+    voxTell();
+    voxUI();
+    return false;
+  }
+  if (VOX.mic) return true;
+  if (VOX.busy) return false;
+  VOX.busy = true;
+  VOX.err = "";
+  voxUI();
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error("no microphone here"), { name: "NotFoundError" });
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false });
+    VOX.mic = s;
+    VOX.want = true;
+    voxSave();
+    const t2 = s.getAudioTracks()[0];
+    t2.enabled = !VOX.muted;
+    try {
+      t2.contentHint = "speech";
+    } catch {
+    }
+    t2.onended = () => {
+      if (VOX.mic === s) VOX.mic = null, voxTell(), voxUI();
+    };
+    try {
+      Audio2.init();
+    } catch {
+    }
+    voxTell();
+  } catch (e) {
+    VOX.err = e && e.name === "NotAllowedError" ? "The microphone is blocked. Allow it for this site in your browser, then tap again." : e && e.name === "NotFoundError" ? "No microphone found on this device." : "Couldn't start the microphone.";
+    if (!quiet) toast("🎙️ " + VOX.err, 4200);
+  }
+  VOX.busy = false;
+  voxUI();
+  return !!VOX.mic;
+}
+function voxSave() {
+  try {
+    localStorage.setItem("osm.voice", VOX.want ? "1" : "0");
+  } catch {
+  }
+}
+function voxMute(m) {
+  VOX.muted = m;
+  if (VOX.mic) for (const t2 of VOX.mic.getAudioTracks()) t2.enabled = !m;
+  voxTell();
+  voxUI();
+}
+/* the button on screen: off -> on, then it mutes and unmutes */
+function voxTap() {
+  if (!VOX.mic) return void voxMic(true).then((ok) => ok && hudMsg("🎙️ MIC ON · PEOPLE NEAR YOU CAN HEAR YOU", 1900));
+  voxMute(!VOX.muted);
+  hudMsg(VOX.muted ? "🔇 MUTED" : "🎙️ MIC ON", 1100);
+}
+/* ---- the lines ---- */
+function voxWant(id) {
+  return !!(VOX.mic || VOX.rem.get(id)?.on || voxOnCall(id));
+}
+function voxDrop(p, wait = 2500) {
+  p.st = "off";
+  p.next = performance.now() + wait;
+  p.fed = null;
+  p.tx = null;
+  if (p.nd) {
+    try {
+      p.nd.src.disconnect();
+      p.nd.pan.disconnect();
+      p.nd.gc.disconnect();
+    } catch {
+    }
+    try {
+      p.nd.el.srcObject = null;
+    } catch {
+    }
+    p.nd = null;
+  }
+  const pc = p.pc;
+  p.pc = null;
+  if (pc) {
+    pc.ontrack = pc.onconnectionstatechange = null;
+    try {
+      pc.close();
+    } catch {
+    }
+  }
+}
+function voxPeer(id) {
+  let p = VOX.P.get(id);
+  if (!p) VOX.P.set(id, p = { id, pc: null, st: "off", next: 0, tries: 0, g: 0, lvl: 0 });
+  return p;
+}
+function voxPc(p) {
+  voxDrop(p, 0);
+  const pc = p.pc = new RTCPeerConnection({ iceServers: net.ice || ICE, bundlePolicy: "max-bundle" });
+  p.st = "try";
+  p.at = performance.now();
+  pc.ontrack = (e) => {
+    if (p.pc === pc) voxHear(p, e.track, e.receiver);
+  };
+  pc.onconnectionstatechange = () => {
+    if (p.pc !== pc) return;
+    const s = pc.connectionState;
+    if (s === "connected") p.st = "on", p.tries = 0, p.lost = 0;
+    else if (s === "disconnected") p.lost = performance.now();
+    else if (s === "failed" || s === "closed") p.tries++, voxDrop(p, Math.min(30, 3 * p.tries) * 1e3);
+    voxUI();
+  };
+  return pc;
+}
+/* only the one speech codec, and quiet costs nothing: keeps the introductions short and the data small */
+function voxTune(tr) {
+  try {
+    const c = RTCRtpReceiver.getCapabilities("audio").codecs.filter((q) => /opus/i.test(q.mimeType));
+    if (c.length && tr.setCodecPreferences) tr.setCodecPreferences(c);
+  } catch {
+  }
+}
+function voxSdp(s) {
+  return String(s).split(/\r?\n/).filter((l) => l && !/^a=candidate:.* tcp /i.test(l) && !/^a=extmap:/.test(l)).map((l) => /^a=fmtp:\d+ .*useinbandfec/.test(l) && !/usedtx/.test(l) ? l + ";usedtx=1;maxaveragebitrate=28000" : l).join("\r\n") + "\r\n";
+}
+var voxGather = (pc) => new Promise((res) => {
+  if (pc.iceGatheringState === "complete") return res();
+  const to = setTimeout(res, 2200);
+  pc.addEventListener("icegatheringstatechange", () => {
+    if (pc.iceGatheringState === "complete") clearTimeout(to), res();
+  });
+});
+async function voxOffer(p) {
+  const pc = voxPc(p), sid = p.sid = net.myId.slice(-4) + (++VOX.sid).toString(36);
+  try {
+    const tr = pc.addTransceiver("audio", { direction: "sendrecv" });
+    voxTune(tr);
+    p.tx = tr.sender;
+    await pc.setLocalDescription(await pc.createOffer());
+    await voxGather(pc);
+    if (p.pc === pc) voxSend(p.id, "vx", { t: "o", i: sid, s: voxSdp(pc.localDescription.sdp) });
+  } catch (e) {
+    if (p.pc === pc) p.tries++, voxDrop(p, 6e3);
+    console.warn("[voice] offer", e);
+  }
+}
+async function voxSignal(from, d) {
+  if (!d || typeof d.s !== "string" || !net.players.has(from)) return;
+  const p = voxPeer(from);
+  try {
+    if (d.t === "o") {
+      const pc = voxPc(p);
+      p.sid = d.i;
+      await pc.setRemoteDescription({ type: "offer", sdp: d.s });
+      const tr = pc.getTransceivers()[0];
+      tr.direction = "sendrecv";
+      voxTune(tr);
+      p.tx = tr.sender;
+      await pc.setLocalDescription(await pc.createAnswer());
+      await voxGather(pc);
+      if (p.pc === pc) voxSend(from, "vx", { t: "a", i: d.i, s: voxSdp(pc.localDescription.sdp) });
+    } else if (d.t === "a" && p.pc && p.sid === d.i && p.pc.signalingState === "have-local-offer") await p.pc.setRemoteDescription({ type: "answer", sdp: d.s });
+  } catch (e) {
+    p.tries++;
+    voxDrop(p, 6e3);
+    console.warn("[voice] line", e);
+  }
+}
+/* your voice goes down a line only while they're near enough to hear it, or on a call with you */
+function voxFeed(p, yes) {
+  yes = !!(yes && VOX.mic);
+  const t2 = yes ? VOX.mic.getAudioTracks()[0] : null;
+  if (!p.tx || p.fed === t2) return;
+  p.fed = t2;
+  try {
+    p.tx.replaceTrack(t2).catch(() => {
+      p.fed = null;
+    });
+  } catch {
+  }
+}
+function voxHear(p, track3, rx) {
+  const ctx = Audio2.voiceCtx && Audio2.voiceCtx();
+  const s = new MediaStream([track3]), el = new Audio();
+  /* (a browser only runs a far-off voice through the mixer if a player element holds it too: this one's silent) */
+  el.srcObject = s;
+  el.muted = true;
+  el.play && el.play().catch(() => {
+  });
+  if (!ctx) {
+    p.wait = [track3, rx];
+    return;
+  }
+  p.wait = null;
+  if (!VOX.out) VOX.out = ctx.createGain(), VOX.out.gain.value = VOX.vol, VOX.out.connect(ctx.destination);
+  const src = ctx.createMediaStreamSource(s), lp = ctx.createBiquadFilter(), g = ctx.createGain(), pan = ctx.createPanner(), hp = ctx.createBiquadFilter(), gc = ctx.createGain();
+  lp.type = "lowpass";
+  lp.frequency.value = 9e3;
+  g.gain.value = gc.gain.value = 0;
+  pan.panningModel = LITE9 ? "equalpower" : "HRTF";
+  pan.distanceModel = "linear";
+  pan.rolloffFactor = 0;
+  hp.type = "highpass";
+  hp.frequency.value = 260;
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(pan);
+  src.connect(hp);
+  hp.connect(gc);
+  gc.connect(VOX.out);
+  p.nd = { src, lp, g, pan, gc, el, rx, on: false, ctx };
+  p.g = 0;
+}
+/* where somebody is (their body, or the car they're in), and where your ears are */
+var _vxV = null;
+function voxAt(id) {
+  const pl = net.players.get(id);
+  if (!pl) return null;
+  if (pl.rd) {
+    if (pl.rd === net.myId) return voxMe();
+    const c = W2.remotes.get(pl.rd);
+    return c ? c.car.mesh.position : null;
+  }
+  const r = W2.remotes.get(id);
+  if (!r) return null;
+  if (r.walker) {
+    const g = r.walker.d.g.position;
+    return { x: g.x, y: g.y - 1.5, z: g.z };
+  }
+  return r.car.mesh.position;
+}
+function voxMe() {
+  if (foot) return { x: foot.x, y: foot.y, z: foot.z };
+  if (ride && ride.riding) {
+    const c = W2.remotes.get(ride.riding.id);
+    if (c) return c.car.mesh.position;
+  }
+  return { x: player.x, y: player.y || 0, z: player.z };
+}
+function voxStep(dt) {
+  const now = performance.now();
+  if (!net.active) {
+    if (VOX.P.size || VOX.call || VOX.ring) voxLeave();
+    if (VOX.ui !== "-") voxUI();
+    return;
+  }
+  /* once a second: open the lines that are wanted, look after the ones that broke */
+  if ((VOX.t -= dt) <= 0) {
+    VOX.t = 1;
+    const L = voxOthers();
+    for (const id of L) {
+      const p = voxPeer(id);
+      if (!p.told) p.told = true, voxTell(id);
+      if (VOX.want && !VOX.mic && !VOX.asked) VOX.asked = true, voxMic(true, true);
+      if (p.st === "on" && p.lost && now - p.lost > 7e3) p.tries++, voxDrop(p, 1e3);
+      if (p.st === "try" && now - p.at > 16e3) p.tries++, voxDrop(p, Math.min(30, 4 * p.tries) * 1e3);
+      if (!p.pc && voxWant(id) && now >= p.next && net.myId < id && typeof RTCPeerConnection !== "undefined") voxOffer(p);
+      if (p.wait && Audio2.voiceCtx && Audio2.voiceCtx()) voxHear(p, ...p.wait);
+    }
+    for (const [id, p] of VOX.P) if (!L.includes(id)) voxDrop(p), VOX.P.delete(id), VOX.rem.delete(id), voxGone(id);
+    if (!VOX.hint && L.length && !VOX.want) {
+      VOX.hint = true;
+      toast("🎙️ Voice chat: tap the mic button to talk to people near you", 4200);
+    }
+    voxCallTick(now);
+    voxUI();
+  }
+  /* a dozen times a second: how loud, and from where */
+  if ((VOX.t9 -= dt) > 0) return;
+  VOX.t9 = 0.08;
+  const me = voxMe();
+  let yaw = 0;
+  try {
+    const v = camera.getWorldDirection(_vxV || (_vxV = new THREE76.Vector3()));
+    yaw = Math.atan2(v.x, v.z);
+  } catch {
+  }
+  for (const p of VOX.P.values()) {
+    const at = voxAt(p.id), d = at ? hyp3(at.x - me.x, at.y - me.y, at.z - me.z) : 1e9, call = voxOnCall(p.id);
+    p.d = d;
+    if (p.st !== "on") continue;
+    voxFeed(p, call || d < VOX_FAR + (p.fed ? 8 : 3));
+    const n = p.nd;
+    if (!n) continue;
+    /* on a call and standing together: you just hear them, once */
+    const near = voxGain(d), g = call && d > 7 ? 0 : near, gc = call && d > 7 ? 0.95 : 0, on = g > 2e-3 || gc > 0;
+    if (on !== n.on) {
+      if (on) n.pan.connect(VOX.out), n.off = 0;
+      else if (!n.off) n.off = now;
+      if (on || now - n.off > 600) {
+        n.on = on;
+        if (!on) try {
+          n.pan.disconnect();
+        } catch {
+        }
+      }
+    }
+    const t2 = n.ctx.currentTime;
+    n.g.gain.setTargetAtTime(g, t2, 0.08);
+    n.gc.gain.setTargetAtTime(gc, t2, 0.06);
+    if (g > 0) {
+      n.lp.frequency.setTargetAtTime(1400 + 9600 * Math.pow(Math.max(0, 1 - d / VOX_FAR), 1.4), t2, 0.1);
+      const q = voxPan(at.x - me.x, at.y - me.y, at.z - me.z, yaw);
+      if (n.pan.positionX) {
+        n.pan.positionX.setTargetAtTime(q[0], t2, 0.04);
+        n.pan.positionY.setTargetAtTime(q[1], t2, 0.04);
+        n.pan.positionZ.setTargetAtTime(q[2], t2, 0.04);
+      } else n.pan.setPosition(q[0], q[1], q[2]);
+    }
+    let l = 0;
+    if (on && n.rx && n.rx.getSynchronizationSources) try {
+      const s = n.rx.getSynchronizationSources()[0];
+      l = s && s.audioLevel || 0;
+    } catch {
+    }
+    const was = p.say;
+    p.lvl += (l - p.lvl) * 0.5;
+    p.say = p.lvl > 0.012;
+    if (was !== p.say) voxUI();
+  }
+}
+function voxLeave() {
+  for (const p of VOX.P.values()) voxDrop(p);
+  VOX.P.clear();
+  VOX.rem.clear();
+  VOX.call = VOX.ring = null;
+  VOX.hint = VOX.asked = false;
+  if (VOX.mic) {
+    for (const t2 of VOX.mic.getTracks()) t2.stop();
+    VOX.mic = null;
+  }
+  phoneOS && (phoneOS.dirty = true);
+  voxUI();
+}
+/* ---- phone calls ---- */
+function voxCallTo(ids) {
+  ids = ids.filter((id) => net.players.has(id) && !(VOX.call && VOX.call.m.has(id)));
+  if (!ids.length) return;
+  VOX.ring && ids.includes(VOX.ring.from) && voxAnswer(true);
+  const C2 = VOX.call || (VOX.call = { m: /* @__PURE__ */ new Map(), t0: 0, sp: 0 });
+  for (const id of ids) if (!C2.m.has(id)) C2.m.set(id, "ring"), C2["r" + id] = performance.now(), voxSend(id, "vc", { a: "ring" });
+  VOX.end = "";
+  if (!VOX.mic) voxMic(true);
+  voxUI();
+}
+function voxAnswer(yes) {
+  const R5 = VOX.ring;
+  if (!R5) return;
+  VOX.ring = null;
+  if (!yes) voxSend(R5.from, "vc", { a: "no" }), voxLog(R5.name, "missed");
+  else {
+    const C2 = VOX.call || (VOX.call = { m: /* @__PURE__ */ new Map(), t0: 0 });
+    if (!C2.t0) C2.t0 = performance.now();
+    C2.m.set(R5.from, "on");
+    voxSend(R5.from, "vc", { a: "yes" });
+    for (const [id, s] of C2.m) if (s === "on" && id !== R5.from) voxSend(id, "vc", { a: "with", l: [R5.from] }), voxSend(R5.from, "vc", { a: "with", l: [id] });
+    voxLog(R5.name, "in");
+    VOX.end = "";
+    if (!VOX.mic) voxMic(true);
+    else if (VOX.muted) voxMute(false);
+    if (phoneOS) phoneOS.app = "call", phoneOS.view = null, phoneOS.call = null;
+  }
+  voxUI();
+}
+function voxHang(why = "Call ended") {
+  if (VOX.call) for (const id of VOX.call.m.keys()) voxSend(id, "vc", { a: "bye" });
+  VOX.call = null;
+  VOX.end = why;
+  VOX.endT = performance.now();
+  try {
+    Audio2.beep(false);
+  } catch {
+  }
+  voxUI();
+}
+function voxGone(id, why) {
+  if (VOX.ring && VOX.ring.from === id) voxLog(VOX.ring.name, "missed"), VOX.ring = null;
+  const C2 = VOX.call;
+  if (!C2 || !C2.m.has(id)) return;
+  C2.m.delete(id);
+  if (!C2.m.size) {
+    VOX.call = null;
+    VOX.end = why || "Call ended";
+    VOX.endT = performance.now();
+    try {
+      Audio2.beep(false);
+    } catch {
+    }
+  } else if (why) toast("📞 " + why, 2400);
+  voxUI();
+}
+function voxCallMsg(from, d) {
+  if (!d || !net.players.has(from)) return;
+  const C2 = VOX.call, nm = voxName(from);
+  if (d.a === "ring") {
+    if (C2 && C2.m.get(from) === "on") return voxSend(from, "vc", { a: "yes" });
+    /* you're ringing each other at the same moment: that's a yes */
+    if (C2 && C2.m.get(from) === "ring") {
+      C2.m.set(from, "on");
+      if (!C2.t0) C2.t0 = performance.now();
+      voxSend(from, "vc", { a: "yes" });
+    } else if (VOX.ring && VOX.ring.from !== from) return voxSend(from, "vc", { a: "busy" });
+    else if (!VOX.ring) VOX.ring = { from, name: nm, t: performance.now(), n: 0 };
+  } else if (d.a === "yes") {
+    if (!C2 || !C2.m.has(from)) return voxSend(from, "vc", { a: "bye" });
+    if (C2.m.get(from) !== "on") voxLog(nm, "out");
+    C2.m.set(from, "on");
+    if (!C2.t0) C2.t0 = performance.now();
+    for (const [id, s] of C2.m) if (s === "on" && id !== from) voxSend(id, "vc", { a: "with", l: [from] }), voxSend(from, "vc", { a: "with", l: [id] });
+  } else if (d.a === "with" && Array.isArray(d.l)) {
+    /* only somebody you're already talking to can bring others in */
+    if (C2 && C2.m.get(from) === "on") for (const id of d.l.slice(0, 8)) if (typeof id === "string" && id !== net.myId && net.players.has(id)) C2.m.set(id, "on");
+  } else if (d.a === "no") voxGone(from, nm + " didn't pick up");
+  else if (d.a === "busy") voxGone(from, nm + " is on another call");
+  else if (d.a === "bye") voxGone(from, C2 && C2.m.size > 1 ? nm + " left the call" : "Call ended");
+  voxUI();
+}
+function voxLog(name, k) {
+  VOX.log.unshift({ name, k, at: Date.now() });
+  VOX.log.length = Math.min(VOX.log.length, 12);
+}
+function voxCallTick(now) {
+  const R5 = VOX.ring, C2 = VOX.call;
+  if (R5) {
+    if (now - R5.t > 32e3) VOX.ring = null, voxLog(R5.name, "missed"), toast("📞 Missed call from " + R5.name, 3500);
+    else if (R5.n++ % 3 === 0) {
+      voxTone([440, 480], 0.9, 0.05);
+      if (vr.presenting) hudMsg("📞 " + R5.name.toUpperCase() + " IS CALLING · TAKE OUT YOUR PHONE", 2600), vr.pulse && vr.pulse(0.5, 160);
+      else try {
+        navigator.vibrate && navigator.vibrate([180, 90, 180]);
+      } catch {
+      }
+    }
+  }
+  if (C2) {
+    let ringing = false;
+    for (const [id, s] of C2.m) if (s === "ring") {
+      ringing = true;
+      if (now - C2["r" + id] > 3e4) voxSend(id, "vc", { a: "bye" }), voxGone(id, voxName(id) + " didn't pick up");
+    }
+    if (ringing && !C2.t0 && (C2.n = (C2.n || 0) + 1) % 3 === 1) voxTone([350, 440], 0.8, 0.03);
+  }
+}
+/* two notes together: ringing, and the keypad's tones */
+function voxTone(f, len, v) {
+  const ctx = Audio2.voiceCtx && Audio2.voiceCtx();
+  if (!ctx) return;
+  const g = ctx.createGain(), t2 = ctx.currentTime;
+  g.gain.setValueAtTime(0, t2);
+  g.gain.linearRampToValueAtTime(v, t2 + 0.012);
+  g.gain.setValueAtTime(v, t2 + Math.max(0.02, len - 0.03));
+  g.gain.linearRampToValueAtTime(0, t2 + len);
+  g.connect(ctx.destination);
+  for (const q of f) {
+    const o = ctx.createOscillator();
+    o.frequency.value = q;
+    o.connect(g);
+    o.start(t2);
+    o.stop(t2 + len + 0.02);
+  }
+}
+function voxMsg(from, m) {
+  let d = null;
+  try {
+    d = JSON.parse(m.j || "null");
+  } catch {
+  }
+  if (!d) return;
+  if (m.k === "vx") voxSignal(from, d);
+  else if (m.k === "vc") voxCallMsg(from, d);
+  else if (m.k === "vh") {
+    VOX.rem.set(from, { on: !!d.on, mu: !!d.mu });
+    if (d.on && net.myId > from && !VOX.P.get(from)?.told) voxTell(from);
+    voxUI();
+  }
+}
+/* ---- on screen: the mic button by the phone, who's talking, and a strip for a call. Only touched when something changed ---- */
+function voxCallText() {
+  const C2 = VOX.call;
+  if (!C2) return "";
+  const on = [...C2.m].filter((q) => q[1] === "on").map((q) => voxName(q[0])), rg = [...C2.m].filter((q) => q[1] !== "on").map((q) => voxName(q[0]));
+  return on.length ? on.join(", ") + (rg.length ? " · ringing " + rg.join(", ") : "") : "Calling " + rg.join(", ") + "…";
+}
+function voxClock() {
+  const t2 = VOX.call && VOX.call.t0 ? (performance.now() - VOX.call.t0) / 1e3 | 0 : 0;
+  return (t2 / 60 | 0) + ":" + String(t2 % 60).padStart(2, "0");
+}
+var VOX_MIC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
+function voxUI() {
+  if (typeof document === "undefined" || !document.body) return;
+  const on = net.active && !vr.presenting && (mode === "world" || mode === "story"), st = !on ? "-" : VOX.busy ? "w" : !VOX.mic ? "0" : VOX.muted ? "m" : "1", say = on ? [...VOX.P.values()].filter((p) => p.say).map((p) => voxName(p.id)).slice(0, 3).join(", ") : "", ph2 = phoneScr && phoneScr.open_, bar = !on ? "" : VOX.ring ? "r" + VOX.ring.name : VOX.call && !ph2 ? "c" + voxCallText() + "|" + (VOX.call.t0 ? voxClock() : "") : "", sig = st + "|" + say + "|" + bar;
+  if (phoneOS && phoneOS.app === "call") {
+    const k = phoneOS.callKey ? phoneOS.callKey() : "";
+    if (k !== phoneOS._ck) phoneOS.dirty = true;
+  } else if (phoneOS && !!VOX.ring !== !!phoneOS._rg) phoneOS._rg = !!VOX.ring, phoneOS.dirty = true;
+  if (!on && VOX.ui === "-") return;
+  if (sig === VOX.ui) return;
+  VOX.ui = on ? sig : "-";
+  let b = VOX.el;
+  if (!b) {
+    const css = document.createElement("style");
+    css.textContent = `.voxbtn{position:absolute;right:0;top:56px;width:46px;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(18,20,24,.82);color:#aeb6c4;display:flex;align-items:center;justify-content:center;pointer-events:auto;padding:0;cursor:pointer}
+.voxbtn[hidden],.voxsay[hidden],.voxbar[hidden]{display:none}.voxbtn.on{color:#5fe08d;border-color:rgba(95,224,141,.55)}.voxbtn.mu{color:#ff8478;border-color:rgba(255,132,120,.5)}
+.voxsay{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 4px);background:rgba(18,20,24,.78);color:#fff;font:600 13px system-ui,sans-serif;padding:5px 12px;border-radius:99px;pointer-events:none;z-index:30}
+.voxbar{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 56px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(16,19,26,.95);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:8px 10px 8px 16px;font:600 15px system-ui,sans-serif;z-index:60;max-width:min(440px,94vw);box-shadow:0 8px 28px rgba(0,0,0,.45)}
+.voxbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.voxbar small{display:block;color:#9fb0cc;font-weight:500;font-size:12px}
+.voxbar button{border:0;border-radius:99px;min-width:46px;height:42px;padding:0 14px;color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer;flex:none}.voxbar .y{background:#1fa855}.voxbar .n{background:#e0392f}`;
+    document.head.appendChild(css);
+    b = VOX.el = document.createElement("button");
+    b.className = "voxbtn";
+    b.id = "voxBtn";
+    b.onclick = (e) => {
+      e.stopPropagation();
+      voxTap();
+    };
+    const pb = $("#phoneBtn");
+    pb ? pb.after(b) : document.body.appendChild(b);
+    VOX.sayEl = document.createElement("div");
+    VOX.sayEl.className = "voxsay";
+    VOX.barEl = document.createElement("div");
+    VOX.barEl.className = "voxbar";
+    VOX.barEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+    document.body.append(VOX.sayEl, VOX.barEl);
+  }
+  b.hidden = !on;
+  if (VOX.st !== st) {
+    VOX.st = st;
+    b.className = "voxbtn" + (st === "1" ? " on" : st === "m" ? " mu" : "");
+    b.innerHTML = VOX_MIC + (st === "1" ? "" : '<path d="M4 4l16 16" stroke="currentColor"/>') + "</svg>";
+    b.title = st === "1" ? "Mute (;)" : st === "m" ? "Unmute (;)" : "Turn on voice chat (;)";
+    b.setAttribute("aria-label", b.title);
+  }
+  VOX.sayEl.hidden = !say;
+  if (say) VOX.sayEl.textContent = "🔊 " + say;
+  const B2 = VOX.barEl;
+  B2.hidden = !bar;
+  if (bar) {
+    const k = bar[0], body = k === "r" ? VOX.ring.name : voxCallText(), sub = k === "r" ? "is calling you" : VOX.call.t0 ? voxClock() : "ringing";
+    if (VOX.bk !== k) {
+      VOX.bk = k;
+      B2.innerHTML = '<span><b></b><small></small></span>' + (k === "r" ? '<button class="y">Answer</button>' : "") + '<button class="n">' + (k === "r" ? "Decline" : "Hang up") + "</button>";
+      if (k === "r") B2.querySelector(".y").onclick = () => voxAnswer(true);
+      B2.querySelector(".n").onclick = () => k === "r" ? voxAnswer(false) : voxHang();
+    }
+    B2.querySelector("b").textContent = body;
+    B2.querySelector("small").textContent = sub;
+  }
+}
+addEventListener("keydown", (e) => {
+  if (e.code === "Semicolon" && !e.repeat && net.active && (mode === "world" || mode === "story") && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName || "") && !(typeof kissNear === "function" && kissNear())) voxTap();
+});
+
+// js/phonecall.js
+/* ---------- the Phone app: people in your game, a keypad and your contacts along the bottom, and a call screen. The parts that never
+   change (the keypad's face, the icons) are painted once and laid down as a picture, and the screen's only painted again when
+   something on it is different ---------- */
+var PH31 = {
+  call: "M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z",
+  msg: "M5 4h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z",
+  mic: "M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zM18.5 11.5h-1.8a4.7 4.7 0 0 1-9.4 0H5.5a6.5 6.5 0 0 0 5.6 6.4V21h1.8v-3.1a6.5 6.5 0 0 0 5.6-6.4z",
+  man: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM3.5 20.5c0-4 3.8-6.5 8.5-6.5s8.5 2.5 8.5 6.5z",
+  pad: "M4 3h4v4H4zM10 3h4v4h-4zM16 3h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 17h4v4H4zM10 17h4v4h-4zM16 17h4v4h-4z",
+  book: "M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 12a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zM7 17.4h10c0-2.4-2.2-3.8-5-3.8s-5 1.4-5 3.8z",
+  add: "M10.6 4h2.8v6.6H20v2.8h-6.6V20h-2.8v-6.6H4v-2.8h6.6z",
+  back: "M8 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-6.5-7zM11 9l6 6M17 9l-6 6"
+};
+var PH31_K = [["1", ""], ["2", "ABC"], ["3", "DEF"], ["4", "GHI"], ["5", "JKL"], ["6", "MNO"], ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"], ["*", ""], ["0", "+"], ["#", ""]];
+var PH31_HZ = { r: [697, 770, 852, 941], c: [1209, 1336, 1477] };
+var ph31D = (d) => d < 1e3 ? Math.round(d / 10) * 10 + " m" : (d / 1e3).toFixed(1) + " km";
+/* a name spelt out on the keys: STEPH is 78374 */
+function ph31T9(s) {
+  let o = "";
+  for (const ch of String(s).toUpperCase().normalize("NFD").replace(/[^A-Z0-9]/g, "")) o += ch < "A" ? ch : "22233344455566677778889999"[ch.charCodeAt(0) - 65];
+  return o;
+}
+function ph31Fmt(d) {
+  if (/^\d{10}$/.test(d)) return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+  if (/^1\d{10}$/.test(d)) return `1 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`;
+  if (/^\d{4,7}$/.test(d)) return `${d.slice(0, 3)}-${d.slice(3)}`;
+  if (/^\d{8,9}$/.test(d)) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  return d;
+}
+function phone31(PhoneOS2) {
+  const P = PhoneOS2.prototype, TAB = 896;
+  const paths = {};
+  P.ic31 = function(k, cx, cy2, s, col3) {
+    const g = this.g, p = paths[k] || (paths[k] = new Path2D(PH31[k]));
+    g.save();
+    g.translate(cx - s / 2, cy2 - s / 2);
+    g.scale(s / 24, s / 24);
+    g.fillStyle = col3;
+    if (k === "back") {
+      g.strokeStyle = col3;
+      g.lineWidth = 1.8;
+      g.lineJoin = g.lineCap = "round";
+      g.stroke(p);
+      g.lineCap = "butt";
+    } else g.fill(p, "evenodd");
+    g.restore();
+  };
+  P.dot31 = function(cx, cy2, r, col3) {
+    const g = this.g;
+    g.beginPath();
+    g.arc(cx, cy2, r, 0, 6.2832);
+    g.fillStyle = col3;
+    g.fill();
+  };
+  const FACE = ["#3f7de0", "#2f9e6a", "#b0567c", "#c7772c", "#6b5bd0", "#2a94a6", "#a8433a"];
+  P.face31 = function(name, cx, cy2, r) {
+    this.dot31(cx, cy2, r, FACE[nameHash(name) % FACE.length]);
+    this.txt(name.slice(0, 1).toUpperCase(), cx, cy2 + r * 0.36, r, "#fff", r * 2, "center", 800);
+  };
+  /* everything on this screen that can change, as one line of text */
+  P.callKey = function() {
+    if (this.call) return "c" + this.call.name + (this.call.done ? this.call.result || 1 : Math.floor(this.call.t * 2) % 3);
+    if (VOX.ring) return "r" + VOX.ring.name;
+    const A = this.api, d = sessionDate9(), hd = d.getHours() + ":" + d.getMinutes() + "|" + (this.view || "") + "|" + (this.keyFlash ? this.keyFlash.k : "") + "|";
+    if (VOX.call && this.view !== "add" || VOX.end) return hd + "v" + voxCallText() + voxClock() + (VOX.mic ? VOX.muted ? "m" : "1" : "0") + VOX.end + [...VOX.P.values()].map((p) => p.say && voxOnCall(p.id) ? "s" : p.st[1]).join("");
+    if (this.view === "keypad") return hd + (this.dialNum || "") + A.players().length;
+    if (this.view === "contacts") return hd + (A.contacts ? A.contacts().length : 0) + (A.insured && A.insured() ? "i" : "") + (this.pg31 || 0);
+    return hd + A.net().active + A.players().map((p) => p.id + p.name + ph31D(p.d) + JSON.stringify(A.rideState(p.id) || "")).join() + VOX.log.length + (this.pg31 || 0) + (VOX.mic ? VOX.muted ? "m" : "1" : "0");
+  };
+  /* ---- the bar along the bottom ---- */
+  P.tabs31 = function(on) {
+    const g = this.g;
+    this.rr(20, TAB, 500, 76, 38);
+    g.fillStyle = "rgba(16,19,28,.86)";
+    g.fill();
+    [["people", "man", "In game"], ["keypad", "pad", "Keypad"], ["contacts", "book", "Contacts"]].forEach(([v, ic, n], i) => {
+      const x = 26 + i * 163, hot = v === on;
+      if (hot) {
+        this.rr(x, TAB + 6, 162, 64, 32);
+        g.fillStyle = "rgba(255,255,255,.17)";
+        g.fill();
+      }
+      this.ic31(ic, x + 81, TAB + 28, 27, hot ? "#6fe39a" : "rgba(255,255,255,.72)");
+      this.txt(n, x + 81, TAB + 61, 18, hot ? "#fff" : "rgba(255,255,255,.72)", 150, "center", 700);
+      this.hit(x, TAB - 4, 163, 80, () => {
+        this.view = v === "people" ? null : v;
+        this.pg31 = 0;
+      });
+    });
+  };
+  P.big31 = function(ic, cx, cy2, r, col3, label2, fn, ink = "#fff") {
+    this.dot31(cx, cy2, r, col3);
+    this.ic31(ic, cx, cy2, r * 0.95, ink);
+    if (label2) this.txt(label2, cx, cy2 + r + 30, 21, "rgba(255,255,255,.85)", 170, "center", 600);
+    if (fn) this.hit(cx - r - 10, cy2 - r - 10, r * 2 + 20, r * 2 + 20 + (label2 ? 30 : 0), fn);
+  };
+  P.app_call = function() {
+    if (VOX.end && performance.now() - VOX.endT > 2600) VOX.end = "";
+    if (VOX.call && this.view !== "add" || VOX.end && !VOX.call) this.voice31();
+    else if (this.view === "keypad") this.keypad();
+    else if (this.view === "contacts") this.contactsView();
+    else this.people31();
+    this._ck = this.callKey();
+  };
+  /* ---- the people in your game ---- */
+  P.people31 = function() {
+    const A = this.api, g = this.g, add = this.view === "add", all = A.players(), pl = add ? all.filter((p) => !(VOX.call && VOX.call.m.has(p.id))) : all;
+    this.header(add ? "Add to the call" : "Phone");
+    if (add) this.hit(0, 70, 130, 80, () => {
+      this.view = null;
+    });
+    let y = 156;
+    if (!pl.length) {
+      this.card(20, y, 500, 210, 0.5);
+      this.ic31("man", 270, y + 58, 56, "rgba(255,255,255,.5)");
+      this.wrap(add ? "Everybody in the game is on the call already." : A.net().active ? "Nobody else is in your game yet. When they join, call them from here." : "Join or host a game in the Friends app, then you can call the people in it. You'll hear each other wherever you are.", 50, y + 124, 440, 24, "rgba(255,255,255,.82)", 1.28, 4);
+      y += 232;
+    }
+    const per = !add && pl.some((p) => (A.rideState(p.id) || {}).acts?.length) ? 3 : 4, pages = Math.max(1, Math.ceil(pl.length / per)), pg = Math.min(this.pg31 || 0, pages - 1);
+    if (!add && pl.length > 1) {
+      this.rr(20, y, 500, 60, 30);
+      g.fillStyle = "#1fa855";
+      g.fill();
+      this.ic31("call", 172, y + 30, 28, "#fff");
+      this.txt("Call everyone", 200, y + 40, 26, "#fff", 280, "left", 800);
+      this.hit(20, y, 500, 60, () => voxCallTo(pl.map((p) => p.id)));
+      y += 74;
+    }
+    for (const p of pl.slice(pg * per, pg * per + per)) {
+      const st = A.rideState(p.id) || {}, acts = add ? [] : st.acts || [], h = acts.length ? 150 : 98;
+      this.card(20, y, 500, h, 0.6);
+      this.face31(p.name, 68, y + 49, 31);
+      this.txt(p.name, 116, y + 44, 28, "#fff", 236, "left", 800);
+      this.txt(add ? "Tap to call" : st.note || ph31D(p.d) + " away", 116, y + 76, 20, "rgba(255,255,255,.7)", 240, "left", 500);
+      if (!add) this.big31("msg", 398, y + 49, 27, "rgba(255,255,255,.18)", "", () => {
+        this.app = "msg";
+        this.thread = this.th(p.id, p.name);
+        this.threadId = p.id;
+        this.thread.unread = 0;
+      });
+      this.big31("call", 472, y + 49, 32, "#1fa855", "", () => {
+        voxCallTo([p.id]);
+        this.view = null;
+      });
+      let x = 36;
+      const w2 = acts.length > 1 ? 228 : 468;
+      for (const a of acts.slice(0, 2)) {
+        this.btn(x, y + 98, w2, 42, a.label, () => A.rideAct(p.id, a.act), a.col || "rgba(255,255,255,.2)", 21);
+        x += w2 + 12;
+      }
+      y += h + 12;
+      if (y > 760) break;
+    }
+    if (pages > 1) this.pager31(pg, pages, Math.min(y + 4, 826));
+    else if (!add && VOX.log.length && y < 700) {
+      this.txt("Recent", 36, y + 34, 23, "rgba(255,255,255,.7)", 300, "left", 700);
+      y += 50;
+      for (const c of VOX.log.slice(0, Math.floor((870 - y) / 54))) {
+        this.txt(c.name, 40, y + 28, 25, c.k === "missed" ? "#ff8a80" : "#fff", 260, "left", 700);
+        this.txt(c.k === "missed" ? "Missed" : c.k === "in" ? "Incoming" : "Outgoing", 500, y + 28, 21, "rgba(255,255,255,.65)", 190, "right", 500);
+        y += 54;
+      }
+    }
+    if (!add) this.tabs31("people");
+  };
+  P.pager31 = function(pg, n, y) {
+    this.btn(20, y, 150, 54, "‹ Back", () => this.pg31 = pg - 1, "rgba(255,255,255,.2)", 23, pg > 0);
+    this.txt(`${pg + 1} of ${n}`, 270, y + 36, 23, "rgba(255,255,255,.8)", 180, "center", 600);
+    this.btn(370, y, 150, 54, "More ›", () => this.pg31 = pg + 1, "rgba(255,255,255,.2)", 23, pg < n - 1);
+  };
+  /* ---- contacts: the services, and every number you've found that works ---- */
+  P.contactsView = function() {
+    this.header("Contacts");
+    const A = this.api, svc = (n, sub, col3, fn) => ({ n, sub, col: col3, fn: () => this.dial(n, fn) }), L = [svc("Tow Truck", "Puts your car back on its wheels", "#3d7bff", () => A.tow())];
+    if (A.roadside) L.push(svc("BBB Roadside", "A crew drives out and repairs your car", "#1a5fc0", () => A.roadside()));
+    if (A.rex) L.push(svc("Rex's Collision & Tow", "Rebuilds wrecked and burnt-out cars", "#b3261e", () => A.rex()));
+    if (A.insure) L.push(svc("SafeLane Insurance", A.insured && A.insured() ? "You're covered" : "Cover your car against wrecks", "#2f7d6a", () => A.insure()));
+    for (const c of A.contacts ? A.contacts() : []) L.push({ n: c.name, sub: c.num, col: "#6b5bd0", fn: () => this.dial(c.name, () => A.dialNumber ? A.dialNumber(c.n) : "No answer") });
+    const per = 6, pages = Math.ceil(L.length / per), pg = Math.min(this.pg31 || 0, pages - 1);
+    let y = 156;
+    for (const c of L.slice(pg * per, pg * per + per)) {
+      this.card(20, y, 500, 98, 0.6);
+      this.dot31(68, y + 49, 31, c.col);
+      const nm = c.n.replace(/^[^\p{L}\p{N}]+/u, "");
+      this.txt(nm.slice(0, 1).toUpperCase(), 68, y + 60, 31, "#fff", 60, "center", 800);
+      this.txt(nm, 116, y + 44, 27, "#fff", 300, "left", 800);
+      this.txt(c.sub, 116, y + 76, 20, "rgba(255,255,255,.7)", 306, "left", 500);
+      this.big31("call", 472, y + 49, 32, "#1fa855");
+      this.hit(20, y, 500, 98, c.fn);
+      y += 108;
+    }
+    if (pages > 1) this.pager31(pg, pages, 826);
+    this.tabs31("contacts");
+  };
+  /* ---- the keypad. Its face is one picture, made once ---- */
+  const KX = (i) => 120 + i % 3 * 150, KY = (i) => 362 + (i / 3 | 0) * 114;
+  P.pad31 = function() {
+    if (this._pad) return this._pad;
+    const c = Object.assign(document.createElement("canvas"), { width: SW3, height: 580 }), own = this.g;
+    this.g = c.getContext("2d");
+    this.g.translate(0, -300);
+    PH31_K.forEach(([d, l], i) => {
+      const x = KX(i), y = KY(i);
+      this.dot31(x, y, 52, "rgba(255,255,255,.15)");
+      this.txt(d, x, y + (l ? 9 : d === "*" ? 30 : 16), d === "*" ? 62 : 46, "#fff", 100, "center", 500);
+      if (l) this.txt(l, x, y + 33, 16, "rgba(255,255,255,.72)", 100, "center", 700);
+    });
+    this.dot31(SW3 / 2, 826, 48, "#1fa855");
+    this.ic31("call", SW3 / 2, 826, 46, "#fff");
+    this.g = own;
+    return this._pad = c;
+  };
+  /* who the number so far could be: somebody in the game (spelt on the keys) or one of your contacts */
+  P.guess31 = function(n) {
+    const A = this.api, q = String(n).replace(/\D/g, "");
+    if (q.length < 2) return null;
+    const p = A.players().find((r) => ph31T9(r.name).startsWith(q));
+    if (p) return { name: p.name, sub: "in your game", go: () => voxCallTo([p.id]) };
+    const c = (A.contacts ? A.contacts() : []).find((r) => r.n === q || q.length > 2 && r.n.startsWith(q) || ph31T9(r.name).startsWith(q));
+    return c ? { name: c.name.replace(/^[^\p{L}\p{N}]+/u, ""), sub: c.num, go: () => this.dial(c.name, () => A.dialNumber(c.n)) } : null;
+  };
+  P.keypad = function() {
+    const A = this.api, g = this.g, n = this.dialNum || "";
+    this.header("Keypad");
+    this.txt(n ? ph31Fmt(n) : "Number or name", 262, 214, n.length > 12 ? 40 : n ? 50 : 34, n ? "#fff" : "rgba(255,255,255,.42)", 380, "center", n ? 600 : 500);
+    if (n) {
+      this.ic31("back", 482, 199, 42, "rgba(255,255,255,.85)");
+      this.hit(434, 156, 100, 88, () => {
+        this.dialNum = n.slice(0, -1);
+      });
+    }
+    const w3 = n && this.guess31(n);
+    if (w3) {
+      this.rr(70, 238, 400, 56, 28);
+      g.fillStyle = "rgba(31,168,85,.32)";
+      g.fill();
+      this.ic31("call", 104, 266, 25, "#8df0b2");
+      this.txt(w3.name, 132, 274, 24, "#fff", 190, "left", 800);
+      this.txt(w3.sub, 452, 273, 19, "rgba(255,255,255,.75)", 130, "right", 500);
+      this.hit(70, 234, 400, 64, w3.go);
+    }
+    g.drawImage(this.pad31(), 0, 300);
+    if (this.keyFlash) {
+      const i = PH31_K.findIndex((q) => q[0] === this.keyFlash.k);
+      if (i >= 0) this.dot31(KX(i), KY(i), 52, "rgba(255,255,255,.3)");
+    }
+    PH31_K.forEach(([d], i) => this.hit(KX(i) - 70, KY(i) - 57, 140, 114, () => this.key31(d, i)));
+    this.hit(SW3 / 2 - 66, 772, 132, 108, () => {
+      if (!n) return;
+      const dig = n.replace(/[^\d+*#]/g, ""), q = this.guess31(n), who = A.players().find((r) => ph31T9(r.name) === dig);
+      if (who) return voxCallTo([who.id]);
+      this.dial(q && q.sub.replace(/\D/g, "") === dig ? q.name : ph31Fmt(n), () => A.dialNumber ? A.dialNumber(dig) : "No answer");
+    });
+    this.tabs31("keypad");
+  };
+  P.key31 = function(d, i = PH31_K.findIndex((q) => q[0] === d)) {
+    if ((this.dialNum || "").length < 15) this.dialNum = (this.dialNum || "") + d;
+    this.keyFlash = { k: d, t: this.t };
+    voxTone([PH31_HZ.r[i / 3 | 0], PH31_HZ.c[i % 3]], 0.11, 0.045);
+    this.dirty = true;
+  };
+  /* ---- a call with the people in your game ---- */
+  P.voice31 = function() {
+    const C2 = VOX.call, g = this.g;
+    g.fillStyle = "rgba(6,12,20,.5)";
+    g.fillRect(0, 0, SW3, SH4);
+    if (!C2) {
+      this.txt(VOX.end, SW3 / 2, 470, 38, "#fff", 480, "center", 800);
+      return;
+    }
+    const L = [...C2.m], one = L.length === 1, on = L.filter((q) => q[1] === "on").length;
+    this.backBtn();
+    this.hit(0, 70, 130, 80, () => this.home());
+    this.txt(C2.t0 ? voxClock() : "Calling…", SW3 / 2, 122, 32, C2.t0 ? "#8df0b2" : "rgba(255,255,255,.8)", 300, "center", 700);
+    const say = (id) => {
+      const p = VOX.P.get(id);
+      return !!(p && p.say);
+    }, line2 = (id, s) => {
+      const p = VOX.P.get(id);
+      if (s === "ring") return "ringing";
+      if (VOX.rem.get(id)?.on === false && !say(id)) return "their mic is off";
+      if (VOX.rem.get(id)?.mu) return "muted";
+      return p && p.st === "on" ? say(id) ? "talking" : "on the call" : p && p.tries > 3 ? "can't get a line" : "connecting";
+    };
+    if (one) {
+      const [id, s] = L[0], nm = voxName(id);
+      if (say(id)) this.dot31(SW3 / 2, 350, 124, "rgba(111,227,154,.32)");
+      this.face31(nm, SW3 / 2, 350, 104);
+      this.txt(nm, SW3 / 2, 530, 46, "#fff", 480, "center", 800);
+      this.txt(line2(id, s), SW3 / 2, 576, 26, "rgba(255,255,255,.75)", 480, "center", 500);
+    } else L.slice(0, 6).forEach(([id, s], i) => {
+      const y = 172 + i * 78, nm = voxName(id);
+      this.card(20, y, 500, 70, 0.55);
+      if (say(id)) this.dot31(62, y + 35, 29, "#6fe39a");
+      this.face31(nm, 62, y + 35, 25);
+      this.txt(nm, 102, y + 44, 26, "#fff", 230, "left", 800);
+      this.txt(line2(id, s), 500, y + 43, 20, "rgba(255,255,255,.75)", 180, "right", 500);
+    });
+    if (!VOX.mic) this.txt("Your mic is off: they can't hear you", SW3 / 2, 676, 22, "#ffd08a", 480, "center", 600);
+    const off = !VOX.mic || VOX.muted, more = this.api.players().length > L.length;
+    this.big31("mic", more ? 140 : 180, 756, 46, off ? "#fff" : "rgba(255,255,255,.2)", !VOX.mic ? "Turn on mic" : VOX.muted ? "Unmute" : "Mute", () => VOX.mic ? voxMute(!VOX.muted) : voxMic(true), off ? "#12161f" : "#fff");
+    if (more) this.big31("add", 270, 756, 46, "rgba(255,255,255,.2)", "Add", () => {
+      this.view = "add";
+      this.pg31 = 0;
+    });
+    this.big31("msg", more ? 400 : 360, 756, 46, "rgba(255,255,255,.2)", "Message", () => {
+      this.app = "msg";
+      if (one) this.threadId = L[0][0], this.thread = this.th(L[0][0], voxName(L[0][0])), this.thread.unread = 0;
+    });
+    this.end31(910, () => voxHang());
+  };
+  P.end31 = function(y, fn, label2) {
+    const g = this.g;
+    this.dot31(SW3 / 2, y, 50, "#e0392f");
+    g.save();
+    g.translate(SW3 / 2, y + 6);
+    g.rotate(2.356);
+    this.ic31("call", 0, 0, 48, "#fff");
+    g.restore();
+    if (label2) this.txt(label2, SW3 / 2, y + 82, 21, "#fff", 200, "center", 600);
+    this.hit(SW3 / 2 - 66, y - 60, 132, 124, fn);
+  };
+  /* ---- somebody's ringing you: over whatever the phone was showing ---- */
+  P.ringView = function() {
+    const g = this.g, nm = VOX.ring.name;
+    g.fillStyle = "rgba(6,12,20,.5)";
+    g.fillRect(0, 0, SW3, SH4);
+    this.txt("Incoming call", SW3 / 2, 200, 28, "rgba(255,255,255,.8)", 400, "center", 600);
+    this.dot31(SW3 / 2, 390, 128, "rgba(111,227,154,.24)");
+    this.face31(nm, SW3 / 2, 390, 104);
+    this.txt(nm, SW3 / 2, 570, 48, "#fff", 480, "center", 800);
+    this.dot31(140, 820, 60, "#e0392f");
+    g.save();
+    g.translate(140, 826);
+    g.rotate(2.356);
+    this.ic31("call", 0, 0, 56, "#fff");
+    g.restore();
+    this.txt("Decline", 140, 916, 24, "#fff", 180, "center", 600);
+    this.hit(60, 740, 170, 190, () => voxAnswer(false));
+    this.big31("call", 400, 820, 60, "#1fa855", "", null);
+    this.txt("Answer", 400, 916, 24, "#fff", 180, "center", 600);
+    this.hit(310, 740, 170, 190, () => voxAnswer(true));
+  };
+  /* ---- ringing a business or a number ---- */
+  P.drawCall = function() {
+    const C2 = this.call, g = this.g, nm = C2.name.replace(/^[^\p{L}\p{N}(]+/u, "") || C2.name;
+    g.fillStyle = "rgba(6,12,20,.5)";
+    g.fillRect(0, 0, SW3, SH4);
+    this.face31(/^[\d(]/.test(nm) ? "#" + nm : nm, SW3 / 2, 350, 104);
+    this.txt(nm, SW3 / 2, 530, 44, "#fff", 480, "center", 800);
+    if (C2.done) {
+      g.textAlign = "center";
+      const t2 = C2.result || "Connected";
+      this.txt(t2, SW3 / 2, 582, t2.length > 34 ? 22 : 27, "#8df0b2", 490, "center", 600);
+    } else this.txt("Calling" + ".".repeat(1 + Math.floor(C2.t * 2) % 3), SW3 / 2, 582, 27, "rgba(255,255,255,.75)", 480, "center", 500);
+    this.end31(860, () => {
+      this.call = null;
+    });
+    this._ck = this.callKey();
+  };
+}
+
+// js/shoplots.js
+/* ---------- where a small shop goes: into the building it's in on the map if that building's really standing, into the casino if that's
+   where it is, and otherwise onto open ground of its own. Never on top of anything ---------- */
+function polyHit31(P, x, z, half) {
+  /* does a square lot touch this outline at all? */
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+  for (const [u, v] of P) a = Math.min(a, u), b = Math.max(b, u), c = Math.min(c, v), d = Math.max(d, v);
+  if (x + half < a || x - half > b || z + half < c || z - half > d) return false;
+  if (pip3(x, z, P)) return true;
+  for (let i = 0, n = P.length; i < n; i++) {
+    /* each wall, clipped against the square */
+    const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % n];
+    let t0 = 0, t1 = 1, out = false;
+    for (const [p, q] of [[x0 - x, x1 - x0], [z0 - z, z1 - z0]]) {
+      if (Math.abs(q) < 1e-9) {
+        if (Math.abs(p) > half) out = true;
+        continue;
+      }
+      let u = (-half - p) / q, v = (half - p) / q;
+      if (u > v) [u, v] = [v, u];
+      t0 = Math.max(t0, u);
+      t1 = Math.min(t1, v);
+    }
+    if (!out && t0 <= t1) return true;
+  }
+  return false;
+}
+/* every building outline on this tile's map, once */
+function lotBlds31(w, t2, ways) {
+  if (t2.lot31) return t2.lot31;
+  const L = [];
+  for (const w2 of ways) if (w2.tags && w2.geom && w2.geom.length > 3 && (w2.tags.building || w2.tags.shop === "mall" || w2.stad31) && w2.tags.building !== "no") L.push(w2.geom.map(([a, b]) => w.proj(a, b)));
+  for (const s of ways.stads || []) L.push(s.P);
+  return t2.lot31 = L;
+}
+/* is this mapped building standing here as itself? (one of the game's own places may have been built instead) */
+function hostUp31(w, bw, poly) {
+  const sp = w.bldSpans.get(bw.id);
+  if (sp) return !sp.hiddenBy;
+  let n = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length], l = hyp2(bx - ax, bz - az) || 1, mx = (ax + bx) / 2, mz = (az + bz) / 2, s = pip3(mx - (bz - az) / l * 1.5, mz + (bx - ax) / l * 1.5, poly) ? 1 : -1;
+    if (w.builtAt(mx - (bz - az) / l * 1.5 * s, mz + (bx - ax) / l * 1.5 * s, 0.3)) n++;
+  }
+  return n > 0 && !w.pois.some((q) => q.kind !== "mall" && q.L && pip3(q.x, q.z, poly));
+}
+/* the casino this salon's in, if it's in one: its key */
+function casOf31(w, ways, p0, x, z, bw) {
+  const C = w.casinoSpots || [];
+  if (!C.length) return null;
+  const P = bw && bw.geom.map(([a, b]) => w.proj(a, b));
+  for (const c of C) if (hyp2(c[0] - x, c[1] - z) < 14 || P && pip3(c[0], c[1], P)) return c[2];
+  for (const w2 of ways) if (w2.tags && isCasino(w2.tags) && w2.geom && w2.geom.length > 3 && pip3(p0.lat, p0.lon, w2.geom)) {
+    const Q = w2.geom.map(([a, b]) => w.proj(a, b)), c = C.find((q) => pip3(q[0], q[1], Q));
+    if (c) return c[2];
+  }
+  return null;
+}
+/* salons waiting for their casino to be built */
+function casSalons31(w) {
+  const Q = w.casSalQ;
+  if (!Q || !Q.length) return;
+  for (const q of Q.slice()) {
+    const t2 = w.tiles.get(q.tile), p = w.pois.find((r) => r.key === q.cas && r.casino && r.L);
+    if (!t2) {
+      Q.splice(Q.indexOf(q), 1);
+      continue;
+    }
+    if (!p) continue;
+    Q.splice(Q.indexOf(q), 1);
+    const tc = w.tiles.get(p.tile) || t2, L = p.L, c = Math.cos(p.yaw), s = Math.sin(p.yaw), z = L.F - L.T - 0.06;
+    /* along the front wall, inside, clear of the tables and the machines */
+    const solid = [...(L.plan && L.plan.solids) || [], ...L.walls.slice(1, 3)];
+    let at = null;
+    for (let k = 0; k < 60 && at == null; k++) {
+      const x = (k & 1 ? 1 : -1) * (L.dw / 2 + 3.9 + (k >> 1) * 0.5);
+      if (Math.abs(x) + 3.4 > L.W / 2 - L.T) continue;
+      if (!solid.some(([a, b, u, v]) => Math.abs(a - x) < u / 2 + 3.3 && b + v / 2 > z - 2.6)) at = x;
+    }
+    if (at == null) for (let k = 0; k < 60 && at == null; k++) {
+      const x = (k & 1 ? 1 : -1) * (L.dw / 2 + 3.9 + (k >> 1) * 0.5);
+      if (Math.abs(x) + 3.4 <= L.W / 2 - L.T && !solid.some(([a, b, u, v]) => Math.abs(a - x) < u / 2 + 1.3 && b + v / 2 > z - 2.2)) at = x;
+    }
+    if (at == null) continue;
+    const wx = p.x + at * c + z * s, wz = p.z - at * s + z * c;
+    w.placeMall(tc, { id: q.id, poly: [[-3, -3], [3, -3], [3, 3], [-3, 3]].map(([a, b]) => [wx + a, wz + b]), name: q.name, area: 180, at: { x: wx, z: wz, yaw: p.yaw + Math.PI, y: p.y + 0.02 }, inCas: true }, "barber");
+  }
+}
+
+// js/gym.js
+/* ---------- gyms, where they really are and under their own names (like the bars and salons). Benches, racks, treadmills, a bag to hit.
+   It's all just for fun: working out never changes your body, your health or anything else ---------- */
+var GYM_STY = [{ wall: "#23272f", acc: "#ffcf24", trim: "#f2f3f5", floor: "#2d3036", mat: "#4a4f58" }, { wall: "#e9ebee", acc: "#d8362e", trim: "#1b1e24", floor: "#3a3d43", mat: "#565b64" }, { wall: "#1d2c3f", acc: "#35c3e8", trim: "#eef4f8", floor: "#2b3038", mat: "#47505c" }, { wall: "#2a2430", acc: "#a06bf0", trim: "#f3eefa", floor: "#2e2b34", mat: "#514b5c" }];
+var gymSty = (n) => GYM_STY[nameHash(n || "gym") % 4];
+var GYM_JOKE = [[/planet\s*fitness/i, "Planet Flatness"], [/gold'?s\s*gym/i, "Olds Gym"], [/\bla\s*fitness/i, "LA Fitnap"], [/anytime\s*fitness/i, "Sometime Fitness"], [/24\s*hour\s*fitness/i, "25 Hour Fitness"], [/\bcrunch\b/i, "Munch Fitness"], [/snap\s*fitness/i, "Snack Fitness"], [/orange\s*theory/i, "Orange Guess"], [/equinox/i, "Equalnox"], [/life\s*time/i, "Half Time Fitness"], [/mc\s*fit/i, "MacFlat"], [/fitness\s*first/i, "Fitness Last"], [/basic[\s-]*fit/i, "Basically Fit"], [/pure\s*gym/i, "Poor Gym"], [/zdrofit/i, "Zdrowofit"], [/city\s*fit/i, "Sitty Fit"], [/just\s*gym/i, "Just Jim"], [/\bymca\b/i, "Y M C Eh"], [/planet\s*fit/i, "Planet Flatness"]];
+function gymName(n) {
+  const j = GYM_JOKE.find((q) => q[0].test(n || ""));
+  return j ? j[1] : String(n || "Iron Works Gym").slice(0, 40);
+}
+/* is this place on the map a gym you'd lift weights in? (not a school's hall, a playground's bars or a pilates corner) */
+function isGym(t2) {
+  if (!t2 || t2.highway || t2.railway || t2.leisure === "fitness_station" || t2.disused || t2.shop && !t2.leisure) return false;
+  if (/yoga|pilates|dance|swimming/i.test(t2.sport || "") && !/fitness|gym|weight|crossfit/i.test((t2.sport || "") + " " + (t2.name || ""))) return false;
+  if (t2.leisure === "fitness_centre" || t2.amenity === "gym") return true;
+  return t2.leisure === "sports_centre" && (/(^|;)\s*(fitness|gym|weightlifting|crossfit|bodybuilding)\s*(;|$)/i.test(t2.sport || "") || /\bgym\b|fitness|crossfit|si[łl]owni/i.test(t2.name || ""));
+}
+function gymSign(name) {
+  const S2 = gymSty(name);
+  return signTex("gym:" + name, (x, W3, H3) => {
+    x.fillStyle = "#14161b";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = S2.acc;
+    x.fillRect(0, H3 - 9, W3, 9);
+    /* a dumbbell each end */
+    for (const X of [40, W3 - 40]) {
+      x.fillRect(X - 22, H3 / 2 - 5, 44, 8);
+      for (const s of [-1, 1]) x.fillRect(X + s * 20 - 5, H3 / 2 - 21, 10, 40), x.fillRect(X + s * 11 - 4, H3 / 2 - 16, 8, 30);
+    }
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#fff";
+    fitText(x, name, W3 - 160, H3 * 0.52, "Arial, sans-serif", 900);
+    x.fillText(name, W3 / 2, H3 * 0.47);
+  }, 512, 128);
+}
+function gymEntrance(name) {
+  const S2 = gymSty(name), A = Acc();
+  box2(A, "solid", 9, 4.4, 0.3, 0, 2.2, 0.15, S2.wall);
+  box2(A, "solid", 9.1, 0.2, 0.5, 0, 4.42, 0.22, S2.acc);
+  box2(A, "solid", 9.1, 0.4, 0.38, 0, 0.2, 0.19, "#17191d");
+  box2(A, "solid", 2.3, 2.6, 0.12, 0, 1.3, 0.32, "#17191d");
+  for (const s of [-1, 1]) {
+    box2(A, "glow", 0.98, 2.35, 0.04, s * 0.52, 1.24, 0.38, "#eaf4ff");
+    box2(A, "solid", 0.05, 0.9, 0.07, s * 0.12, 1.2, 0.44, "#c3c9cf");
+    box2(A, "solid", 2.9, 2, 0.12, s * 2.85, 1.65, 0.31, "#17191d");
+    box2(A, "glow", 2.7, 1.8, 0.02, s * 2.85, 1.65, 0.375, "#d9e8f4");
+    /* somebody's treadmill and a rack, seen through the glass */
+    for (let k = 0; k < 3; k++) {
+      const x = s * 2.85 - 0.9 + k * 0.9;
+      box2(A, "solid", 0.5, 0.08, 0.03, x, 0.95, 0.4, "#2a2d33");
+      box2(A, "solid", 0.05, 0.75, 0.03, x + 0.2, 1.3, 0.4, "#8a9097");
+      box2(A, "glow", 0.26, 0.16, 0.03, x + 0.1, 1.72, 0.405, S2.acc);
+    }
+    box2(A, "solid", 0.14, 4.2, 0.16, s * 4.35, 2.1, 0.36, S2.acc);
+  }
+  const g = build(A);
+  g.add(sign(gymSign(name), 6.6, 1.32, 0, 3.55, 0.33));
+  return g;
+}
+/* what each piece of kit does: the button, how long a rep takes, the weight you start on (kg), what it's called */
+var GYM_KIT = {
+  bench: ["🏋️", "Bench press", 1.7, 40], squat: ["🏋️", "Squat", 1.8, 60], dead: ["🏋️", "Deadlift", 1.9, 80], ohp: ["🏋️", "Shoulder press", 1.6, 30], curl: ["💪", "Dumbbell curls", 1.2, 10],
+  pull: ["💪", "Pull-ups", 1.7, 0], run: ["🏃", "Treadmill", 0, 0], bike: ["🚴", "Exercise bike", 0, 0], bag: ["🥊", "Punching bag", 0.42, 0]
+};
+function gymBarGeo(k) {
+  /* a loaded bar (or a pair of dumbbells), lying along x, middle at the origin */
+  const A = Acc(), rod = (r, l, x, c, n = 12) => put2(A, "solid", new THREE5.CylinderGeometry(r, r, l, n), c, x, 0, 0, 0, 0, Math.PI / 2);
+  if (k === "db") {
+    rod(0.017, 0.16, 0, "#b9c0c7", 8);
+    for (const s of [-1, 1]) rod(0.075, 0.09, s * 0.115, "#24272c", 6), rod(0.05, 0.02, s * 0.165, "#8a9097", 6);
+  } else {
+    rod(0.015, 2.1, 0, "#c3c9cf", 8);
+    for (const s of [-1, 1]) rod(0.026, 0.4, s * 0.86, "#aeb5bc", 8), rod(0.225, 0.045, s * 0.72, "#c8352c", 20), rod(0.17, 0.04, s * 0.78, "#2b5fa8", 18), rod(0.12, 0.03, s * 0.82, "#e8b04a", 16);
+  }
+  return build(A).children[0];
+}
+function gymInterior(name) {
+  const W3 = 20, D = 27, H3 = 4.6, S2 = gymSty(name), walls2 = [], spots2 = [], shops = [], seats = [], root = new THREE5.Group(), kit = [], wall = (x, z, w2, d) => walls2.push([x, z, w2, d]), PI = Math.PI;
+  /* kit: { k, x, z, a: the way you face, bar: height it rests at } */
+  for (let i = 0; i < 4; i++) kit.push({ k: "run", x: -7.9, z: -5.4 - i * 1.75, a: -PI / 2 });
+  for (let i = 0; i < 3; i++) kit.push({ k: "bike", x: -7.9, z: -13 - i * 1.6, a: -PI / 2 });
+  for (let i = 0; i < 3; i++) kit.push({ k: "bench", x: 7.2 - 0, z: -7 - i * 2.9, a: -PI / 2, bar: 1.05 });
+  for (let i = 0; i < 2; i++) kit.push({ k: "squat", x: -1.9 + i * 4.4, z: -24.2, a: 0, bar: 1.38 });
+  kit.push({ k: "ohp", x: 6.9, z: -24.2, a: 0, bar: 1.32 }, { k: "dead", x: 0.4, z: -18.6, a: PI, bar: 0.24 }, { k: "dead", x: 0.4, z: -14.6, a: PI, bar: 0.24 }, { k: "curl", x: 7.9, z: -17, a: PI / 2 }, { k: "curl", x: 7.9, z: -19, a: PI / 2 }, { k: "pull", x: -6.6, z: -23.9, a: 0 }, { k: "bag", x: -6, z: -19.6, a: -PI / 2 });
+  for (const q of kit) {
+    if (q.k === "run") wall(q.x - 0.5, q.z, 1.5, 0.86);
+    else if (q.k === "bike") wall(q.x - 0.3, q.z, 1.1, 0.55);
+    else if (q.k === "bench") wall(q.x + 0.35, q.z, 1.9, 0.5), wall(q.x + 0.95, q.z, 0.3, 1.3);
+    else if (q.k === "squat" || q.k === "ohp") wall(q.x, q.z - 1, 2.4, 0.5);
+    else if (q.k === "curl") wall(q.x + 1.3, q.z, 0.7, 2);
+    else if (q.k === "bag") wall(q.x - 0.8, q.z, 0.45, 0.45);
+  }
+  wall(3.6, -2.5, 3.4, 0.8);
+  wall(-4.6, -1.6, 3, 0.7);
+  for (const x of [-5.4, -4.6, -3.8]) seats.push([x, -1.6, 0, 0.46, x, -2.4, "sofa"]);
+  shops.push({ id: "mgym", name: "the front desk", side: 1, z: -2.5, bg: "#17191d", fg: "#ffffff", acc: S2.acc, stand: [3.6, -3.7], clerk: [3.6, -1.6], face: PI });
+  spots2.push([0, -4], [-4.6, -7.4], [3.4, -9.6], [-4.4, -13], [3.2, -13], [3.6, -21], [-3.4, -17.4], [4.6, -17.6]);
+  const bars = {}, make = () => {
+    const A = Acc(), dk = "#1f2227", st = "#9aa1a9", B = (w2, h, d, x, y, z, c, ry = 0) => box2(A, "solid", w2, h, d, x, y, z, c, ry), G4 = (w2, h, d, x, y, z, c, ry = 0) => box2(A, "glow", w2, h, d, x, y, z, c, ry);
+    B(W3, 0.2, D, 0, -0.1, -D / 2, S2.floor);
+    for (const [w2, d, x, z] of [[8, 13.4, 5.6, -12], [18.6, 5.2, 0, -23.8], [3.4, 11, -7.8, -10.6], [3.4, 7.6, 0.4, -16.6]]) B(w2, 0.016, d, x, 4e-3, z, S2.mat);
+    B(W3, 0.3, D, 0, H3 + 0.15, -D / 2, "#2a2d33");
+    for (let i = 0; i < 5; i++) for (const x of [-6.4, 0, 6.4]) G4(0.16, 0.05, 3.6, x, H3 - 0.04, -3 - i * 5.2, "#fdfbf2"), B(0.28, 0.08, 3.8, x, H3 + 0, -3 - i * 5.2, dk);
+    for (const s of [-1, 1]) B(0.4, H3, D, s * (W3 / 2 + 0.2), H3 / 2, -D / 2, S2.wall), G4(0.03, 0.1, D - 1, s * (W3 / 2 - 0.02), 3.5, -D / 2, S2.acc);
+    B(W3, H3, 0.4, 0, H3 / 2, -D - 0.2, S2.wall);
+    for (const s of [-1, 1]) B((W3 - 2) / 2, H3, 0.4, s * (W3 + 2) / 4, H3 / 2, 0.2, S2.wall);
+    B(2, H3 - 2.5, 0.4, 0, 2.5 + (H3 - 2.5) / 2, 0.2, S2.wall);
+    G4(2, 2.5, 0.05, 0, 1.25, 0.02, "#cfe3f2");
+    roomPane2(A, "out", 2, 2.5, 0, 1.25, -0.01, PI, "#ffffff", 0.02, 1);
+    for (const x of [-6, 6.4]) B(4.4, 2.3, 0.04, x, 2, -0.01, dk), roomPane2(A, "out", 4.2, 2.1, x, 2, -0.04, PI, "#ffffff", 0.9, 1);
+    /* mirrors down the weights side */
+    for (let i = 0; i < 5; i++) B(0.03, 2.3, 3.7, W3 / 2 - 0.02, 1.7, -7 - i * 3.9, dk), G4(0.02, 2.16, 3.56, W3 / 2 - 0.04, 1.7, -7 - i * 3.9, "#8fa3b0");
+    /* front desk, drinks fridge, a bench by the window */
+    B(3.4, 1.05, 0.7, 3.6, 0.52, -2.5, "#17191d");
+    B(3.5, 0.06, 0.85, 3.6, 1.08, -2.5, "#c9b28a");
+    G4(3.2, 0.06, 0.02, 3.6, 0.9, -2.87, S2.acc);
+    B(0.44, 0.3, 0.03, 4.3, 1.3, -2.4, dk);
+    B(1.1, 2, 0.6, 8.6, 1, -0.8, dk);
+    G4(0.95, 1.75, 0.02, 8.6, 1.05, -1.11, "#dff2ff");
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) B(0.09, 0.24, 0.05, 8.24 + i * 0.145, 0.46 + j * 0.42, -1.13, ["#d2352c", "#35c3e8", "#8bd450", "#f2c14e"][(i + j) % 4]);
+    B(3, 0.12, 0.6, -4.6, 0.42, -1.6, S2.acc);
+    for (const x of [-5.9, -3.3]) B(0.08, 0.38, 0.5, x, 0.19, -1.6, st);
+    /* lockers */
+    for (let i = 0; i < 9; i++) B(0.42, 1.9, 0.5, -W3 / 2 + 0.55, 0.95, -1.6 - i * 0, i % 2 ? "#3a3f48" : "#444a54");
+    for (let i = 0; i < 5; i++) B(0.5, 1.9, 0.44, -W3 / 2 + 0.3, 0.95, -0.7 - i * 0.46, i % 2 ? S2.acc : "#3a3f48");
+    for (const q of kit) {
+      const { x, z } = q;
+      if (q.k === "run") {
+        B(1.75, 0.16, 0.76, x - 0.15, 0.1, z, dk);
+        B(1.5, 0.02, 0.52, x - 0.1, 0.19, z, "#0f1012");
+        for (let k = 0; k < 7; k++) B(0.03, 6e-3, 0.5, x + 0.55 - k * 0.21, 0.202, z, "#3a3d43");
+        for (const s of [-1, 1]) B(0.07, 1.2, 0.07, x - 0.92, 0.7, z + s * 0.36, st), B(0.7, 0.05, 0.05, x - 0.6, 1, z + s * 0.36, dk);
+        B(0.12, 0.5, 0.8, x - 0.95, 1.42, z, dk);
+        G4(0.02, 0.32, 0.6, x - 0.88, 1.44, z, "#57c8ff");
+        G4(0.02, 0.05, 0.4, x - 0.88, 1.2, z, S2.acc);
+      } else if (q.k === "bike") {
+        B(1.1, 0.07, 0.14, x - 0.25, 0.05, z, dk);
+        B(0.08, 0.9, 0.08, x + 0.02, 0.45, z, st);
+        B(0.3, 0.09, 0.24, x + 0.02, 0.92, z, dk);
+        B(0.08, 1.15, 0.08, x - 0.62, 0.6, z, st);
+        put2(A, "solid", new THREE5.CylinderGeometry(0.24, 0.24, 0.1, 16), S2.acc, x - 0.62, 0.36, z, PI / 2);
+        B(0.06, 0.05, 0.5, x - 0.55, 1.14, z, dk);
+        G4(0.02, 0.2, 0.28, x - 0.6, 1.3, z, "#57c8ff");
+      } else if (q.k === "bench") {
+        B(1.35, 0.1, 0.34, x + 0.15, 0.42, z, "#a3202e");
+        for (const o of [-0.4, 0.7]) B(0.08, 0.38, 0.3, x + o, 0.19, z, dk);
+        for (const s of [-1, 1]) B(0.08, 1.1, 0.08, x + 0.62, 0.55, z + s * 0.56, st), B(0.14, 0.05, 0.08, x + 0.55, 1.02, z + s * 0.56, dk), B(0.5, 0.05, 0.08, x + 0.62, 0.03, z + s * 0.56, dk);
+      } else if (q.k === "squat" || q.k === "ohp") {
+        for (const s of [-1, 1]) for (const o of [-1.1, 0.35]) B(0.09, 2.5, 0.09, x + s * 0.62, 1.25, z + o, o > 0 ? S2.acc : st);
+        for (const s of [-1, 1]) B(0.08, 0.08, 1.5, x + s * 0.62, 2.46, z - 0.38, st), B(0.07, 0.05, 0.16, x + s * 0.62, q.bar - 0.05, z + 0.44, dk);
+        B(1.3, 0.08, 0.08, x, 2.46, z - 1.1, st);
+        for (const s of [-1, 1]) for (let k = 0; k < 3; k++) put2(A, "solid", new THREE5.CylinderGeometry(0.22 - k * 0.03, 0.22 - k * 0.03, 0.05, 16), ["#c8352c", "#2b5fa8", "#e8b04a"][k], x + s * (0.72 + k * 0.06), 0.5 + k * 0.5, z - 1.1, 0, 0, PI / 2);
+      } else if (q.k === "dead") {
+        B(2.7, 0.05, 1.7, x, 0.03, z - 0.3, "#6d4b2f");
+        for (const s of [-1, 1]) B(0.62, 0.056, 1.7, x + s * 1.04, 0.032, z - 0.3, "#191b1f");
+      } else if (q.k === "curl") {
+        for (let j = 0; j < 3; j++) {
+          B(0.36, 0.05, 1.9, x + 1.45 - j * 0.12, 0.92 - j * 0.33, z, st);
+          for (let i = 0; i < 5; i++) for (const s of [-1, 1]) put2(A, "solid", new THREE5.CylinderGeometry(0.07 + j * 0.012, 0.07 + j * 0.012, 0.08, 6), "#24272c", x + 1.45 - j * 0.12 + s * 0.1, 1.02 - j * 0.33, z - 0.76 + i * 0.38, 0, 0, PI / 2);
+        }
+        for (const s of [-1, 1]) B(0.5, 1, 0.06, x + 1.35, 0.5, z + s * 0.95, dk);
+      } else if (q.k === "pull") {
+        for (const s of [-1, 1]) B(0.1, 2.7, 0.1, x + s * 0.75, 1.35, z, S2.acc), B(0.12, 0.06, 1.2, x + s * 0.75, 0.03, z, dk);
+        put2(A, "solid", new THREE5.CylinderGeometry(0.022, 0.022, 1.5, 10), st, x, 2.55, z, 0, 0, PI / 2);
+      } else if (q.k === "bag") B(0.1, 0.12, 1.4, x - 0.8, H3 - 0.1, z, dk), B(1.4, 0.12, 0.1, x - 0.8, H3 - 0.1, z, dk);
+    }
+    const g = build(A);
+    g.add(sign(gymSign(name), 6, 1.2, 0, 3.6, -D + 0.03));
+    /* the things that move: each bar, the dumbbells, the bag */
+    kit.forEach((q, i) => {
+      let m = null;
+      if (q.bar) {
+        m = GYM_.bar || (GYM_.bar = gymBarGeo("bar"));
+        m = new THREE5.Mesh(m.geometry, m.material);
+        q.rest = q.k === "bench" ? [q.x + 0.55, q.bar + 0.03, q.z, PI / 2] : q.k === "dead" ? [q.x, q.bar, q.z - 0.42, 0] : [q.x, q.bar, q.z + 0.46, 0];
+      } else if (q.k === "bag") {
+        const B9 = Acc();
+        put2(B9, "solid", new THREE5.CylinderGeometry(0.19, 0.17, 1.15, 14), "#a3202e", 0, -3.2, 0);
+        put2(B9, "solid", new THREE5.CylinderGeometry(0.195, 0.195, 0.09, 14), "#17191d", 0, -2.85, 0);
+        for (let k = 0; k < 4; k++) put2(B9, "solid", new THREE5.CylinderGeometry(9e-3, 9e-3, 2.63, 5), "#aeb5bc", Math.sin(k * PI / 2) * 0.08, -1.31, Math.cos(k * PI / 2) * 0.08, -Math.cos(k * PI / 2) * 0.06, 0, Math.sin(k * PI / 2) * 0.06);
+        m = build(B9).children[0];
+        q.rest = [q.x - 0.8, H3 - 0.12, q.z, 0];
+      }
+      if (!m) return;
+      m.position.set(q.rest[0], q.rest[1], q.rest[2]);
+      m.rotation.set(0, q.rest[3], 0);
+      m.castShadow = true;
+      g.add(m);
+      bars[i] = m;
+    });
+    root.add(g);
+  };
+  return { group: root, make, kit, bars, L: { W: W3, D, H: H3, walls: walls2, spots: spots2, shops, seats, checkin: [], gate: null, doorIn: [0, -1.2] } };
+}
+var GYM_ = {};
+/* ---- using it. One press starts, each press is a rep, walking off puts it back ---- */
+function gymHere() {
+  const p = foot && foot.room;
+  if (!p || !p.gym || !p.mallI || !p.mallI.kit || W2.gymW) return null;
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = foot.x - p.x, dz = foot.z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c + 2;
+  let best = null, bd = 1.25;
+  p.mallI.kit.forEach((q, i) => {
+    const w3 = gymStand(q), d = hyp2(w3[0] - lx, w3[1] - lz);
+    if (d < bd) bd = d, best = { p, q, i };
+  });
+  return best;
+}
+/* where you walk up to it (beside the bench, behind the treadmill) */
+function gymStand(q) {
+  if (q.k === "bench") return [q.x - 1.1, q.z];
+  if (q.k === "run") return [q.x + 1.05, q.z];
+  if (q.k === "bike") return [q.x + 0.75, q.z];
+  return [q.x, q.z + (q.k === "squat" || q.k === "ohp" ? 0.9 : 0)];
+}
+function gymAct() {
+  const G4 = W2.gymW;
+  if (G4) {
+    const K = GYM_KIT[G4.q.k];
+    return { ic: K[0], label: G4.q.k === "run" ? "Faster (" + (6 + G4.lv * 2) + " km/h)" : G4.q.k === "bike" ? "Pedal harder" : G4.q.k === "bag" ? "Hit it! · " + G4.n : "Rep " + (G4.n % 10 + 1) + (K[3] ? " · " + G4.kg + " kg" : ""), go: () => (gymRep(), true) };
+  }
+  const h = gymHere();
+  return h ? { ic: GYM_KIT[h.q.k][0], label: GYM_KIT[h.q.k][1], go: () => (gymStart(h), true) } : null;
+}
+function gymStart(h) {
+  const { p, q } = h, K = GYM_KIT[q.k], off = q.k === "bench" ? [0.42, 0] : q.k === "squat" || q.k === "ohp" ? [0, 0.62] : [0, 0], [x, z] = shopW(p, q.x + off[0], q.z + off[1] - 2);
+  let best = {};
+  try {
+    best = JSON.parse(localStorage.getItem("osm.gym.best") || "{}") || {};
+  } catch {
+  }
+  W2.gymW = { p, q, i: h.i, x, z, a: p.yaw + q.a, t: 0, r: -1, n: 0, sets: 0, kg: K[3], lv: 0, ph: 0, amp: 0, best, vy: null };
+  foot.sp = 0;
+  hudMsg(q.k === "run" || q.k === "bike" ? `${K[0]} ${K[1].toUpperCase()} · PRESS TO GO FASTER · WALK OFF TO STOP` : `${K[0]} ${K[1].toUpperCase()} · PRESS FOR EACH REP · WALK OFF WHEN YOU'RE DONE`, 2600);
+  try {
+    Audio2.click();
+  } catch {
+  }
+}
+function gymRep() {
+  const G4 = W2.gymW, k = G4.q.k;
+  if (k === "run" || k === "bike") {
+    G4.lv = (G4.lv + 1) % 6;
+    if (!G4.lv) hudMsg("😮‍💨 COOLING DOWN", 1100);
+    return;
+  }
+  if (G4.r < 0 && !G4.drop) G4.r = 0;
+  else G4.q2 = true;
+}
+function gymDone(G4) {
+  const K = GYM_KIT[G4.q.k], k = G4.q.k;
+  G4.n++;
+  if (k === "bag") {
+    G4.amp = Math.min(0.55, G4.amp + 0.2);
+    if (G4.n % 20 === 0) hudMsg("🥊 " + G4.n + " HITS!", 1200);
+    return;
+  }
+  try {
+    G4.n % 10 ? Audio2.click() : Audio2.chime(6);
+  } catch {
+  }
+  if (G4.n % 10) return;
+  G4.sets++;
+  const was = G4.best[k] || 0;
+  if (K[3] && G4.kg > was) {
+    G4.best[k] = G4.kg;
+    try {
+      localStorage.setItem("osm.gym.best", JSON.stringify(G4.best));
+    } catch {
+    }
+  }
+  hudMsg(K[3] ? `✅ 10 × ${G4.kg} KG${G4.kg > was ? " · NEW BEST!" : ""} · NEXT SET ${G4.kg + (k === "curl" ? 2 : 20)} KG` : `✅ SET OF 10 · ${G4.n} IN ALL`, 2200);
+  if (K[3]) G4.kg += k === "curl" ? 2 : 20;
+}
+function gymEnd() {
+  const G4 = W2.gymW;
+  W2.gymW = null;
+  if (!G4) return;
+  const m = G4.p.mallI && G4.p.mallI.bars[G4.i], r = G4.q.rest;
+  if (m && r) m.position.set(r[0], r[1], r[2]), m.rotation.set(0, r[3], 0);
+  if (GYM_.db) for (const o of GYM_.db) o.visible = false;
+}
+/* pushing the stick for a moment is walking off */
+function gymRide(dt, mx, my) {
+  const G4 = W2.gymW;
+  G4.go = G4.t > 0.4 && hyp2(mx, my) > 0.35 ? (G4.go || 0) + dt : 0;
+  if (G4.go > 0.2) {
+    const s2 = gymStand(G4.q), [x, z] = shopW(G4.p, s2[0], s2[1] - 2);
+    foot.x = x;
+    foot.z = z;
+    foot.sp = 0;
+    gymEnd();
+  }
+}
+/* each frame, just before your body's drawn */
+function gymStep(dt) {
+  const G4 = W2.gymW;
+  if (!G4) return;
+  if (!foot || foot.room !== G4.p || foot.anim || foot.down > 0 || W2.sitP) return gymEnd();
+  const moved = hyp2(foot.x - G4.x, foot.z - G4.z), k = G4.q.k, K = GYM_KIT[k];
+  G4.t += dt;
+  /* in the headset you just walk away from it */
+  if (vr.presenting && moved > 0.9) return gymEnd();
+  if (!vr.presenting) {
+    foot.x = G4.x;
+    foot.z = G4.z;
+    foot.body = G4.a;
+    foot.sp = 0;
+  }
+  if (k === "run" || k === "bike") {
+    const v = k === "run" ? 1.6 + G4.lv * 0.62 : 1.2 + G4.lv * 0.5;
+    G4.v = (G4.v || 0) + (v - (G4.v || 0)) * Math.min(1, dt * 2);
+    if (k === "run" && !vr.presenting) foot.sp = G4.v, foot.ph += dt * G4.v * gaitRate(G4.v);
+    G4.ph += dt * G4.v * 3;
+    G4.km = (G4.km || 0) + G4.v * dt;
+    if (Math.floor(G4.km / 100) > (G4.k1 || 0)) G4.k1 = Math.floor(G4.km / 100), hudMsg(K[0] + " " + G4.k1 * 100 + " M", 1100);
+  } else if (vr.presenting) gymVR(G4);
+  else if (G4.r >= 0) {
+    G4.r += dt / K[2];
+    if (G4.r >= 1) gymDone(G4), G4.r = G4.q2 ? 0 : -1, G4.q2 = false;
+  }
+  if (k === "bag") {
+    G4.amp *= Math.exp(-dt * 0.7);
+    const m = G4.p.mallI.bars[G4.i];
+    if (m) m.rotation.set(0, 0, Math.sin(G4.t * 3.4) * G4.amp * 0.7);
+  }
+}
+/* in the headset you do the lifting: a rep counts when your hands go down and come back up */
+function gymVR(G4) {
+  const y = [], P = GYM_.v || (GYM_.v = [new THREE76.Vector3(), new THREE76.Vector3()]);
+  let n = 0;
+  for (const h of vr.hands) if (h.src && n < 2) vr.palmPos(h, P[n]), y.push(P[n++].y);
+  if (n < 2) return;
+  const m = G4.p.mallI.bars[G4.i];
+  if (G4.q.k === "bag") {
+    const b = shopW(G4.p, G4.q.rest[0], G4.q.rest[2] - 2);
+    for (let i = 0; i < 2; i++) {
+      const d = hyp2(P[i].x - b[0], P[i].z - b[1]), was = G4["h" + i];
+      if (d < 0.34 && was > 0.34 && P[i].y > foot.y + 0.7) gymDone(G4), vr.pulse && vr.pulse(0.6, 60);
+      G4["h" + i] = d;
+    }
+    return;
+  }
+  const h = (y[0] + y[1]) / 2;
+  G4.lo = Math.min(G4.lo ?? h, h);
+  G4.hi = Math.max(G4.hi ?? h, h);
+  if (!G4.up && h - G4.lo > 0.28) G4.up = true, G4.hi = h, gymDone(G4), vr.pulse && vr.pulse(0.4, 50);
+  else if (G4.up && G4.hi - h > 0.24) G4.up = false, G4.lo = h;
+  if (m && G4.q.bar) {
+    const c = G4.p, q = _gyv.addVectors(P[0], P[1]).multiplyScalar(0.5);
+    gymLocal(m, c, q.x, q.y, q.z, Math.atan2(-(P[1].z - P[0].z), P[1].x - P[0].x));
+  }
+}
+var _gyv = new THREE76.Vector3();
+/* put a loose piece somewhere out in the world's own measure (it hangs in the room) */
+function gymLocal(m, p, x, y, z, ry) {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z;
+  m.position.set(dx * c - dz * s, y - p.shop.y, dx * s + dz * c + 2);
+  m.rotation.set(0, ry - p.yaw, 0);
+}
+/* your body for it: 0 = the start of a rep, 1 = the middle, 0 again */
+function gymPose(d) {
+  const G4 = W2.gymW;
+  if (!G4 || vr.presenting) return;
+  const k = G4.q.k, SH5 = d.standH || 1.64, hd = SH5 * 0.47, u = G4.r < 0 ? 0 : (1 - Math.cos(G4.r * Math.PI * 2)) / 2, h = G4.a, fx = Math.sin(h), fz = Math.cos(h), PI = Math.PI, a = _wa2, bar = G4.p.mallI.bars[G4.i], tired = G4.r >= 0 && G4.kg > 140 ? Math.sin(G4.t * 31) * 8e-3 : 0;
+  const at = (x, y, z, w2 = _gyv) => d.g.localToWorld(w2.set(x, y, z));
+  const stand = (lean, knee, back = 0) => {
+    /* bend at the hips and the knees, feet where they were */
+    const leg = SH5 - hd, hip = leg * (0.5 + 0.5 * Math.cos(knee)) - (1 - Math.cos(knee)) * 0.02, bk = back + (1 - Math.cos(knee)) * 0.16;
+    d.g.position.set(G4.x + fx * (hd * Math.sin(lean) - bk), foot.y + hip + hd * Math.cos(lean), G4.z + fz * (hd * Math.sin(lean) - bk));
+    d.g.rotation.set(lean, h, 0, "YXZ");
+    if (d.leg) for (const i of [0, 1]) d.leg(i, lean + knee, knee * 2, lean);
+  };
+  const put9 = (y, z, dy = 0) => {
+    if (!bar) return;
+    d.g.updateMatrixWorld();
+    const q = at(0, y, z);
+    gymLocal(bar, G4.p, q.x, q.y + dy, q.z, h);
+  };
+  if (k === "run") {
+    d.g.position.y += 0.2;
+    return;
+  }
+  if (k === "bike") {
+    d.g.position.set(G4.x + fx * 0.02, foot.y + 1 + hd, G4.z + fz * 0.02);
+    d.g.rotation.set(0.32, h, 0, "YXZ");
+    if (d.leg) for (const i of [0, 1]) {
+      const q = G4.ph + i * PI;
+      d.leg(i, 1.35 + Math.sin(q) * 0.36, 1.25 + Math.cos(q) * 0.42, 0.32);
+    }
+    a[0].set(-0.22, -0.5, 0.46);
+    a[1].set(0.22, -0.5, 0.46);
+  } else if (k === "bench") {
+    /* flat on your back, head under the bar */
+    d.g.position.set(G4.x, foot.y + 0.64, G4.z);
+    d.g.rotation.set(-PI / 2, h, 0, "YXZ");
+    if (d.leg) for (const i of [0, 1]) d.leg(i, 0.12, 1.55);
+    const z = 0.52 - u * 0.33;
+    a[0].set(-0.33, -0.27 + tired, z);
+    a[1].set(0.33, -0.27 - tired, z);
+    d.setArms(a);
+    return put9(-0.27, z);
+  } else if (k === "squat") {
+    stand(0.06 + u * 0.42, u * 1.02);
+    a[0].set(-0.34, -0.26, 0);
+    a[1].set(0.34, -0.26, 0);
+    d.setArms(a);
+    return put9(-0.2, -0.13);
+  } else if (k === "dead") {
+    const q = 1 - u;
+    stand(q * 1.02, q * 0.62, q * 0.05);
+    a[0].set(-0.3, -0.78, 0.13 + q * 0.12);
+    a[1].set(0.3, -0.78, 0.13 + q * 0.12);
+    d.setArms(a);
+    return put9(-0.8, 0.13 + q * 0.12);
+  } else if (k === "ohp") {
+    stand(0, 0);
+    const y = -0.2 + u * 0.5;
+    a[0].set(-0.31, y + tired, 0.17 - u * 0.12);
+    a[1].set(0.31, y - tired, 0.17 - u * 0.12);
+    d.setArms(a);
+    return put9(y, 0.17 - u * 0.12);
+  } else if (k === "curl") {
+    stand(0, 0);
+    a[0].set(-0.24, -0.76 + u * 0.46, 0.1 + Math.sin(u * PI) * 0.2 + u * 0.1);
+    a[1].set(0.24, -0.76 + u * 0.46, 0.1 + Math.sin(u * PI) * 0.2 + u * 0.1);
+    d.setArms(a);
+    if (!GYM_.db) {
+      const m = gymBarGeo("db");
+      GYM_.db = [0, 1].map(() => {
+        const o = new THREE76.Mesh(m.geometry, m.material);
+        scene.add(o);
+        return o;
+      });
+    }
+    d.g.updateMatrixWorld();
+    GYM_.db.forEach((o, i) => {
+      o.visible = true;
+      o.position.copy(at(a[i].x, a[i].y, a[i].z + 0.06));
+      o.rotation.set(0, h, 0);
+    });
+    return;
+  } else if (k === "pull") {
+    /* hanging from the bar, chin up to it and down */
+    const y = 2.55 - 0.5 + u * 0.42;
+    d.g.position.set(G4.x - fx * 0.06, foot.y + y, G4.z - fz * 0.06);
+    d.g.rotation.set(-0.06, h, 0, "YXZ");
+    if (d.leg) for (const i of [0, 1]) d.leg(i, 0.12, 0.5 + u * 0.4);
+    a[0].set(-0.3, 2.55 - y, 0.06);
+    a[1].set(0.3, 2.55 - y, 0.06);
+  } else if (k === "bag") {
+    /* guard up, left and right in turn */
+    const q = G4.r < 0 ? 0 : Math.sin(Math.min(1, G4.r * 1.5) * PI), s = G4.n & 1;
+    stand(0.08, 0.16);
+    d.g.rotation.y = h + (s ? -1 : 1) * q * 0.35;
+    a[s].set(s ? 0.1 : -0.1, -0.16, 0.24 + q * 0.34);
+    a[1 - s].set(s ? -0.16 : 0.16, -0.14, 0.22);
+  }
+  d.setArms(a);
+}
+
+// js/stadiums.js
+/* ---------- stadiums, ballparks and arenas, where they really are: the bowl follows the real outline on the map, the field lies where the
+   real one does and faces the same way, and you can walk (or drive) in through the gates, up the stands and onto the field. The whole bowl
+   is one surface worked out with sums, so it costs next to nothing to stand on ---------- */
+var STAD_DOME = /ford field|superdome|at&t stadium|nrg stadium|lucas oil|u\.?s\.? bank stadium|state farm stadium|sofi stadium|mercedes-benz stadium|allegiant stadium|tropicana field|rogers centre|loandepot|minute maid|daikin park|chase field|american family field|globe life field|syracuse|jma wireless|carrier dome|alamodome|the dome|\bdome\b/i;
+var STAD_SP = {
+  /* half width, half length of the whole playing area, how deep the seats go at most, word when you score, picture */
+  football: { hx: 33, hz: 65, cap: 56, ic: "🏈" }, soccer: { hx: 41, hz: 60, cap: 50, ic: "⚽" }, baseball: { cap: 46, ic: "⚾" }, hockey: { hx: 16, hz: 32, cap: 34, ic: "🏒" }, basketball: { hx: 12, hz: 19, cap: 38, ic: "🏀" }, track: { hx: 47, hz: 90, cap: 44, ic: "🏃" }
+};
+function isStad31(t2) {
+  if (!t2 || t2.highway || t2.railway || t2.landuse && !t2.leisure && !t2.building || t2.disused || t2["disused:leisure"] || t2.demolished) return false;
+  return t2.leisure === "stadium" || t2.building === "stadium";
+}
+function stadSport(t2, pitch, w, la, lo) {
+  const s = String(pitch && pitch.sport || t2.sport || "").toLowerCase(), n = String(t2["name:en"] || t2.name || ""), all = s + ";" + String(t2.sport || "").toLowerCase();
+  if (/american_football|canadian_football|gridiron/.test(s)) return "football";
+  if (/baseball|softball/.test(s)) return "baseball";
+  if (/ice_hockey|hockey/.test(all) && !/field_hockey/.test(all)) return "hockey";
+  if (/basketball/.test(all) && !/soccer|football|athletics/.test(all)) return "basketball";
+  if (/american_football|canadian_football/.test(all)) return "football";
+  if (/baseball/.test(all)) return "baseball";
+  if (/soccer|rugby|football/.test(s)) return "soccer";
+  if (/ballpark|baseball/i.test(n)) return "baseball";
+  if (/ice ?(hockey|rink|arena)|lodowisko/i.test(n)) return "hockey";
+  if (/basketball|coliseum center/i.test(n)) return "basketball";
+  if (/athletics|running/.test(all)) return "track";
+  const us = lo < -50 && la > 24;
+  if (us && /football|field|stadium/i.test(n)) return "football";
+  return us ? "football" : "soccer";
+}
+/* the smallest box round a shape: middle, direction of its long side, half sizes */
+function stadBox(P) {
+  let best = null;
+  for (let i = 0; i < P.length; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[(i + 1) % P.length], l = hyp2(bx - ax, bz - az);
+    if (l < 0.5) continue;
+    const ux = (bx - ax) / l, uz = (bz - az) / l;
+    let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+    for (const [x, z] of P) {
+      const p = x * ux + z * uz, q = -x * uz + z * ux;
+      a = Math.min(a, p), b = Math.max(b, p), c = Math.min(c, q), d = Math.max(d, q);
+    }
+    const A = (b - a) * (d - c);
+    if (!best || A < best.A) {
+      const p = (a + b) / 2, q = (c + d) / 2, long = b - a >= d - c;
+      best = { A, x: p * ux - q * uz, z: p * uz + q * ux, hl: Math.max(b - a, d - c) / 2, hw: Math.min(b - a, d - c) / 2, th: long ? Math.atan2(ux, uz) : Math.atan2(-uz, ux) };
+    }
+  }
+  return best;
+}
+function stadMid(P) {
+  let x = 0, z = 0, A = 0;
+  for (let i = 0; i < P.length; i++) {
+    const [a, b] = P[i], [c, d] = P[(i + 1) % P.length], k = a * d - c * b;
+    A += k, x += (a + c) * k, z += (b + d) * k;
+  }
+  return Math.abs(A) < 1 ? P[0].slice() : [x / (3 * A), z / (3 * A)];
+}
+/* the stadiums on this bit of map: [{ key, name, P: outline, x, z, tags }] */
+function stadSites(w, ways) {
+  const L = [];
+  for (const q of ways) {
+    if (!q.tags || !isStad31(q.tags) || !q.geom || q.geom.length < 5) continue;
+    const a = q.geom[0], b = q.geom[q.geom.length - 1];
+    if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 1e-5) continue;
+    const P = q.geom.slice(0, -1).map(([u, v]) => w.proj(u, v)), A = Math.abs(polyArea2(P)), [x, z] = stadMid(P);
+    if (A > 1200 && A < 9e5) L.push({ key: "stad:" + q.id, tags: q.tags, P, A, x, z, way: q });
+  }
+  L.sort((a, b) => b.A - a.A);
+  const out = [];
+  for (const s of L) {
+    const o = out.find((r) => pip3(s.x, s.z, r.P) || hyp2(s.x - r.x, s.z - r.z) < 60);
+    if (o) {
+      /* the stadium itself, inside the grounds it stands in */
+      if (s.A > 9e3 && (o.A > 45e3 && s.tags.building || !o.tags.name && s.tags.name)) o.P = s.P, o.A = s.A, o.x = s.x, o.z = s.z;
+      o.tags = { ...s.tags, ...o.tags };
+      continue;
+    }
+    out.push(s);
+  }
+  return out.filter((s) => {
+    if (s.tags.building === "stadium" && s.tags.leisure !== "stadium" && !s.tags.name && !s.tags.sport) return false;
+    const nm = s.tags["name:en"] || s.tags.name || "";
+    if (/velodrome|equestrian|race ?(track|way|course)|speedway|raceway|tennis|aquatic|swim|natatorium|amphitheat/i.test(nm + " " + (s.tags.sport || ""))) return false;
+    return !LANDMARKS.some((L9) => {
+      const [x, z] = w.proj(L9.lat, L9.lon);
+      return hyp2(x - s.x, z - s.z) < L9.r + 70;
+    });
+  });
+}
+var stadIn = (s, x, z) => (s.A > 7e4 ? hyp2(x - s.x, z - s.z) < 135 : true) && pip3(x, z, s.P);
+/* what was mapped there makes way: the building, the bits of stand, the lanes and paths under them */
+function stadFilter(w, t2, ways) {
+  const S2 = stadSites(w, ways);
+  if (!S2.length) return ways;
+  const drop = /* @__PURE__ */ new Set();
+  /* a real street through the middle of it: somebody's drawn the outline round a whole block. Leave that one alone */
+  const ok = S2.filter((s) => !ways.some((q) => q.tags && /^(motorway|trunk|primary|secondary|tertiary|residential)$/.test(q.tags.highway || "") && !(q.tags.tunnel && q.tags.tunnel !== "no") && q.geom && q.geom.some(([a, b]) => {
+    const [x, z] = w.proj(a, b);
+    return hyp2(x - s.x, z - s.z) < 45 && pip3(x, z, s.P);
+  })));
+  for (const s of ok) {
+    drop.add(s.way);
+    for (const q of ways) {
+      const tg = q.tags;
+      if (!tg || !q.geom || drop.has(q)) continue;
+      const foot9 = /^(service|footway|path|steps|pedestrian|cycleway|track|corridor)$/.test(tg.highway || "");
+      if (!foot9 && !tg.building && !tg["building:part"] && tg.amenity !== "parking" && tg.barrier == null) continue;
+      const P = q.geom.map(([a, b]) => w.proj(a, b));
+      if (P.filter((p) => stadIn(s, p[0], p[1])).length > P.length * (foot9 ? 0.5 : 0.55)) drop.add(q);
+    }
+    const x0 = t2.i * TILE, z0 = t2.j * TILE;
+    if (s.x >= x0 && s.x < x0 + TILE && s.z >= z0 && s.z < z0 + TILE) {
+      try {
+        const Q = stadPlan(w, s, ways);
+        if (Q) {
+          Q.t2 = t2;
+          (w.stadQ = (w.stadQ || []).filter((r) => r.key !== Q.key)).push(Q);
+          w.claimAdd(t2.key, Q.cx, Q.cz, Q.th, Q.bw, Q.bl);
+        }
+      } catch (e) {
+        console.warn("[overpass] stadium", e);
+      }
+    }
+  }
+  const out = ways.filter((q) => !drop.has(q));
+  for (const k of Object.keys(ways)) if (!/^\d+$/.test(k)) out[k] = ways[k];
+  if (ways.pois) out.pois = ways.pois.filter((p) => {
+    const [x, z] = w.proj(p.lat, p.lon);
+    return !ok.some((s) => stadIn(s, x, z));
+  });
+  out.stads = ok;
+  return out;
+}
+/* ---- the plan: field, direction, how deep the seats go all the way round ---- */
+var STAD_N = 52;
+function stadRay(P, x, z, dx, dz) {
+  /* how far out the outline is in this direction (its furthest wall) */
+  let far = 0;
+  for (let i = 0; i < P.length; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[(i + 1) % P.length], ex = bx - ax, ez = bz - az, D = dx * ez - dz * ex;
+    if (Math.abs(D) < 1e-9) continue;
+    const t2 = ((ax - x) * ez - (az - z) * ex) / D, u = ((ax - x) * dz - (az - z) * dx) / D;
+    if (t2 > far && u >= 0 && u <= 1) far = t2;
+  }
+  return far;
+}
+/* the ballpark's fence and foul ground, home plate at (0, -52), looking up z */
+function stadBall(k) {
+  const L = [[0, -69], [11, -65.5], [21, -55], [32, -41], [49, -16], [71.5, 15.5]];
+  for (let i = 0; i <= 14; i++) {
+    const a = Math.PI / 4 - i / 14 * Math.PI / 2, r = 101 + 21 * Math.cos(2 * a);
+    L.push([Math.sin(a) * r, -52 + Math.cos(a) * r]);
+  }
+  for (const [x, z] of [[71.5, 15.5], [49, -16], [32, -41], [21, -55], [11, -65.5]]) L.push([-x, z]);
+  return L.map(([a, b]) => [a * k, b * k]);
+}
+function stadPlan(w, s, ways) {
+  /* the biggest pitch in it, a proper one first */
+  let pit = null, bs = 0, trk = null;
+  for (const q of ways) {
+    const tg = q.tags;
+    if (!tg || !q.geom || q.geom.length < 4 || tg.leisure !== "pitch" && tg.leisure !== "track") continue;
+    const P = q.geom.map(([a, b]) => w.proj(a, b)), n = P.length;
+    if (hyp2(P[0][0] - P[n - 1][0], P[0][1] - P[n - 1][1]) < 0.5) P.pop();
+    const [x, z] = stadMid(P);
+    if (!pip3(x, z, s.P)) continue;
+    const A = Math.abs(polyArea2(P));
+    if (tg.leisure === "track") {
+      if (A > 4e3 && (!trk || A > trk.A)) trk = { P, A };
+      continue;
+    }
+    const sc = A * (/american_football|baseball|soccer|rugby/.test(tg.sport || "") ? 2 : 1);
+    if (A > 350 && sc > bs) bs = sc, pit = { P, A, tags: tg };
+  }
+  const [la, lo] = w.unproj(s.x, s.z), sp = stadSport(s.tags, pit && pit.tags, w, la, lo), nm = s.tags["name:en"] || s.tags.name || "Stadium", K = STAD_SP[sp];
+  let cx = s.x, cz = s.z, th, F, k = 1, hx = K.hx, hz = K.hz;
+  if (sp === "baseball") {
+    let hp = null;
+    if (pit && /baseball|softball/.test(pit.tags.sport || "")) {
+      /* home plate: the corner of the field with the sharpest turn between its two long straight sides */
+      const P = pit.P, n = P.length;
+      let bd = 1e9;
+      for (let i = 0; i < n; i++) {
+        const far = (d9) => {
+          let l = 0, j = i;
+          for (let g = 0; g < n && l < 24; g++) {
+            const m = (j + d9 + n) % n;
+            l += hyp2(P[m][0] - P[j][0], P[m][1] - P[j][1]);
+            j = m;
+          }
+          return P[j];
+        }, a = far(1), b = far(-1), ax = a[0] - P[i][0], az = a[1] - P[i][1], bx = b[0] - P[i][0], bz = b[1] - P[i][1], ang = Math.acos(Math.max(-1, Math.min(1, (ax * bx + az * bz) / ((hyp2(ax, az) || 1) * (hyp2(bx, bz) || 1)))));
+        if (ang < bd) bd = ang, hp = P[i];
+      }
+      const [mx, mz] = stadMid(P);
+      th = Math.atan2(mx - hp[0], mz - hp[1]);
+      let far = 0;
+      for (const [x, z] of P) far = Math.max(far, (x - hp[0]) * Math.sin(th) + (z - hp[1]) * Math.cos(th));
+      k = Math.max(0.5, Math.min(1.04, far / 121));
+      cx = hp[0] + Math.sin(th) * 52 * k;
+      cz = hp[1] + Math.cos(th) * 52 * k;
+    } else {
+      /* batters look roughly east-north-east, so the sun's not in their eyes */
+      th = Math.atan2(Math.cos(0.35), -Math.sin(0.35));
+      cx += Math.sin(th) * -6, cz += Math.cos(th) * -6;
+    }
+    F = stadBall(k);
+  } else {
+    const b = stadBox((pit || trk || { P: s.P }).P);
+    th = b.th;
+    if (pit || trk) cx = b.x, cz = b.z;
+    if (trk && (sp === "football" || sp === "soccer" || sp === "track")) hx = STAD_SP.track.hx, hz = STAD_SP.track.hz;
+    else if (pit && sp !== "hockey" && sp !== "basketball" && b.hl < hz * 0.72) k = Math.max(0.45, b.hl / (hz - 8));
+    hx *= k, hz *= k;
+  }
+  const track = !!trk && hx > 40 && (sp === "football" || sp === "soccer") || sp === "track", rf = (a) => {
+    const x = Math.abs(Math.sin(a) / hx), z = Math.abs(Math.cos(a) / hz), n = track ? 2.7 : 5;
+    return (x ** n + z ** n) ** (-1 / n);
+  }, c = Math.cos(th), sn = Math.sin(th);
+  /* spokes round the field, evenly along its edge */
+  const N = STAD_N, E = [];
+  const ex = (F ? 66 * k : hx) + 14, ez = (F ? 62 * k : hz) + 14;
+  for (let i = 0; i < N; i++) {
+    const t3 = (i + 0.5) / N * Math.PI * 2, a = Math.atan2(ex * Math.sin(t3), ez * Math.cos(t3)), dx = Math.sin(a), dz = Math.cos(a), wx = dx * c + dz * sn, wz = -dx * sn + dz * c;
+    E.push({ a: (a + Math.PI * 2) % (Math.PI * 2), dx, dz, ri: F ? stadRay(F, 0, 0, dx, dz) : rf(a), ro: stadRay(s.P, cx, cz, wx, wz) });
+  }
+  E.sort((a, b) => a.a - b.a);
+  let D = E.map((q) => q.ro - q.ri);
+  const med = D.slice().sort((a, b) => a - b)[N >> 1], arena = sp === "hockey" || sp === "basketball", dome = arena || STAD_DOME.test(nm) || s.tags.covered === "yes" || s.tags.indoor === "yes";
+  /* (a school's field: hardly any room between the touchline and the edge of the grounds) */
+  const side9 = D.filter((d, i) => Math.abs(E[i].dx) > 0.8).sort((a, b) => a - b), small = !dome && (med < 7 || !F && s.A < 3e4 && side9[side9.length >> 1] < 9);
+  if (small) {
+    /* a school or a club ground: a stand along each side, no further than there's room for */
+    D = E.map((q) => {
+      const side = F ? q.dz < -0.35 : Math.abs(q.dx) > 0.55;
+      return side ? 9.5 : 0;
+    });
+  } else if (med > K.cap + 22) D = D.map(() => K.cap * 0.72);
+  else {
+    D = D.map((d) => Math.max(0, Math.min(K.cap, d - 0.8)));
+    if (dome) D = D.map((d) => Math.max(d, Math.min(20, med * 0.7)));
+    /* round off the map's corners a little */
+    for (let g = 0; g < 2; g++) D = D.map((d, i) => D[(i + N - 1) % N] * 0.25 + d * 0.5 + D[(i + 1) % N] * 0.25);
+  }
+  E.forEach((q, i) => {
+    q.d = D[i] < 4.5 ? 0 : D[i];
+    q.ro = q.ri + q.d;
+  });
+  const two = !small && D.slice().sort((a, b) => a - b)[N >> 1] > 21, V9 = {
+    key: s.key, name: String(nm).replace(/[<>&"`]/g, "").slice(0, 44), sp, cx, cz, th, c, s: sn, E, N, F, hx, hz, k, track, small, dome, arena, two,
+    q1: two ? 0.44 : 0.9, q2: two ? 0.5 : 0.93, q3: 0.955, s1: small ? 0.5 : 0.44, s2: 0.66,
+    x: cx, z: cz, tile: null, P: s.P
+  };
+  V9.gate = /* @__PURE__ */ new Map();
+  /* the ways in: four, on the axes, where there are seats to go under */
+  if (!small) for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    let bi = -1, bd = 9;
+    for (let i = 0; i < N; i++) {
+      if (!E[i].d || !E[(i + 1) % N].d) continue;
+      const m = stadAng(E, i), d = Math.abs(wrapA2(m - a));
+      if (d < bd) bd = d, bi = i;
+    }
+    if (bi >= 0 && bd < 0.7) V9.gate.set(bi, a);
+  }
+  V9.bw = Math.max(...E.map((q) => Math.abs(q.dx * q.ro))) + 1;
+  V9.bl = Math.max(...E.map((q) => Math.abs(q.dz * q.ro))) + 1;
+  V9.R = Math.max(...E.map((q) => q.ro)) + 14;
+  return V9;
+}
+var stadAng = (E, i) => {
+  const a = E[i].a, b = E[(i + 1) % E.length].a;
+  return (a + (b < a ? b + Math.PI * 2 : b)) / 2;
+};
+/* how high the seats are a fraction q of the way back, on a spoke whose seats go d deep */
+function stadH(V9, q, d) {
+  const h1 = 0.55 + V9.s1 * Math.min(q, V9.q1) * d;
+  if (q <= V9.q1) return h1;
+  if (q < V9.q2) return h1;
+  const h2 = h1 + (V9.two ? 0.45 : 0);
+  return h2 + V9.s2 * (V9.two ? Math.max(0, Math.min(q, V9.q3) - V9.q2) * d : 0);
+}
+/* where a point is in the bowl: which wedge, how far back (q < 0: on the field), and along it */
+function stadLoc(V9, x, z) {
+  const dx = x - V9.cx, dz = z - V9.cz;
+  if (Math.abs(dx) > V9.R || Math.abs(dz) > V9.R) return null;
+  const lx = dx * V9.c - dz * V9.s, lz = dx * V9.s + dz * V9.c, E = V9.E, N = V9.N, a = (Math.atan2(lx, lz) + Math.PI * 2) % (Math.PI * 2);
+  let lo = 0, hi = N - 1;
+  if (a < E[0].a || a >= E[N - 1].a) lo = N - 1;
+  else while (hi - lo > 1) {
+    const m = lo + hi >> 1;
+    if (E[m].a <= a) lo = m;
+    else hi = m;
+  }
+  const A = E[lo], B2 = E[(lo + 1) % N], D = A.dx * B2.dz - A.dz * B2.dx, u = (lx * B2.dz - lz * B2.dx) / D, v = (A.dx * lz - A.dz * lx) / D, f = (q) => u / (A.ri + (A.ro - A.ri) * q) + v / (B2.ri + (B2.ro - B2.ri) * q) - 1;
+  let q = -1;
+  if (f(0) > 0) {
+    if (f(1) > 0) q = 2 + Math.max(0, hyp2(lx, lz) - (A.ro * u + B2.ro * v) / (u + v));
+    else {
+      let a0 = 0, b0 = 1;
+      for (let g = 0; g < 14; g++) {
+        const m = (a0 + b0) / 2;
+        if (f(m) > 0) a0 = m;
+        else b0 = m;
+      }
+      q = (a0 + b0) / 2;
+    }
+  }
+  return { i: lo, A, B: B2, q, w: v / (u + v), lx, lz };
+}
+/* what there is to stand on here, for somebody at height y */
+function stadFloor(V9, x, z, y) {
+  const L = stadLoc(V9, x, z);
+  if (!L) return null;
+  const { q, i, A, B: B2, w: k } = L, up = y == null ? 1e9 : y + 1, Y = V9.y, gate = V9.gate.has(i);
+  if (q < 0) return Y;
+  if (q >= 2) {
+    /* the way down (or up) from a gate to the ground outside */
+    if (!gate || q - 2 > 11) return null;
+    const g = V9.gy.get(i);
+    return Y + (g - Y) * Math.min(1, (q - 2) / 10.5);
+  }
+  if (!A.d && !B2.d) return null;
+  const h = stadH(V9, q, A.d) * (1 - k) + stadH(V9, q, B2.d) * k;
+  if (gate) return h >= V9.clear && Y + h < up ? Y + h : Y;
+  return Y + h < up ? Y + h : null;
+}
+/* ---- the field, painted ---- */
+function stadFieldTex(V9) {
+  const { sp, k } = V9, X = V9.F ? 90 * k : V9.hx, Z5 = V9.F ? 76 * k : V9.hz, m = Math.min(12, 1500 / (2 * Z5), 1300 / (2 * X)), cv = document.createElement("canvas"), W3 = cv.width = Math.round(2 * X * m), H3 = cv.height = Math.round(2 * Z5 * m), g = cv.getContext("2d");
+  /* metres, middle of the field at 0,0, z up the page */
+  g.translate(W3 / 2, H3 / 2);
+  g.scale(m, -m);
+  const R5 = (x, z, w2, h, c) => (g.fillStyle = c, g.fillRect(x - w2 / 2, z - h / 2, w2, h)), line = (a, b, c, d, w2 = 0.12) => {
+    g.lineWidth = w2;
+    g.beginPath(), g.moveTo(a, b), g.lineTo(c, d), g.stroke();
+  }, arc = (x, z, r, a = 0, b = 7, w2 = 0.12) => {
+    g.lineWidth = w2;
+    g.beginPath(), g.arc(x, z, r, a, b), g.stroke();
+  }, T5 = (t2, x, z, s, a = 0, c = "#fff", st = 1) => {
+    g.save(), g.translate(x, z), g.rotate(a), g.scale(st, -1), g.font = `900 ${s}px Arial, sans-serif`, g.textAlign = "center", g.textBaseline = "middle", g.fillStyle = c, g.fillText(t2, 0, 0), g.restore();
+  };
+  const G4 = sp === "soccer" ? ["#3f8a38", "#4a9a42"] : ["#3c7f35", "#46903e"];
+  R5(0, 0, 2 * X, 2 * Z5, G4[0]);
+  if (sp === "hockey") {
+    R5(0, 0, 2 * X, 2 * Z5, "#40454d");
+    g.save();
+    g.scale(k, k);
+    g.beginPath(), g.roundRect(-13, -30.5, 26, 61, 8.5), g.fillStyle = "#eef6fa", g.fill();
+    g.strokeStyle = "#c8202e", line(-13, 0, 13, 0, 0.3), g.setLineDash([]), line(-12, 26.5, 12, 26.5, 0.08), line(-12, -26.5, 12, -26.5, 0.08);
+    g.strokeStyle = "#1c55b5", line(-13, 7.6, 13, 7.6, 0.3), line(-13, -7.6, 13, -7.6, 0.3), arc(0, 0, 4.5);
+    g.strokeStyle = "#c8202e";
+    for (const a of [-1, 1]) for (const b of [-1, 1]) arc(a * 6.7, b * 20.3, 4.5), R5(a * 6.7, b * 20.3, 0.6, 0.6, "#c8202e"), R5(a * 6.7, b * 6, 0.6, 0.6, "#c8202e");
+    for (const b of [-1, 1]) g.beginPath(), g.arc(0, b * 26.5, 1.9, b > 0 ? Math.PI : 0, b > 0 ? 0 : Math.PI), g.fillStyle = "#9cc9ee", g.fill();
+    g.beginPath(), g.roundRect(-13, -30.5, 26, 61, 8.5), g.strokeStyle = "#e8b04a", g.lineWidth = 0.35, g.stroke();
+    g.restore();
+  } else if (sp === "basketball") {
+    R5(0, 0, 2 * X, 2 * Z5, "#3a3f48");
+    R5(0, 0, 18 * k, 32 * k, "#7a4a26");
+    g.save();
+    g.scale(k, k);
+    R5(0, 0, 15.2, 28.7, "#d9a566");
+    for (let i = 0; i < 40; i++) R5(-7.6 + (i % 10 + 0.5) * 1.52, -14.3 + ((i * 7) % 29), 1.5, 3.2, i % 3 ? "rgba(120,70,20,.07)" : "rgba(255,240,200,.09)");
+    for (const b of [-1, 1]) R5(0, b * 11.45, 4.9, 5.8, "#1d4f91");
+    g.strokeStyle = "#fff";
+    line(-7.6, 0, 7.6, 0), arc(0, 0, 1.8);
+    for (const b of [-1, 1]) arc(0, b * 8.55, 1.8), g.beginPath(), g.arc(0, b * 12.75, 6.9, b > 0 ? Math.PI + 0.2 : 0.2, b > 0 ? -0.2 : Math.PI - 0.2), g.lineWidth = 0.12, g.stroke(), g.strokeRect(-2.45, b > 0 ? 8.55 : -14.35, 4.9, 5.8);
+    g.strokeRect(-7.6, -14.35, 15.2, 28.7);
+    g.restore();
+  } else if (V9.F) {
+    g.save();
+    g.scale(k, k);
+    g.translate(0, -52);
+    /* mown in rings, a dirt track by the wall, the diamond */
+    g.save();
+    g.beginPath();
+    stadBall(1).forEach(([a, b], i) => i ? g.lineTo(a, b + 52) : g.moveTo(a, b + 52));
+    g.closePath();
+    g.clip();
+    for (let r = 13; r > 0; r--) g.beginPath(), g.arc(0, 0, r * 10, 0, 7), g.fillStyle = G4[r % 2], g.fill();
+    g.beginPath();
+    stadBall(1).forEach(([a, b], i) => i ? g.lineTo(a, b + 52) : g.moveTo(a, b + 52));
+    g.closePath();
+    g.strokeStyle = "#a8683c", g.lineWidth = 9, g.stroke();
+    g.restore();
+    const b9 = 27.4;
+    g.beginPath(), g.arc(0, 18.4, 29, -0.35, Math.PI + 0.35), g.lineTo(0, -4), g.closePath(), g.fillStyle = "#b0713f", g.fill();
+    g.save(), g.rotate(Math.PI / 4), R5(b9 / 2, b9 / 2, 22.6, 22.6, G4[1]);
+    for (const [a, b] of [[0, 0], [b9, 0], [b9, b9], [0, b9]]) g.beginPath(), g.arc(a, b, a || b ? 3.9 : 4.4, 0, 7), g.fillStyle = "#b0713f", g.fill();
+    g.restore();
+    g.beginPath(), g.arc(0, 18.4, 2.8, 0, 7), g.fill();
+    R5(0, 18.4, 0.6, 0.15, "#fff");
+    g.strokeStyle = "#fff";
+    line(0, 0, 71, 71, 0.16), line(0, 0, -71, 71, 0.16);
+    for (const a of [-1, 1]) g.strokeRect(a * 1.15 - 0.6, -0.9, 1.2, 1.8);
+    g.restore();
+  } else {
+    const fb = sp === "football", hw = (fb ? 24.4 : 34) * k * (V9.track && !fb ? 0.94 : 1), hl = (fb ? 54.85 : 52.5) * k * (V9.track && !fb ? 0.96 : 1);
+    if (V9.track) {
+      const E5 = (o, c) => {
+        g.beginPath();
+        g.roundRect(-46 * k + o, -88 * k + o, 92 * k - 2 * o, 176 * k - 2 * o, 46 * k - o);
+        g.fillStyle = c, g.fill();
+      };
+      R5(0, 0, 2 * X, 2 * Z5, G4[0]);
+      E5(0, "#b5482f"), g.strokeStyle = "rgba(255,255,255,.8)";
+      for (let i = 0; i <= 8; i++) g.lineWidth = 0.08, g.beginPath(), g.roundRect(-46 * k + i * 1.15, -88 * k + i * 1.15, 92 * k - 2.3 * i, 176 * k - 2.3 * i, 46 * k - i * 1.15), g.stroke();
+      E5(9.4, G4[0]);
+      g.fillStyle = "#fff", g.fillRect(36.8 * k, -40 * k, 9.2 * k, 0.5);
+    }
+    if (sp === "track") {
+      for (let i = 0; i < 8; i++) R5(0, -44 + i * 11 + 5.5, 60, 11, G4[i % 2]);
+    } else if (fb) {
+      const y9 = 0.9144 * k;
+      for (let i = 0; i < 20; i++) R5(0, (-50 + i * 5 + 2.5) * y9, 2 * hw, 5 * y9, G4[i % 2]);
+      for (const b of [-1, 1]) R5(0, b * 55 * y9, 2 * hw, 10 * y9, b > 0 ? "#7d1d26" : "#1d3a7d");
+      T5("HOME", 0, 55 * y9, 7 * k, Math.PI, "#fff", 1.5), T5("VISITORS", 0, -55 * y9, 7 * k, 0, "#fff", 1.2);
+      g.strokeStyle = "#fff";
+      g.lineWidth = 1.6, g.strokeRect(-hw - 0.8, -hl - 0.8, 2 * hw + 1.6, 2 * hl + 1.6);
+      for (let i = -10; i <= 10; i++) line(-hw, i * 5 * y9, hw, i * 5 * y9, Math.abs(i) === 10 ? 0.24 : 0.14);
+      for (let i = -49; i < 50; i++) for (const x of [-hw + 0.5, -2.9, 2.9, hw - 0.5]) line(x - 0.3, i * y9, x + 0.3, i * y9, 0.11);
+      for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) T5(String(50 - Math.abs(i) * 10).split("").join(" "), s * (hw - 9.5), i * 10 * y9, 3.4 * k, s * -Math.PI / 2);
+    } else {
+      for (let i = 0; i < 12; i++) R5(0, -hl + (i + 0.5) * hl / 6, 2 * hw, hl / 6, G4[i % 2]);
+      g.strokeStyle = "#fff";
+      g.lineWidth = 0.13, g.strokeRect(-hw, -hl, 2 * hw, 2 * hl);
+      line(-hw, 0, hw, 0), arc(0, 0, 9.15 * k), R5(0, 0, 0.4, 0.4, "#fff");
+      for (const b of [-1, 1]) {
+        for (const [a, c] of [[20.16, 16.5], [9.16, 5.5]]) g.strokeRect(-a * k, b > 0 ? hl - c * k : -hl, 2 * a * k, c * k);
+        R5(0, b * (hl - 11 * k), 0.3, 0.3, "#fff");
+        const e = Math.acos(5.5 / 9.15);
+        g.beginPath(), g.lineWidth = 0.13, g.arc(0, b * (hl - 11 * k), 9.15 * k, b > 0 ? -Math.PI / 2 - e : Math.PI / 2 - e, b > 0 ? -Math.PI / 2 + e : Math.PI / 2 + e), g.stroke();
+        for (const a of [-1, 1]) arc(a * hw, b * hl, 1, 0, 7);
+      }
+    }
+  }
+  const T7 = new THREE76.CanvasTexture(cv);
+  T7.colorSpace = THREE76.SRGBColorSpace;
+  T7.anisotropy = 8;
+  return { tex: T7, X, Z: Z5 };
+}
+/* seats, about half of them taken. One picture for each colour of seat, used over and over */
+var STAD_SEAT = /* @__PURE__ */ new Map(), STAD_COL = ["#1f4fa0", "#b3202c", "#1d6b45", "#2b3340", "#c06a1c", "#50307c", "#1b7f8c"];
+function stadSeats(col3) {
+  let m = STAD_SEAT.get(col3);
+  if (m) return m;
+  const cv = document.createElement("canvas"), g = cv.getContext("2d"), R5 = mulberry(77);
+  cv.width = cv.height = 512;
+  for (let j = 0; j < 16; j++) {
+    g.fillStyle = "#8b9096", g.fillRect(0, j * 32, 512, 32);
+    g.fillStyle = "#5d6268", g.fillRect(0, j * 32 + 27, 512, 5);
+    for (let i = 0; i < 16; i++) {
+      const x = i * 32, y = j * 32;
+      if (i === 15) {
+        g.fillStyle = "#b9bdc1", g.fillRect(x + 3, y, 26, 32), g.fillStyle = "#e8b04a", g.fillRect(x + 3, y + 26, 26, 3);
+        continue;
+      }
+      g.fillStyle = col3, g.fillRect(x + 4, y + 3, 24, 22);
+      g.fillStyle = "rgba(0,0,0,.28)", g.fillRect(x + 4, y + 17, 24, 8);
+      if (R5() < 0.55) {
+        g.fillStyle = R5() < 0.45 ? col3 : ["#e9e9e9", "#c8352c", "#2b5fa8", "#e8b04a", "#2d2f35", "#6fae5a", "#d98cae"][R5() * 7 | 0];
+        g.beginPath(), g.ellipse(x + 16, y + 19, 9, 9, 0, 0, 7), g.fill();
+        g.fillStyle = ["#f0c9a4", "#d9a06c", "#8d5a34", "#5c3a22", "#e8b48c"][R5() * 5 | 0];
+        g.beginPath(), g.arc(x + 16, y + 8, 5.4, 0, 7), g.fill();
+        g.fillStyle = ["#2a1d14", "#6b4428", "#1b1b1d", "#c9a24c", "#8c8f94"][R5() * 5 | 0];
+        g.beginPath(), g.arc(x + 16, y + 6.6, 5.4, Math.PI, 0), g.fill();
+      }
+    }
+  }
+  const T7 = new THREE76.CanvasTexture(cv);
+  T7.wrapS = T7.wrapT = THREE76.RepeatWrapping;
+  T7.colorSpace = THREE76.SRGBColorSpace;
+  T7.anisotropy = 4;
+  m = new THREE76.MeshStandardMaterial({ map: T7, roughness: 0.85 });
+  m.userData.shared = true;
+  STAD_SEAT.set(col3, m);
+  return m;
+}
+/* a mesh put together from flat four-cornered pieces */
+function stadGeo() {
+  const P = [], C2 = [], U = [], c9 = new THREE76.Color();
+  return {
+    q(a, b, c, d, col3, uv) {
+      for (const p of [a, b, c, a, c, d]) P.push(p[0], p[1], p[2]);
+      if (uv) for (const p of [0, 1, 2, 0, 2, 3]) U.push(uv[p][0], uv[p][1]);
+      else {
+        c9.set(col3);
+        for (let i = 0; i < 6; i++) C2.push(c9.r, c9.g, c9.b);
+      }
+    },
+    both(a, b, c, d, col3) {
+      this.q(a, b, c, d, col3);
+      this.q(d, c, b, a, col3);
+    },
+    n: () => P.length / 9,
+    mesh(mat, sh = true) {
+      const g = new THREE76.BufferGeometry();
+      g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+      if (U.length) g.setAttribute("uv", new THREE76.Float32BufferAttribute(U, 2));
+      if (C2.length) g.setAttribute("color", new THREE76.Float32BufferAttribute(C2, 3));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const m = new THREE76.Mesh(g, mat);
+      m.castShadow = m.receiveShadow = sh;
+      return m;
+    }
+  };
+}
+function stadSign(name, sub, big) {
+  return signTex("stad:" + name + sub + big, (x, W3, H3) => {
+    x.fillStyle = "#101722";
+    x.fillRect(0, 0, W3, H3);
+    x.strokeStyle = "rgba(255,255,255,.5)";
+    x.lineWidth = 6;
+    x.strokeRect(3, 3, W3 - 6, H3 - 6);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#fff";
+    const n = name.toUpperCase();
+    fitText(x, n, W3 - 40, big ? H3 * 0.24 : H3 * 0.62, "Arial, sans-serif", 900);
+    x.fillText(n, W3 / 2, big ? H3 * 0.2 : H3 * 0.53);
+    if (!big) return;
+    x.font = `900 ${H3 * 0.34}px "Courier New", monospace`;
+    x.fillStyle = "#ffcf4a";
+    x.fillText(sub[0], W3 * 0.2, H3 * 0.68), x.fillText(sub[1], W3 * 0.8, H3 * 0.68);
+    x.font = `800 ${H3 * 0.11}px Arial, sans-serif`;
+    x.fillStyle = "#cfe0ee";
+    x.fillText("HOME", W3 * 0.2, H3 * 0.45), x.fillText("AWAY", W3 * 0.8, H3 * 0.45), x.fillText(sub[2], W3 / 2, H3 * 0.62);
+    x.fillStyle = "#7dff9a", x.fillText("WELCOME!", W3 / 2, H3 * 0.8);
+  }, big ? 1024 : 1024, big ? 384 : 160);
+}
+/* ---- putting it up ---- */
+function stadBuild(w, V9) {
+  const { E, N, gate, two, small, dome, sp, c, s: sn } = V9, t2 = V9.t2, Y = V9.y, S5 = stadGeo(), Q3 = stadGeo(), W5 = (lx, lz) => [V9.cx + lx * c + lz * sn, V9.cz - lx * sn + lz * c], h0 = nameHash(V9.name), pal = [["#b8a58c", "#8f7a62", "#d8cdb9"], ["#c9ccd0", "#7f8790", "#e6e8ea"], ["#9c4f3c", "#74382a", "#d9cbb8"], ["#5f6872", "#3f464f", "#c2c8ce"]][h0 % 4], col3 = STAD_COL[(h0 >>> 4) % STAD_COL.length];
+  const at = (e, q, y) => {
+    const r = e.ri + e.d * q;
+    return [e.dx * r, y, e.dz * r];
+  }, H = (e, q) => stadH(V9, q, e.d), out = (e, o, y) => [e.dx * (e.ro + o), y, e.dz * (e.ro + o)];
+  V9.clear = 4.6;
+  V9.gy = /* @__PURE__ */ new Map();
+  const under = E.map((e) => {
+    const [x, z] = W5(e.dx * (e.ro + 1), e.dz * (e.ro + 1));
+    return Math.min(0, w.elev.at(x, z) - Y) - 1;
+  }), top9 = [];
+  const cell = (pts, top, bot) => {
+    const poly = pts.map(([a, b]) => W5(a, b)), bb = bbOf(poly);
+    w.addCell(w.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly, ...bb, top: Y + top, ...bot != null ? { bot: Y + bot } : {}, tile: t2.key }, t2);
+  };
+  let rows = 0;
+  for (let i = 0; i < N; i++) {
+    const A = E[i], B2 = E[(i + 1) % N], j = (i + 1) % N, G4 = gate.has(i), chord = (q) => {
+      const a = at(A, q, 0), b = at(B2, q, 0);
+      return hyp2(a[0] - b[0], a[2] - b[2]);
+    };
+    if (!A.d && !B2.d) {
+      /* nobody sits here: just a fence round the edge */
+      const f = V9.F ? 2.4 : 1.05, a = at(A, 0, 0), b = at(B2, 0, 0);
+      S5.both([a[0], -3, a[2]], [b[0], -3, b[2]], [b[0], f, b[2]], [a[0], f, a[2]], V9.F ? "#1f5a38" : "#c9ccd0");
+      if (!small || V9.F) cell([[a[0], a[2]], [b[0], b[2]], [b[0] * 1.004, b[2] * 1.004], [a[0] * 1.004, a[2] * 1.004]], f);
+      continue;
+    }
+    const hA = H(A, 1), hB = H(B2, 1), seat = (q0, q1) => {
+      /* one stretch of seats */
+      const u = chord((q0 + q1) / 2) / 8.8, v0 = (A.d + B2.d) / 2 * q0 / 12.8, v1 = (A.d + B2.d) / 2 * q1 / 12.8, u0 = Math.round(i * 7 % 16) / 16;
+      Q3.q(at(A, q0, H(A, q0)), at(A, q1, H(A, q1 - 1e-6)), at(B2, q1, H(B2, q1 - 1e-6)), at(B2, q0, H(B2, q0)), null, [[u0, v0], [u0, v1], [u0 + u, v1], [u0 + u, v0]]);
+      rows++;
+    };
+    /* over a gate, the seats start where there's room to walk underneath */
+    let q0 = 0;
+    if (G4) {
+      q0 = 1.01;
+      for (let q = 0; q <= 1; q += 0.02) if (H(A, q) >= V9.clear && H(B2, q) >= V9.clear) {
+        q0 = q;
+        break;
+      }
+      const [gx, gz] = [(A.dx * A.ro + B2.dx * B2.ro) / 2, (A.dz * A.ro + B2.dz * B2.ro) / 2], l = hyp2(gx, gz), p = W5(gx * (1 + 11 / l), gz * (1 + 11 / l));
+      V9.gy.set(i, w.elev.at(p[0], p[1]) + 0.05);
+      const g1 = V9.gy.get(i) - Y;
+      /* floor in, and the ramp outside */
+      S5.q(at(A, 0, 0.01), at(A, 1, 0.01), at(B2, 1, 0.01), at(B2, 0, 0.01), "#6d7178");
+      S5.q(out(A, 0, 0.01), out(A, 10.6, g1), out(B2, 10.6, g1), out(B2, 0, 0.01), "#7a7e85");
+      for (const [e, f] of [[A, B2], [B2, A]]) S5.both(out(e, 0, under[i]), out(e, 0, 0.01), out(e, 10.6, g1), out(e, 10.6, g1 - 1.2), pal[1]);
+      /* walls of the way through, with lamps along the top */
+      for (const e of [A, B2]) for (let k = 0; k < 6; k++) {
+        const a = k / 6, b = (k + 1) / 6;
+        S5.both(at(e, a, 0), at(e, b, 0), at(e, b, H(e, b - 1e-6)), at(e, a, H(e, a)), pal[2]);
+        const o = e === A ? 1 : -1, nx = e.dz * 0.22 * o, nz = -e.dx * 0.22 * o, p1 = at(e, a, 0), p2 = at(e, b, 0);
+        cell([[p1[0], p1[2]], [p2[0], p2[2]], [p2[0] - nx, p2[2] - nz], [p1[0] - nx, p1[2] - nz]], Math.max(0.9, H(e, a)));
+      }
+      if (q0 <= 1) {
+        const l1 = H(A, q0), l2 = H(B2, q0);
+        S5.both(at(A, q0, l1 - 0.35), at(B2, q0, l2 - 0.35), at(B2, q0, l2 + 0.9), at(A, q0, l1 + 0.9), pal[0]);
+        S5.q(at(B2, q0, l2 - 0.35), at(B2, 1, l2 - 0.35), at(A, 1, l1 - 0.35), at(A, q0, l1 - 0.35), pal[1]);
+        cell([at(A, q0, 0), at(B2, q0, 0), at(B2, Math.min(1, q0 + 0.012), 0), at(A, Math.min(1, q0 + 0.012), 0)].map((p) => [p[0], p[2]]), Math.min(l1, l2) + 0.9, Math.min(l1, l2) - 0.35);
+      }
+    }
+    const q1 = V9.q1, q2 = V9.q2, q3 = V9.q3;
+    if (q0 < q1 - 0.01) seat(q0, q1);
+    if (q0 < q2) {
+      const a = Math.max(q0, q1);
+      S5.q(at(A, a, H(A, a)), at(A, two ? q2 : 1, H(A, q1)), at(B2, two ? q2 : 1, H(B2, q1)), at(B2, a, H(B2, a)), "#9a9ea4");
+    }
+    if (two) {
+      const a = Math.max(q0, q2);
+      if (q0 < q2) S5.q(at(A, q2, H(A, q1)), at(A, q2, H(A, q2) + 0.02), at(B2, q2, H(B2, q2) + 0.02), at(B2, q2, H(B2, q1)), col3);
+      if (a < q3 - 0.01) seat(a, q3);
+      S5.q(at(A, q3, hA), at(A, 1, hA), at(B2, 1, hB), at(B2, q3, hB), "#9a9ea4");
+    }
+    /* the front wall, with a way up at every fourth piece */
+    if (!G4) {
+      const a = at(A, 0, 0), b = at(B2, 0, 0);
+      const f = i % 4 !== 1 && !small ? 1 : 0.56;
+      S5.both(at(A, 0, -2), at(B2, 0, -2), at(B2, 0, f), at(A, 0, f), sp === "hockey" ? "#f4f6f8" : col3);
+      if (i % 4 !== 1 && !small) cell([[a[0], a[2]], [b[0], b[2]], [b[0] * 1.003, b[2] * 1.003], [a[0] * 1.003, a[2] * 1.003]], 0.9);
+    }
+    /* the outside: a base, a dark band of openings, a rail on top. A gate leaves a way through */
+    const tA = hA + 1.15, tB = hB + 1.15, lo = G4 ? 4.4 : null, wall = (y0, y1, k, o = 0) => S5.q(out(A, o, y0[0]), out(B2, o, y0[1]), out(B2, o, y1[0 + 1]), out(A, o, y1[0]), k), base = [under[i], under[j]];
+    const m1 = [hA * 0.42, hB * 0.42], m2 = [hA * 0.72, hB * 0.72];
+    if (G4) wall([Math.min(lo, tA), Math.min(lo, tB)], [Math.max(lo, m1[0]), Math.max(lo, m1[1])], pal[0]);
+    else wall(base, m1, pal[0]);
+    wall(G4 ? [Math.max(lo, m1[0]), Math.max(lo, m1[1])] : m1, G4 ? [Math.max(lo, m2[0]), Math.max(lo, m2[1])] : m2, small ? pal[0] : "#2a2f36", -0.02);
+    wall(G4 ? [Math.max(lo, m2[0]), Math.max(lo, m2[1])] : m2, [tA, tB], pal[2]);
+    S5.q(at(B2, 1, hB), at(A, 1, hA), at(A, 1, tA), at(B2, 1, tB), pal[2]);
+    if (!small) {
+      /* a column on each spoke */
+      const px = -A.dz * 0.45, pz = A.dx * 0.45, a = out(A, 0.7, 0), a2 = out(A, -0.1, 0);
+      const L = [a[0] + px, a[2] + pz], R5 = [a[0] - px, a[2] - pz], L2 = [a2[0] + px, a2[2] + pz], R6 = [a2[0] - px, a2[2] - pz], y0 = under[i], y1 = tA + 0.25;
+      S5.both([L[0], y0, L[1]], [R5[0], y0, R5[1]], [R5[0], y1, R5[1]], [L[0], y1, L[1]], pal[1]);
+      S5.both([L[0], y0, L[1]], [L2[0], y0, L2[1]], [L2[0], y1, L2[1]], [L[0], y1, L[1]], pal[1]);
+      S5.both([R5[0], y0, R5[1]], [R6[0], y0, R6[1]], [R6[0], y1, R6[1]], [R5[0], y1, R5[1]], pal[1]);
+    }
+    {
+      const a = out(A, 0, 0), b = out(B2, 0, 0), a2 = out(A, 0.6, 0), b2 = out(B2, 0.6, 0);
+      cell([[a[0], a[2]], [b[0], b[2]], [b2[0], b2[2]], [a2[0], a2[2]]], Math.min(tA, tB), G4 ? 4.3 : null);
+      /* the open side of a stand that stops here */
+      if (!A.d !== !B2.d) top9.push(i);
+    }
+  }
+  /* the ends of a small ground's stands are closed off */
+  const M2 = airMats(), G5 = new THREE76.Group(), hi = Math.max(...E.map((e) => e.d ? H(e, 1) : 0));
+  V9.hi = hi;
+  if (dome) {
+    /* a roof right over: rises to the middle in rings, lamps hanging under it */
+    const R5 = [[1, 1.1], [0.86, V9.arena ? 4 : 9], [0.6, V9.arena ? 6 : 16], [0.3, V9.arena ? 7 : 20], [0, V9.arena ? 7.4 : 21]], p9 = (e, [f, y]) => [e.dx * (e.ro + 0.2) * f, (H(e, 1) + 1.1) * f * f + (hi + 1.1) * (1 - f * f) + y - 1.1, e.dz * (e.ro + 0.2) * f];
+    for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) {
+      const A = E[i], B2 = E[(i + 1) % N], a = p9(A, R5[k]), b = p9(B2, R5[k]), c9 = p9(B2, R5[k + 1]), d = p9(A, R5[k + 1]);
+      S5.q(a, b, c9, d, i % 4 ? "#dfe4e8" : "#b9c2ca");
+      S5.q(d, c9, b, a, i % 4 ? "#8d949c" : "#5d646c");
+    }
+  } else if (!small && (sp === "soccer" || sp === "track") && two) {
+    /* a cover over the seats, all the way round */
+    for (let i = 0; i < N; i++) {
+      const A = E[i], B2 = E[(i + 1) % N];
+      if (!A.d || !B2.d) continue;
+      const a = out(A, 1.6, H(A, 1) + 5.4), b = out(B2, 1.6, H(B2, 1) + 5.4), a2 = at(A, 0.12, H(A, 1) + 7.4), b2 = at(B2, 0.12, H(B2, 1) + 7.4);
+      S5.q(a, b, b2, a2, "#e4e8ec");
+      S5.q(a2, b2, b, a, "#a7afb7");
+      S5.both(a2, b2, [b2[0], b2[1] - 0.8, b2[2]], [a2[0], a2[1] - 0.8, a2[2]], "#f6f7f8");
+      if (i % 2) S5.both(out(A, 0.3, H(A, 1)), out(A, 0.7, H(A, 1)), out(A, 0.9, H(A, 1) + 5.5), out(A, 0.4, H(A, 1) + 5.5), "#c5ccd3");
+    }
+  }
+  const sm = S5.mesh(M2.solid), qm = Q3.mesh(stadSeats(col3), false);
+  qm.receiveShadow = true;
+  G5.add(sm, qm);
+  /* the field */
+  {
+    const F9 = stadFieldTex(V9), D = stadGeo();
+    for (let i = 0; i < N; i++) {
+      const A = E[i], B2 = E[(i + 1) % N], p = [[0, 0.015, 0], at(A, 0, 0.015), at(B2, 0, 0.015)], uv = p.map((v) => [0.5 - v[0] / (2 * F9.X), 0.5 + v[2] / (2 * F9.Z)]);
+      D.q(p[0], p[1], p[2], p[0], null, [uv[0], uv[1], uv[2], uv[0]]);
+    }
+    const f = D.mesh(new THREE76.MeshStandardMaterial({ map: F9.tex, roughness: sp === "hockey" ? 0.25 : sp === "basketball" ? 0.4 : 0.95 }), false);
+    f.receiveShadow = true;
+    f.userData.own = true;
+    G5.add(f);
+    V9.fm = f;
+  }
+  /* posts, goals, hoops, lights and the board */
+  const A9 = Acc(), k = V9.k, tube = (r, a, b, col4) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    put2(A9, "solid", new THREE5.CylinderGeometry(r, r, l, 8), col4, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.abs(dz) > 0.01 && Math.abs(dx) < 0.01 ? Math.atan2(dz, dy) : 0, 0, Math.abs(dx) > 0.01 ? -Math.atan2(dx, dy) : 0);
+  };
+  V9.goal = [];
+  if (sp === "football") for (const b of [-1, 1]) {
+    const z = b * 54.85 * k, y = 3.05;
+    tube(0.13, [0, 0, z + b * 2], [0, y, z + b * 2], "#ffd21f"), tube(0.1, [0, y, z + b * 2], [0, y, z], "#ffd21f"), tube(0.09, [-2.82, y, z], [2.82, y, z], "#ffd21f");
+    for (const a of [-1, 1]) tube(0.07, [a * 2.82, y, z], [a * 2.82, y + 9, z], "#ffd21f");
+    V9.goal.push({ x: 0, z: b * 50.3 * k, hx: 24.4 * k, hz: 4.6 * k });
+  }
+  else if (sp === "soccer") for (const b of [-1, 1]) {
+    const z = b * 52.5 * k * (V9.track ? 0.96 : 1);
+    for (const a of [-1, 1]) tube(0.07, [a * 3.66, 0, z], [a * 3.66, 2.44, z], "#fff"), tube(0.04, [a * 3.66, 2.44, z], [a * 3.66, 0, z + b * 2], "#dfe3e6");
+    tube(0.07, [-3.7, 2.44, z], [3.7, 2.44, z], "#fff");
+    put2(A9, "glass", new THREE5.PlaneGeometry(7.3, 3.15), "#fff", 0, 1.22, z + b, b * -0.69, 0, 0);
+    V9.goal.push({ x: 0, z: z + b * 0.9, hx: 3.6, hz: 0.9 });
+  }
+  else if (sp === "hockey") for (const b of [-1, 1]) {
+    const z = b * 26.5 * k;
+    for (const a of [-1, 1]) tube(0.05, [a * 0.92, 0, z], [a * 0.92, 1.22, z], "#d8202e");
+    tube(0.05, [-0.92, 1.22, z], [0.92, 1.22, z], "#d8202e");
+    put2(A9, "glass", new THREE5.BoxGeometry(1.8, 1.2, 0.9), "#fff", 0, 0.6, z + b * 0.5);
+    V9.goal.push({ x: 0, z: z + b * 0.5, hx: 1.1, hz: 0.7 });
+  }
+  else if (sp === "basketball") for (const b of [-1, 1]) {
+    const z = b * 13.1 * k;
+    tube(0.13, [0, 0, z + b * 2], [0, 3.4, z + b * 2], "#2b3340"), tube(0.09, [0, 3.4, z + b * 2], [0, 3.4, z], "#2b3340");
+    box2(A9, "glass", 1.83, 1.07, 0.05, 0, 3.5, z, "#fff");
+    box2(A9, "solid", 0.6, 0.05, 0.03, 0, 3.4, z - b * 0.03, "#e0392f");
+    put2(A9, "solid", new THREE5.TorusGeometry(0.23, 0.018, 6, 20), "#f0592a", 0, 3.05, z - b * 0.3, Math.PI / 2);
+    V9.goal.push({ x: 0, z: z - b * 0.4, hx: 1.1, hz: 1.1, jump: true });
+  }
+  else if (V9.F) {
+    const b9 = 27.4 * k * Math.SQRT1_2, hz = -52 * k;
+    V9.bases = [[0, hz], [-b9, hz + b9], [0, hz + b9 * 2], [b9, hz + b9]];
+    V9.bases.forEach(([x, z], i) => box2(A9, "solid", 0.46, i ? 0.09 : 0.03, 0.46, x, 0.05, z, "#fff", Math.PI / 4));
+    for (const a of [-1, 1]) tube(0.09, [a * 71.4 * k, 0, hz + 71.4 * k], [a * 71.4 * k, 13, hz + 71.4 * k], "#ffd21f");
+    for (let i = -3; i <= 3; i++) {
+      const a = Math.PI + i * 0.24;
+      put2(A9, "glass", new THREE5.PlaneGeometry(4.2, 7), "#dfe6ea", Math.sin(a) * 16.6 * k, 3.5, hz + Math.cos(a) * 16.6 * k, 0, a, 0);
+    }
+    for (const a of [-1, 1]) box2(A9, "solid", 13, 1.9, 2.4, a * 24 * k, 0.95, -44 * k, "#2d3a4a", a * -0.78), box2(A9, "solid", 13.6, 0.18, 3, a * 24 * k, 2, -44 * k, "#dfe3e6", a * -0.78);
+  }
+  if (!dome) {
+    const n = small ? 4 : 6, h = small ? 17 : hi + 15;
+    for (let i = 0; i < n; i++) {
+      const a = (i + 0.5) / n * Math.PI * 2, e = E.reduce((p, q) => Math.abs(wrapA2(q.a - a)) < Math.abs(wrapA2(p.a - a)) ? q : p), r = (e.d ? e.ro : e.ri) + 1.9, x = e.dx * r, z = e.dz * r, ry = Math.atan2(-e.dx, -e.dz);
+      put2(A9, "solid", new THREE5.CylinderGeometry(0.28, 0.5, h + 2, 8), "#aab2ba", x, h / 2 - 1, z);
+      box2(A9, "solid", 7, 3.6, 0.35, x, h + 1.2, z, "#59616a", ry);
+      const fx = Math.sin(ry), fz = Math.cos(ry);
+      for (let u = -3; u <= 3; u++) for (const v of [-1, 0, 1]) box2(A9, "glow", 0.72, 0.72, 0.08, x + fx * 0.2 + Math.cos(ry) * u * 0.95, h + 1.2 + v * 1.08, z + fz * 0.2 - Math.sin(ry) * u * 0.95, "#fffbe8", ry);
+      const [wx, wz] = [x, z];
+      cell([[wx - 0.5, wz - 0.5], [wx + 0.5, wz - 0.5], [wx + 0.5, wz + 0.5], [wx - 0.5, wz + 0.5]], h);
+    }
+  } else for (let i = 0; i < 10; i++) for (const r of [0.28, 0.62]) {
+    const a = i / 10 * Math.PI * 2, y = hi + (V9.arena ? 5.2 : r < 0.5 ? 18.6 : 14);
+    box2(A9, "glow", 2.6, 0.12, 2.6, Math.sin(a) * V9.bw * r, y, Math.cos(a) * V9.bl * r, "#fffdf2", a);
+  }
+  G5.add(build(A9));
+  /* the big board: past the outfield, or at the end with the lower stand */
+  {
+    const e0 = E[0], e1 = E[N >> 1], e = V9.F ? e0 : (e0.d <= e1.d ? e0 : e1), r = (e.d ? e.ro - 1.5 : e.ri + 3), bw = small ? 9 : V9.arena ? 9 : 26, bh = bw * 0.375, y = V9.arena ? hi - 1 : (e.d ? H(e, 1) : 1.5) + bh / 2 + (small ? 1.5 : 1.8), sc = [String(3 + h0 % 28), String(h0 >>> 5 & 15), sp === "baseball" ? "9TH" : sp === "hockey" ? "3RD" : sp === "soccer" ? "78'" : "Q4"], ry = Math.atan2(-e.dx, -e.dz), B9 = Acc(), tx = stadSign(V9.name, sc, true);
+    if (V9.arena) {
+      /* four faces over the middle */
+      box2(B9, "solid", bw, bh + 0.5, bw, 0, y, 0, "#14181f");
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2, q = sign(tx, bw - 0.4, bh, Math.sin(a) * (bw / 2 + 0.03), y, Math.cos(a) * (bw / 2 + 0.03));
+        q.rotation.y = a;
+        G5.add(q);
+      }
+    } else {
+      const x = e.dx * r, z = e.dz * r;
+      box2(B9, "solid", bw + 0.8, bh + 0.8, 0.8, x, y, z, "#1b2129", ry);
+      for (const a of [-1, 1]) box2(B9, "solid", 0.6, y + 1, 0.6, x + Math.cos(ry) * a * bw * 0.36, y / 2 - 0.5, z - Math.sin(ry) * a * bw * 0.36, "#59616a", ry);
+      const q = sign(tx, bw, bh, x + Math.sin(ry) * 0.44, y, z + Math.cos(ry) * 0.44);
+      q.rotation.y = ry;
+      G5.add(q);
+    }
+    G5.add(build(B9));
+  }
+  /* its name over every way in */
+  const nt = stadSign(V9.name, "", false);
+  for (const i of gate.keys()) {
+    const A = E[i], B2 = E[(i + 1) % N], a = out(A, 0.5, 0), b = out(B2, 0.5, 0), ry = Math.atan2(b[2] - a[2], -(b[0] - a[0])) + Math.PI / 2, nx = (A.dx + B2.dx) / 2, nz = (A.dz + B2.dz) / 2, r2 = Math.atan2(nx, nz), w9 = hi > 9 ? 20 : 11, y = 4.6 + w9 * 0.078, q = sign(nt, w9, w9 * 0.156, (a[0] + b[0]) / 2 + nx * 0.5, y, (a[2] + b[2]) / 2 + nz * 0.5);
+    q.rotation.y = r2;
+    G5.add(q);
+  }
+  if (small) {
+    const a = E.reduce((p, q) => q.d > p.d ? q : p), e = E[(E.indexOf(a) + 0) % N], r = e.ro + 0.75, q = sign(nt, 12, 1.87, e.dx * r, H(e, 1) + 1.2, e.dz * r);
+    q.rotation.y = Math.atan2(e.dx, e.dz);
+    G5.add(q);
+  }
+  G5.position.set(V9.cx, Y, V9.cz);
+  G5.rotation.y = V9.th;
+  w.group.add(G5);
+  t2.meshes.push(G5);
+  V9.g = G5;
+  w.decks.push({ fn: (x, z, y) => stadFloor(V9, x, z, y), x: V9.cx, z: V9.cz, r: V9.R, tile: t2.key });
+  return S5.n() + Q3.n();
+}
+/* ---- looked at now and then: is there one waiting to go up? And what you're up to on the field ---- */
+function stadStep(dt) {
+  if (!world || world.mw) return;
+  STAD_.t = (STAD_.t || 0) - dt;
+  if (STAD_.t <= 0) {
+    STAD_.t = 0.4;
+    for (const V9 of (world.stadQ || []).slice()) {
+      const t2 = V9.t2;
+      if (world.tiles.get(t2.key) !== t2) {
+        world.stadQ.splice(world.stadQ.indexOf(V9), 1);
+        continue;
+      }
+      if (t2.state !== "ready") continue;
+      V9.wait = (V9.wait || 0) + 0.4;
+      const f = world.flattenPad(V9.key, V9.cx, V9.cz, V9.th, V9.bw * 2 + 4, V9.bl * 2 + 4, V9.wait > 14);
+      if (!f) continue;
+      world.stadQ.splice(world.stadQ.indexOf(V9), 1);
+      /* nothing of a small ground's stands goes over a road, the water or a house */
+      if (V9.small) for (const e of V9.E) {
+        if (!e.d) continue;
+        for (let r = 1; r < 13; r += 2) {
+          const lx = e.dx * (e.ri + r), lz = e.dz * (e.ri + r), x = V9.cx + lx * V9.c + lz * V9.s, z = V9.cz - lx * V9.s + lz * V9.c;
+          if (world.onRoad(x, z, 0.5) || world.water.inside(x, z) || world.builtAt(x, z, 0.5)) {
+            e.d = Math.max(0, r - 3) < 4.5 ? 0 : r - 3;
+            e.ro = e.ri + e.d;
+            break;
+          }
+        }
+      }
+      V9.y = f.y + 0.14;
+      V9.tile = t2.key;
+      try {
+        /* anything the tiles next door had already drawn there goes */
+        for (const [wid, sp] of [...world.bldSpans]) {
+          const b = sp.bb;
+          if (b && !sp.hiddenBy) {
+            const L = stadLoc(V9, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+            if (L && L.q < 1.5) world.hideDrawn(wid, t2);
+          }
+        }
+        const ring = V9.E.map((e) => {
+          const r = Math.max(e.ro, e.ri) + 2.5, lx = e.dx * r, lz = e.dz * r;
+          return [V9.cx + lx * V9.c + lz * V9.s, V9.cz - lx * V9.s + lz * V9.c];
+        });
+        world.pruneTreesIn(ring);
+        V9.tris = stadBuild(world, V9);
+        (world.stads = (world.stads || []).filter((q) => q.key !== V9.key)).push(V9);
+      } catch (e) {
+        console.warn("[overpass] stadium", V9.name, e);
+      }
+      break;
+    }
+    for (const V9 of (world.stads || []).slice()) if (world.tiles.get(V9.t2.key) !== V9.t2 || !V9.t2.meshes.includes(V9.g)) {
+      world.stads.splice(world.stads.indexOf(V9), 1);
+      world.unflattenPad(V9.key);
+      try {
+        V9.fm.material.map.dispose();
+        V9.fm.material.dispose();
+      } catch {
+      }
+    }
+    const me = foot || player;
+    STAD_.on = mode === "world" && me && !(foot && foot.room) && (world.stads || []).find((V9) => hyp2(me.x - V9.cx, me.z - V9.cz) < V9.R) || null;
+  }
+  stadPlay(dt);
+}
+var STAD_ = {};
+function stadCheer(msg, s = 5) {
+  hudMsg(msg, 3200);
+  STAD_.cheer = s;
+}
+function stadPlay(dt) {
+  const V9 = STAD_.on, me = foot || player;
+  STAD_.cheer = Math.max(0, (STAD_.cheer || 0) - dt);
+  const loud = V9 ? Math.min(1, STAD_.cheer > 0 ? Math.min(1, STAD_.cheer) : V9.small ? 0 : 0.1) : 0;
+  if (loud > 0 || STAD_.snd) {
+    STAD_.snd = loud > 0;
+    try {
+      Audio2.crowd && Audio2.crowd(loud > 0 ? 1 : 0, loud, dt);
+    } catch {
+    }
+  }
+  if (!V9 || !me) {
+    STAD_.at = null;
+    return;
+  }
+  const L = stadLoc(V9, me.x, me.z);
+  if (!L) return;
+  const inn = L.q < 1.2 && Math.abs(me.y - V9.y) < V9.hi + 8;
+  if (inn && STAD_.at !== V9) {
+    STAD_.at = V9;
+    STAD_.end = STAD_.base = STAD_.lap = null;
+    hudMsg(`${STAD_SP[V9.sp].ic} WELCOME TO ${V9.name.toUpperCase()}`, 3200);
+  }
+  if (!inn || L.q >= 0) {
+    if (!inn) STAD_.at = null;
+    return;
+  }
+  /* on the field */
+  const x = L.lx, z = L.lz, T5 = performance.now() / 1e3;
+  if (V9.sp === "football") {
+    const e = V9.goal.findIndex((g) => Math.abs(x - g.x) < g.hx && Math.abs(z - g.z) < g.hz);
+    if (e >= 0 && e !== STAD_.end) {
+      if (STAD_.end != null && STAD_.end >= 0) stadCheer("🏈 TOUCHDOWN!!!", 7);
+      STAD_.end = e;
+    }
+    if (Math.abs(x) > 24.6 * V9.k) STAD_.end = null;
+  } else if (V9.goal && V9.goal.length) {
+    const g = V9.goal.find((q) => Math.abs(x - q.x) < q.hx && Math.abs(z - q.z) < q.hz && (!q.jump || foot && foot.jy > 0.25));
+    if (g && !STAD_.was && T5 - (STAD_.gt ?? -9) > 4) {
+      STAD_.gt = T5;
+      stadCheer(V9.sp === "basketball" ? "🏀 SLAM DUNK!!!" : V9.sp === "hockey" ? "🏒 SCOOOORE!" : "⚽ GOOOOOAL!!!", 6);
+    }
+    STAD_.was = !!g;
+  }
+  if (V9.bases) {
+    const b = V9.bases.findIndex((q) => hyp2(q[0] - x, q[1] - z) < 1.5), s = STAD_.base;
+    if (b === 0 && (!s || s.n < 3)) {
+      if (!s) hudMsg("⚾ RUN THE BASES!", 1500);
+      STAD_.base = { n: 0, t: T5 };
+    } else if (b === 0 && s.n === 3) stadCheer(`⚾ HOME RUN! · ${(T5 - s.t).toFixed(1)} SECONDS`, 7), STAD_.base = null;
+    else if (b > 0 && s && b === s.n + 1) s.n = b, hudMsg(["", "1ST", "2ND", "3RD"][b] + " BASE!", 900);
+  }
+  if (V9.track) {
+    /* a lap, past the line and right the way round (either way) */
+    const r = Math.max(Math.abs(x) / (46 * V9.k), Math.abs(z) / (88 * V9.k)), a = Math.atan2(x, z);
+    if (r > 0.72) {
+      const S2 = STAD_.lap || (STAD_.lap = { a, s: 0, t: T5 });
+      S2.s += wrapA2(a - S2.a);
+      S2.a = a;
+      if (Math.abs(S2.s) >= Math.PI * 2) {
+        stadCheer(`🏃 LAP DONE · ${(T5 - S2.t).toFixed(1)} SECONDS`, 4);
+        STAD_.lap = { a, s: 0, t: T5 };
+      }
+    } else if (hyp2(x, z) < 20) STAD_.lap = null;
+  }
+}
+
 // js/landmarks.js
 import * as THREE32 from "three";
 import { mergeGeometries as mergeGeometries10 } from "three/addons/utils/BufferGeometryUtils.js";
@@ -75898,7 +78325,7 @@ function collectPois(els, center) {
   for (const el of els) {
     if (!el.tags) continue;
     const kind = poiKind(el.tags);
-    if (el.type === "relation" && kind !== "bougie" && kind !== "hosp" && kind !== "zoo" && kind !== "minigolf" && kind !== "bowl") continue;
+    if (el.type === "relation" && kind !== "bougie" && kind !== "hosp" && kind !== "zoo" && kind !== "minigolf" && kind !== "bowl" && kind !== "gym") continue;
     const key2 = el.type[0] + el.id;
     if (seen.has(key2)) continue;
     const c = center(el);
@@ -76253,6 +78680,11 @@ var World = class {
     }
     for (const D of this.decks) {
       if (Math.abs(x - D.x) > D.r || Math.abs(z - D.z) > D.r) continue;
+      if (D.fn) {
+        const f9 = D.fn(x, z, curY);
+        if (f9 != null && f9 > h) h = f9;
+        continue;
+      }
       const dx = x - D.x, dz = z - D.z, lx = dx * D.c - dz * D.s, lz = dx * D.s + dz * D.c;
       if (Math.abs(lx) > D.hw || Math.abs(lz) > D.hd) continue;
       if (D.multi && curY == null) continue;
@@ -78112,7 +80544,7 @@ var World = class {
   // in a lat/lon box, straight from Overpass — for the big map's far-zoom "places" view. Resolves to [{key, kind, la, lo, name}] or null if every server fails.
   async findPlaces(s, w2, n, e) {
     const bb = `${s.toFixed(5)},${w2.toFixed(5)},${n.toFixed(5)},${e.toFixed(5)}`, F3 = "(" + bb + ")";
-    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};${baseQuery9(F3)}nwr["amenity"~"^(university|college|place_of_worship)$"]${F3};nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["shop"~"^(bakery|pastry)$"]["name"]${F3};nwr["shop"="hairdresser"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["leisure"~"^(miniature_golf|bowling_alley)$"]${F3};nwr["amenity"="cinema"]${F3};nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"]${F3};nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
+    const q = `[out:json][timeout:25];(nwr["amenity"="fuel"]${F3};${baseQuery9(F3)}nwr["amenity"~"^(university|college|place_of_worship)$"]${F3};nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"]${F3};nwr["shop"]["brand:wikidata"="Q5272601"]${F3};nwr["shop"]["name"~"Dick's Sporting",i]${F3};nwr["shop"]["brand:wikidata"="Q920037"]${F3};nwr["shop"]["brand:wikidata"="Q483551"]${F3};nwr["shop"]["name"~"Walmart|Wal-Mart",i]${F3};nwr["shop"]["name"~"Penney",i]${F3};nwr["shop"~"^(car_repair|tyres)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i]${F3};nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i]${F3};nwr["shop"]["name"~"Domino",i]${F3};nwr["shop"]["brand:wikidata"="Q2589061"]${F3};nwr["shop"]["brand:wikidata"="Q259340"]${F3};nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i]${F3};nwr["shop"]["brand"~"abka",i]${F3};nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i]${F3};nwr["shop"]["name"~"Price Chopper|Market 32",i]${F3};nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i]${F3};nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i]${F3};nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i]${F3};nwr["shop"]["brand"~"Price Chopper|Market 32",i]${F3};nwr["amenity"="police"]${F3};nwr["shop"~"^(jewelry|jewellery)$"]["name"]${F3};nwr["shop"~"^(bakery|pastry)$"]["name"]${F3};nwr["leisure"="fitness_centre"]["name"]${F3};nwr["amenity"="gym"]["name"]${F3};nwr["leisure"="stadium"]["name"]${F3};nwr["shop"="hairdresser"]["name"]${F3};nwr["amenity"="hospital"]${F3};nwr["tourism"="zoo"]${F3};nwr["leisure"~"^(miniature_golf|bowling_alley)$"]${F3};nwr["amenity"="cinema"]${F3};nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"]${F3};nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i]${F3};nwr["amenity"="bank"]${F3};nwr["amenity"="casino"]${F3};nwr["brand:wikidata"="Q37158"]${F3};nwr["amenity"="cafe"]["name"~"Starbucks",i]${F3};nwr["leisure"="casino"]${F3};nwr["name"~"casino",i]["building"]${F3};nwr["name"~"casino",i]["tourism"]${F3};nwr["name"~"casino",i]["amenity"]${F3};nwr["gambling"="casino"]${F3};nwr["residential"="trailer_park"]${F3};nwr["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i]${F3};nwr["aeroway"="aerodrome"]["iata"]${F3};);out center tags 4000;`;
     for (const url of OVERPASS) {
       try {
         const c = new AbortController(), to = setTimeout(() => c.abort(), 2e4);
@@ -78146,12 +80578,16 @@ var World = class {
     const span9=Math.min(.08,.025/Math.max(.25,Math.cos((n+s)*Math.PI/360)));
     const baseBB9="("+[Math.max(-90,s-.025),Math.max(-180,w2-span9),Math.min(90,n+.025),Math.min(180,e+span9)].map(v=>v.toFixed(5)).join(",")+")";
     const bbox = `${s.toFixed(6)},${w2.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
-    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["amenity"~"^(university|college|place_of_worship)$"](${bbox});node["entrance"~"^(main|yes)$"](${bbox});way["historic"~"^(city_gate|gate)$"](${bbox});way["tower:type"="gate"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["historic"~"^(city_gate|gate)$"](${bbox});rel["historic"~"^(city_gate|gate)$"](${bbox});node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
+    const q = `[out:json][timeout:20];(way["highway"](${bbox});way["building"](${bbox});way["amenity"~"^(university|college|place_of_worship)$"](${bbox});node["entrance"~"^(main|yes)$"](${bbox});way["historic"~"^(city_gate|gate)$"](${bbox});way["tower:type"="gate"](${bbox});way["natural"~"water|wood|tree_row|scrub|heath|wetland"](${bbox});way["leisure"~"park|pitch|garden"](${bbox});way["landuse"~"grass|forest|meadow|recreation_ground|orchard|residential|village_green"](${bbox});way["waterway"~"^(riverbank|river|canal)$"](${bbox});way["landuse"~"^(reservoir|basin)$"](${bbox});way["landuse"="cemetery"](${bbox});way["amenity"="grave_yard"](${bbox});way["name"~"Designer Outlet Krak",i](${bbox});way["shop"="mall"](${bbox});way["amenity"="hospital"](${bbox});way["leisure"="miniature_golf"](${bbox});way["sport"~"miniature_golf|minigolf"](${bbox});way["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});rel["leisure"="miniature_golf"](${bbox});way["tourism"="zoo"](${bbox});rel["tourism"="zoo"](${bbox});way["amenity"="fuel"](${bbox});way["man_made"="canopy"](${bbox});way["amenity"="parking"]["parking"!~"^(underground|multi-storey|rooftop)$"](${bbox});way["landuse"~"^(farmyard|farmland)$"](${bbox});way["railway"~"^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$"](${bbox});way["residential"="trailer_park"](${bbox});way["shop"="mall"](${bbox});way["aeroway"~"^(runway|taxiway|apron|parking_position|jet_bridge)$"](${bbox});way["man_made"="tower"]["service"="aircraft_control"](${bbox});way["man_made"="tower"]["tower:type"~"control"](${bbox});way["aeroway"="control_tower"](${bbox});way["landuse"="residential"]["name"~"mobile|trailer|manufactured|mhp|caravan",i](${bbox});way["leisure"~"^(stadium|track)$"](${bbox});relation["leisure"="stadium"](${bbox});relation["building"="stadium"](${bbox}););out geom;(rel["natural"="water"](${bbox});rel["waterway"="riverbank"](${bbox});rel["landuse"="reservoir"](${bbox}););out tags;(node["historic"~"^(city_gate|gate)$"](${bbox});rel["historic"~"^(city_gate|gate)$"](${bbox});node["natural"="tree"](${bbox});nwr["amenity"~"^(kick-scooter_rental|kick-scooter_parking|small_electric_vehicle_parking|scooter_rental|scooter_parking|bicycle_rental)$"](${bbox});node["railway"~"^(tram_stop|station|halt)$"](${bbox});node["highway"~"^(traffic_signals|stop|give_way|street_lamp|motorway_junction)$"](${bbox});node["highway"="street_lamp"](${bbox});node["traffic_sign"](${bbox});nwr["amenity"="fuel"](${bbox});${baseQuery9(baseBB9)}nwr["amenity"~"^(university|college|place_of_worship)$"](${bbox});nwr["building"~"^(church|chapel|cathedral|synagogue|mosque|temple|shrine|religious|gurudwara|university|college)$"]["name"](${bbox});nwr["shop"]["brand:wikidata"="Q5272601"](${bbox});nwr["shop"]["name"~"Dick's Sporting",i](${bbox});nwr["shop"]["brand:wikidata"="Q920037"](${bbox});nwr["shop"]["brand:wikidata"="Q483551"](${bbox});nwr["shop"]["name"~"Walmart|Wal-Mart",i](${bbox});nwr["shop"]["brand:wikidata"="Q533415"](${bbox});nwr["shop"="cannabis"](${bbox});nwr["shop"~"^(jewelry|jewellery|watches)$"](${bbox});nwr["shop"~"^(bakery|pastry)$"](${bbox});nwr["leisure"="fitness_centre"](${bbox});nwr["amenity"="gym"](${bbox});nwr["leisure"="sports_centre"]["sport"~"fitness|gym|weightlifting|crossfit|bodybuilding"](${bbox});nwr["leisure"="sports_centre"]["name"~"gym|fitness|crossfit|si[lł]owni",i](${bbox});nwr["shop"="hairdresser"](${bbox});nwr["shop"="beauty"]["name"~"barber|hair|fryz|coiff|friseur|peluquer",i](${bbox});nwr["shop"="confectionery"]["name"~"cake|cukierni|tiss|konditor|pasticc|pasteler",i](${bbox});nwr["amenity"="hospital"](${bbox});nwr["healthcare"="hospital"](${bbox});way["building"="hospital"]["name"](${bbox});nwr["shop"="video_games"](${bbox});nwr["leisure"="amusement_arcade"](${bbox});nwr["amenity"~"^(bar|pub|biergarten)$"](${bbox});nwr["leisure"~"^(miniature_golf|bowling_alley)$"](${bbox});nwr["amenity"="cinema"](${bbox});nwr["sport"~"miniature_golf|minigolf|10pin|9pin|5pin|bowling"](${bbox});nwr["leisure"]["name"~"bowling|kr[eę]gielnia",i](${bbox});nwr["tourism"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["leisure"]["name"~"mini ?-?golf|miniature golf|putt ?-?putt|(crazy|adventure|pirate|jungle|glow) golf",i](${bbox});nwr["tourism"="zoo"](${bbox});nwr["attraction"="animal"](${bbox});nwr["attraction"~"^(roller_coaster|summer_toboggan|log_flume|river_rafting|dark_ride|haunted_house|carousel|big_wheel|ferris_wheel|kiddie_ride|drop_tower|swing_carousel|pirate_ship|bumper_car|train|boat_ride|motion_simulator)$"](${bbox});nwr["zoo"="enclosure"](${bbox});nwr["name"~"Dave & Buster|Round ?1|Chuck E",i](${bbox});nwr["shop"]["name"~"GameStop|Game Stop",i](${bbox});nwr["shop"]["name"~"Best Buy",i](${bbox});nwr["shop"]["name"~"Penney",i](${bbox});nwr["shop"~"^(car_repair|tyres)$"](${bbox});nwr["craft"="mechanic"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand:wikidata"~"^(Q38076|Q177054|Q839466|Q524757|Q244457)$"](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"McDonald|Burger King|Domino|KFC|Kentucky Fried|Subway",i](${bbox});nwr["amenity"~"^(fast_food|restaurant)$"]["brand"~"McDonald|Burger King|Domino|KFC|Kentucky Fried",i](${bbox});nwr["shop"]["name"~"Domino",i](${bbox});nwr["shop"]["brand:wikidata"="Q2589061"](${bbox});nwr["shop"]["brand:wikidata"="Q259340"](${bbox});nwr["shop"]["name"~"7-Eleven|7-11|7 Eleven",i](${bbox});nwr["shop"]["brand"~"abka",i](${bbox});nwr["shop"]["name"~"^(Ż|Z|ż|z)abka",i](${bbox});nwr["shop"]["name"~"Price Chopper|Market 32",i](${bbox});nwr["shop"]["brand"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|Lewiatan|IKEA|Billa|Tesco)",i](${bbox});nwr["shop"]["name"~"^(Biedronka|Netto|Stokrotka|Dino|Kaufland|Castorama|IKEA|Billa|Tesco)|Lewiatan",i](${bbox});nwr["shop"]["brand"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["name"~"^(Aldi|ALDI|Lidl|LIDL)",i](${bbox});nwr["shop"]["brand"~"Price Chopper|Market 32",i](${bbox});nwr["leisure"="playground"](${bbox});node["playground"](${bbox});node["power"="generator"]["generator:source"="wind"](${bbox});nwr["man_made"~"^(windmill|wind_turbine)$"](${bbox});node["amenity"="atm"](${bbox});node["atm"="yes"](${bbox});nwr["amenity"="police"](${bbox});nwr["amenity"="bank"](${bbox});nwr["amenity"="casino"](${bbox});nwr["brand:wikidata"="Q37158"](${bbox});nwr["amenity"="cafe"]["name"~"Starbucks",i](${bbox});nwr["leisure"="casino"](${bbox});node["advertising"="billboard"](${bbox});way["advertising"="billboard"](${bbox});nwr["name"~"Designer Outlet Krak",i](${bbox});node["highway"="bus_stop"](${bbox});node["aeroway"="gate"](${bbox}););out center tags;relation["route"~"^(bus|trolleybus)$"](${bbox});out body;`;
     const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
     if (j.remark && /timed out|runtime error|out of memory|runtime limit/i.test(j.remark)) throw new Error("partial tile: " + j.remark);
     const out = j.elements.filter((el) => el.type === "way" && el.geometry).map((el) => ({ id: el.id, tags: el.tags || {}, geom: el.geometry.map((p) => [p.lat, p.lon]) }));
+    for (const el of j.elements) if (el.type === "relation" && el.tags && isStad31(el.tags) && el.members) {
+      const g = zooRing(el);
+      if (g) out.push({ id: "r" + el.id, tags: el.tags, geom: g });
+    }
     for (const el of j.elements) if (el.type === "relation" && el.tags && (el.tags.tourism === "zoo" || poiKind(el.tags) === "minigolf") && el.members) {
       const g = zooRing(el);
       if (g) out.push({ id: "r" + el.id, tags: el.tags.tourism === "zoo" ? { tourism: "zoo", name: el.tags.name, "name:en": el.tags["name:en"] } : { leisure: "miniature_golf", name: el.tags.name }, geom: g });
@@ -78184,7 +80620,7 @@ var World = class {
     for (const el of j.elements) {
       if (el.type !== "way" || !el.tags) continue;
       const t2 = el.tags;
-      if (!(gateTag16(t2)||civicKind(t2)||t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron|parking_position|jet_bridge)$/.test(t2.aeroway || "") || isTower(t2) || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || poiKind(t2) === "minigolf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
+      if (!(gateTag16(t2)||civicKind(t2)||isStad31(t2)||/^(pitch|track)$/.test(t2.leisure||"")||t2.highway || t2.building || t2.amenity === "fuel" || t2.man_made === "canopy" || t2.shop === "mall" || t2.amenity === "hospital" || /^(runway|taxiway|apron|parking_position|jet_bridge)$/.test(t2.aeroway || "") || isTower(t2) || t2.amenity === "parking" && !/^(underground|multi-storey|rooftop)$/.test(t2.parking || "") || t2.residential === "trailer_park" || poiKind(t2) === "minigolf" || t2.tourism === "zoo" || t2.landuse === "residential" && /mobile|trailer|manufactured|mhp|caravan/i.test(t2.name || "") || t2.railway && /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/.test(t2.railway) || /designer\s*outlet\s*krak/i.test(t2.name || "") || /water|wood|tree_row|scrub|heath|wetland/.test(t2.natural || "") || /park|pitch|garden/.test(t2.leisure || "") || /grass|forest|meadow|recreation_ground|reservoir|basin|cemetery|orchard|residential|village_green|farmyard|farmland/.test(t2.landuse || "") || t2.shop === "mall" || t2.amenity === "grave_yard" || /^(riverbank|river|canal)$/.test(t2.waterway || ""))) continue;
       const geom = el.nodes.map((id) => nodes.get(id)).filter(Boolean);
       if (geom.length < 2) continue;
       out.push({ id: el.id, tags: t2, geom });
@@ -78319,6 +80755,11 @@ var World = class {
         ways=kept;
       }
     }catch(e){console.warn("[overpass] historic gates",e);}
+    if (!partial) try {
+      ways = stadFilter(this, t2, ways);
+    } catch (e) {
+      console.warn("[overpass] stadium map", e);
+    }
     try {
       ways = kgFilter(this, t2, ways);
     } catch (e) {
@@ -79429,12 +81870,13 @@ var World = class {
     /* GoodBuy (Best Buy): a walk-in electronics store through a door in its real building */
     if (!partial) try {
       for (const p0 of ways.pois || []) {
-        if (p0.kind !== "goodbuy" && p0.kind !== "dispo" && p0.kind !== "gamazon" && p0.kind !== "arcade" && p0.kind !== "bowl" && p0.kind !== "bar" && p0.kind !== "jewel" && p0.kind !== "bakery" && p0.kind !== "barber" && p0.kind !== "cinema") continue;
+        if (p0.kind !== "goodbuy" && p0.kind !== "dispo" && p0.kind !== "gamazon" && p0.kind !== "arcade" && p0.kind !== "bowl" && p0.kind !== "bar" && p0.kind !== "jewel" && p0.kind !== "bakery" && p0.kind !== "barber" && p0.kind !== "gym" && p0.kind !== "cinema") continue;
         if (p0.kind === "bar" && (t2.nBars = (t2.nBars || 0) + 1) > 10) continue;
         const [x, z] = this.proj(p0.lat, p0.lon);
         if (x < t2.i * TILE || x >= (t2.i + 1) * TILE || z < t2.j * TILE || z >= (t2.j + 1) * TILE) continue;
         if (p0.kind === "jewel" && (t2.nJew = (t2.nJew || 0) + 1) > 6) continue;
         if (p0.kind === "barber" && (t2.nBarb = (t2.nBarb || 0) + 1) > 5) continue;
+        if (p0.kind === "gym" && (t2.nGym = (t2.nGym || 0) + 1) > 4) continue;
         if (p0.kind === "bakery" && (t2.nBak = (t2.nBak || 0) + 1) > 5) continue;
         let bw = null;
         if (p0.wayId != null && p0.building) bw = ways.find((w2) => w2.id === p0.wayId);
@@ -79446,10 +81888,10 @@ var World = class {
           }
         }
         let poly, standalone = false;
-        const h = p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" ? 6 : p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" ? 7 : p0.kind === "bowl" ? 9 : p0.kind === "cinema" ? 11 : 22;
+        const h = p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" ? 6 : p0.kind === "gym" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" ? 7 : p0.kind === "bowl" ? 9 : p0.kind === "cinema" ? 11 : 22;
         if (bw) poly = bw.geom.map(([la, lo]) => this.proj(la, lo)).slice(0, -1);
         /* a jeweller's in a mall is one of the mall's own shops */
-        if ((p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" || p0.kind === "cinema") && (bw && (bw.tags.shop === "mall" || /^(mall|train_station|airport|terminal)$/.test(bw.tags.building || "")) || ways.some((w2) => w2.tags && w2.tags.shop === "mall" && w2.geom && w2.geom.length > 3 && pip3(p0.lat, p0.lon, w2.geom)))) continue;
+        if ((p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" || p0.kind === "gym" || p0.kind === "cinema") && (bw && (bw.tags.shop === "mall" || /^(mall|train_station|airport|terminal)$/.test(bw.tags.building || "")) || ways.some((w2) => w2.tags && w2.tags.shop === "mall" && w2.geom && w2.geom.length > 3 && pip3(p0.lat, p0.lon, w2.geom)))) continue;
         /* a bar inside something bigger (a casino, hotel, mall, stadium) or sharing its building with another place: it doesn't
            take the building over, it gets its own little pub on open ground next door */
         if (bw && p0.kind === "bar") {
@@ -79465,9 +81907,19 @@ var World = class {
             poly = null;
           }
         }
+        if (p0.kind === "barber") {
+          /* a casino's own salon opens off the casino floor */
+          const cas = casOf31(this, ways, p0, x, z, bw);
+          if (cas) {
+            if (!(this.casSalQ = this.casSalQ || []).some((q) => q.cas === cas)) this.casSalQ.push({ id: p0.key, cas, name: barbName(p0.name), tile: t2.key });
+            continue;
+          }
+        }
+        /* the building it was in isn't there (one of the game's own places stands on the spot): it gets its own little one */
+        if (bw && h < 12 && !hostUp31(this, bw, poly)) bw = null, poly = null;
         if (!bw) {
           /* not inside a mapped building: find open ground nearby for a small one of its own (never on a road or the tracks) */
-          const spot = this.freeLot(x, z, h);
+          const spot = this.freeLot(x, z, h, t2, ways);
           if (!spot) continue;
           const [qx, qz] = spot;
           poly = [[qx - h, qz - h], [qx + h, qz - h], [qx + h, qz + h], [qx - h, qz + h]];
@@ -79480,6 +81932,7 @@ var World = class {
         else if (p0.kind === "cinema") this.placeMall(t2, { id: p0.key, poly, name: cineName(p0.name), area: 900, standalone, at0: [x, z], half: h, near: [x, z] }, "cine");
         else if (p0.kind === "jewel") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Jewelry", area: 200, standalone, at0: [x, z], half: h, near: [x, z] }, "jewel");
         else if (p0.kind === "barber") this.placeMall(t2, { id: p0.key, poly, name: barbName(p0.name), area: 180, standalone, at0: [x, z], half: h, near: [x, z] }, "barber");
+        else if (p0.kind === "gym") this.placeMall(t2, { id: p0.key, poly, name: gymName(p0.name), area: 520, standalone, at0: [x, z], half: h, near: [x, z] }, "gym");
         else if (p0.kind === "bakery") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "Bakery", area: 200, standalone, at0: [x, z], half: h, near: [x, z] }, "bakery");
         else if (p0.kind === "bar") this.placeMall(t2, { id: p0.key, poly, name: p0.name || "The Local", area: 200, standalone, at0: [x, z], half: h }, "bar");
         else this.placeMall(t2, { id: p0.key, poly, name: "GoodBuy", area: 4e3, standalone, at0: [x, z], half: h }, true);
@@ -80287,7 +82740,7 @@ var World = class {
   preparePois(t2, ways) {
     const out = [], x0 = t2.i * TILE, z0 = t2.j * TILE;
     for (const p0 of ways.pois || []) {
-      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || p0.kind === "bowl" || p0.kind === "cinema" || p0.kind === "drivein" || p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" || p0.kind === "hosp" || p0.kind === "minigolf" || p0.kind === "zoo" || this.poiKeys.has(p0.key)) continue;
+      if (p0.kind === "bougie" || p0.kind === "goodbuy" || p0.kind === "dispo" || p0.kind === "gamazon" || p0.kind === "arcade" || p0.kind === "bowl" || p0.kind === "cinema" || p0.kind === "drivein" || p0.kind === "bar" || p0.kind === "jewel" || p0.kind === "bakery" || p0.kind === "barber" || p0.kind === "gym" || p0.kind === "stadium" || p0.kind === "hosp" || p0.kind === "minigolf" || p0.kind === "zoo" || this.poiKeys.has(p0.key)) continue;
       const [x, z] = this.proj(p0.lat, p0.lon);
       if (p0.bb === CASINO) {
         const cs = this.casinoSpots || (this.casinoSpots = []);
@@ -80960,7 +83413,7 @@ var World = class {
   doorRecheck(t2) {
     const x0 = t2.i * TILE - 45, z0 = t2.j * TILE - 45, L = x0 + TILE + 90, B2 = z0 + TILE + 90, seen = this._doorRe || (this._doorRe = /* @__PURE__ */ new Map());
     for (const p of this.pois) {
-      if (p.tile === t2.key || !p.frontAt || p.x < x0 || p.x > L || p.z < z0 || p.z > B2 || (seen.get(p.key) || 0) >= 2) continue;
+      if (p.tile === t2.key || p.inCas || !p.frontAt || p.x < x0 || p.x > L || p.z < z0 || p.z > B2 || (seen.get(p.key) || 0) >= 2) continue;
       if (this.doorOpen(...p.frontAt, p.frontOwn)) continue;
       seen.set(p.key, (seen.get(p.key) || 0) + 1);
       (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(p.tile);
@@ -82441,8 +84894,11 @@ var World = class {
     return true;
   }
   /* no building outline on the map for this store: look nearby for open ground (clear of roads, tracks, water and buildings) */
-  freeLot(x, z, half) {
-    const ok = (px, pz) => {
+  freeLot(x, z, half, t9 = null, ways = null) {
+    /* everything mapped here, standing yet or not, and never over the edge where the next bit of map hasn't loaded */
+    const L9 = t9 && ways ? lotBlds31(this, t9, ways) : [], ok = (px, pz) => {
+      if (t9 && (px - half - 2 < t9.i * TILE || px + half + 2 > (t9.i + 1) * TILE || pz - half - 2 < t9.j * TILE || pz + half + 2 > (t9.j + 1) * TILE)) return false;
+      for (const P9 of L9) if (polyHit31(P9, px, pz, half + 1.2)) return false;
       if (this.claimHit(px, pz, 0, half + 1, half + 3)) return false;
       /* a dense grid, so a neighbour's corner can't slip in between the samples */
       for (let a = -1; a <= 1.001; a += 0.5) for (let b = -1; b <= 1.001; b += 0.5) {
@@ -82513,10 +84969,10 @@ var World = class {
     this.mallSpots = this.mallSpots || [];
     if (gb === true) gb = "gb";
     /* playing with friends: if the host has this place, it goes exactly where theirs is */
-    if (!M2.host && this.hostRooms) for (const h of this.hostRooms.values()) {
+    if (!M2.host && !M2.inCas && this.hostRooms) for (const h of this.hostRooms.values()) {
       if (h.gb !== gb) continue;
       const [hx, hz] = this.proj(h.la, h.lo), hp = h.ll.map(([a, b]) => this.proj(a, b));
-      if (h.key !== (gb ? gb + ":" : "mall:") + M2.id && !(gb ? hyp2(hx - cx, hz - cz) < (gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" ? 30 : 90) : pip3(cx, cz, hp) || pip3(hx, hz, P))) continue;
+      if (h.key !== (gb ? gb + ":" : "mall:") + M2.id && !(gb ? hyp2(hx - cx, hz - cz) < (gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" ? 30 : 90) : pip3(cx, cz, hp) || pip3(hx, hz, P))) continue;
       if (this.poiKeys.has(h.key)) return;
       M2 = this.hostM2(h);
       P = M2.poly;
@@ -82539,7 +84995,7 @@ var World = class {
       cx = s[0];
       cz = s[1];
     }
-    if (!M2.host) if (gb ? this.mallSpots.some((q) => q.gb === gb && hyp2(q.x - cx, q.z - cz) < (gb === "bar" ? 16 : gb === "jewel" || gb === "bakery" || gb === "barber" ? 12 : gb === "hosp" ? 260 : 60)) : this.mallSpots.some((q) => !q.gb && (hyp2(q.x - cx, q.z - cz) < 60 || q.poly && (pip3(cx, cz, q.poly) || pip3(q.x, q.z, P))))) return;
+    if (!M2.host) if (gb ? this.mallSpots.some((q) => q.gb === gb && hyp2(q.x - cx, q.z - cz) < (gb === "bar" ? 16 : gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" ? 12 : gb === "hosp" ? 260 : 60)) : this.mallSpots.some((q) => !q.gb && (hyp2(q.x - cx, q.z - cz) < 60 || q.poly && (pip3(cx, cz, q.poly) || pip3(q.x, q.z, P))))) return;
     /* a mall's doors don't have to keep clear of shops that are about to move into it */
     const mk = !gb && (M2.host ? M2.host.key : "mall:" + M2.id), eats = gb ? [] : this.mallEats(P);
     const savedClaims20=this.claims;
@@ -82558,7 +85014,7 @@ var World = class {
       /* Standalone venues still use their original storefront rules. */
       for (let pass = 0; gb && pass < 2 && !best; pass++) for (let i = 0; i < P.length; i++) {
         const a = P[i], b = P[(i + 1) % P.length], l = hyp2(b[0] - a[0], b[1] - a[1]);
-        if (l < (!gb ? [14, 8, 5, 2][pass] : pass ? 3.4 : gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" ? 5 : gb === "hosp" ? 9 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bowl" || gb === "golf" || gb === "cine" ? 7 : 14)) continue;
+        if (l < (!gb ? [14, 8, 5, 2][pass] : pass ? 3.4 : gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" ? 5 : gb === "hosp" ? 9 : gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bowl" || gb === "golf" || gb === "cine" ? 7 : 14)) continue;
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
         let nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l;
         if (pip3(mx + nx * 1.5, mz + nz * 1.5, P)) {
@@ -82585,23 +85041,23 @@ var World = class {
     }
     nC = (this.claims || []).length;
     const portals21=doors21?.map(d=>mallDoorPoint21(this,d));
-    const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = portals21?portals21[0].y:this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
+    const x = best.mx + best.nx * 0.2, z = best.mz + best.nz * 0.2, yaw = Math.atan2(best.nx, best.nz), y = M2.inCas ? M2.at.y : portals21?portals21[0].y:this.elev.at(x + best.nx * 4, z + best.nz * 4), c = Math.cos(yaw), sn = Math.sin(yaw);
     const compact21=!gb&&(best.compact||best.room<3);
-    this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
+    if (!M2.inCas) this.claimAdd(t2.key, x + best.nx * 1.8, z + best.nz * 1.8, yaw, 7, 2.6);
     if (M2.standalone) this.claimAdd(t2.key, cx, cz, yaw, M2.half, M2.half);
-    const ent = gb === "barber" ? barbEntrance(M2.name) : gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : compact21 ? mallSide21(M2.name,M2.id) : mallEntrance(M2.name, M2.id);
+    const ent = gb === "gym" ? gymEntrance(M2.name) : gb === "barber" ? barbEntrance(M2.name) : gb === "bakery" ? bakeryEntrance(M2.name) : gb === "jewel" ? jewelEntrance(M2.name) : gb === "hosp" ? hospEntrance(M2.name) : gb === "bar" ? barEntrance(M2.name) : gb === "arcade" ? arcadeEntrance(M2.name) : gb === "cine" ? cineEntrance(M2.name) : gb === "bowl" ? bowlEntrance(M2.name) : gb === "golf" ? golfEntrance(M2.name) : gb === "gamazon" ? gamazonEntrance() : gb === "dispo" ? dispoEntrance(M2.name) : gb ? goodbuyEntrance() : compact21 ? mallSide21(M2.name,M2.id) : mallEntrance(M2.name, M2.id);
     const eb = new THREE33.Box3().setFromObject(ent);
     ent.position.set(x, y, z);
     ent.rotation.y = yaw;
     this.group.add(ent);
     t2.meshes.push(ent);
-    if (Number.isFinite(eb.min.x)) {
+    if (!M2.inCas && Number.isFinite(eb.min.x)) {
       const hw = Math.min(40, Math.max(-eb.min.x, eb.max.x)) - 0.05, hd = Math.max(0.2, Math.min(6, eb.max.z) / 2 - 0.05);
       this.footing(t2, x + sn * hd, z + c * hd, yaw, hw, hd, y + Math.min(0, eb.min.y) + 0.01);
     }
     if (M2.standalone) {
       /* its own little building behind the front, solid like any other */
-      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : gb === "cine" ? 9 : under ? 5.2 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
+      const W3 = M2.half * 2 - 0.4, D = M2.half * 2 - 0.4, H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" ? 4.6 : gb === "bowl" || gb === "golf" ? 5.2 : gb === "cine" ? 9 : under ? 5.2 : 8, body = new THREE33.Mesh(new THREE33.BoxGeometry(W3, H3, D), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "gym" ? gymSty(M2.name).wall : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
       if(cuts22.length){
         body.geometry.rotateY(yaw);
         body.geometry.translate(cx,y+H3/2-.2,cz);
@@ -82623,7 +85079,7 @@ var World = class {
       }
       this.addCell(this.bldCells, x0, z0, x1, z1, cellO = { poly: P.slice(), x0, x1, z0, z1, top: y + H3, tile: t2.key, cuts22:cuts22.length?cuts22:null }, t2);
     }
-    else {
+    else if (!M2.inCas) {
       /* the entrance must always be on a building. If nothing solid stands behind it (the mapped outline had no walls drawn,
          or it's only a roof or a canopy), put up a plain building on that outline so the doors never float on their own */
       const ix = best.mx - best.nx * 3, iz = best.mz - best.nz * 3;
@@ -82636,13 +85092,14 @@ var World = class {
         const b2 = sp2.bb;
         if (b2 && !sp2.hiddenBy && pip3((b2.x0 + b2.x1) / 2, (b2.z0 + b2.z1) / 2, P)) this.hideDrawn(wid, t2);
       }
-      if (!solid) try {
-        const H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" ? 5 : gb === "bowl" || gb === "golf" ? 6 : gb === "hosp" ? 13 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
+      /* (a small shop never puts up a block of its own over what's there) */
+      if (!solid && !(/^(bar|jewel|bakery|barber|gym|dispo|gamazon|arcade)$/.test(gb || "") && (!M2.host || this.builtAt(cx, cz, 0.5)))) try {
+        const H3 = gb === "dispo" || gb === "gamazon" || gb === "arcade" || gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "barber" || gb === "gym" ? 5 : gb === "bowl" || gb === "golf" ? 6 : gb === "hosp" ? 13 : gb ? 9 : 12, sh2 = new THREE33.Shape(P.map(([a, b]) => new THREE33.Vector2(a, -b)));
         const dig = Math.max(0.3, y - this.groundUnder(P).vis + 1.5), geo4 = new THREE33.ExtrudeGeometry(sh2, { depth: H3 + dig - 0.3, bevelEnabled: false });
         geo4.rotateX(-Math.PI / 2);
         geo4.translate(0, y - dig, 0);
         geo4.computeVertexNormals();
-        const body = new THREE33.Mesh(cutMallBody22(geo4,cuts22), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
+        const body = new THREE33.Mesh(cutMallBody22(geo4,cuts22), new THREE33.MeshStandardMaterial({ color: gb === "cine" ? "#4a3038" : gb === "gym" ? gymSty(M2.name).wall : gb === "barber" ? BB_STY[nameHash(M2.name) % 4].wall : gb === "bakery" ? "#ead9c6" : gb === "jewel" ? "#cfc6b8" : gb === "hosp" ? "#dfe3e4" : gb === "bar" ? barStyle(M2.name).wall : gb === "dispo" ? "#e6e0d2" : gb === "gamazon" ? "#26262c" : gb === "arcade" ? "#1a0f2e" : gb === "bowl" ? "#2a1a5e" : gb === "golf" ? "#141a3a" : gb ? "#0a3d9c" : mallLook(M2.name, M2.id).P.body, roughness: 0.85 }));
         body.castShadow = body.receiveShadow = true;
         this.group.add(body);
         t2.meshes.push(body);
@@ -82668,7 +85125,7 @@ var World = class {
       this.footing(t2,d.x+d.nx*.48,d.z+d.nz*.48,d.yaw,2.83,.48,d.y);
     }
     const casW = gb ? null : (this.casWait || []).find((q) => pip3(q.x, q.z, M2.areaPoly || P) || P.some(([a, b]) => hyp2(a - q.x, b - q.z) < 60)) || null;
-    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, this.mallWith(mk, M2.stores), { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "barber" ? barbInterior(M2.name) : gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
+    const units = Math.max(8, Math.min(16, Math.round(M2.area / 1500))), plan = gb ? null : M2.plan || mallPlan(M2.name, M2.area, this.mallWith(mk, M2.stores), { x, z }, M2.levels || 0), fy = Math.min(y, this.elev.at(cx, cz)) - 42, I = gb === "gym" ? gymInterior(M2.name) : gb === "barber" ? barbInterior(M2.name) : gb === "bakery" ? bakeryInterior(M2.name) : gb === "jewel" ? jewelInterior(M2.name) : gb === "hosp" ? hospInterior(M2.name, P.map(([a, b]) => {
       /* the outline as you'd see it from the front door */
       const dx = a - best.mx, dz = b - best.mz;
       return [dx * c - dz * sn, dx * sn + dz * c];
@@ -82678,7 +85135,7 @@ var World = class {
     this.group.add(I.group);
     t2.meshes.push(I.group);
     const L = I.L, AL = mallAirport(I, fy);
-    const key2 = M2.host ? M2.host.key : (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "jewel" || gb === "hosp" || gb === "bakery" || gb === "barber" || gb === "cine" ? M2.name : gb === "bar" ? M2.name || "The Local" : gb === "arcade" ? M2.name || "Arcade" : gb === "bowl" ? M2.name || "Bowling Alley" : gb === "golf" ? M2.name || "Glow Golf" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
+    const key2 = M2.host ? M2.host.key : (gb ? gb + ":" : "mall:") + M2.id, nm = gb === "jewel" || gb === "hosp" || gb === "bakery" || gb === "barber" || gb === "gym" || gb === "cine" ? M2.name : gb === "bar" ? M2.name || "The Local" : gb === "arcade" ? M2.name || "Arcade" : gb === "bowl" ? M2.name || "Bowling Alley" : gb === "golf" ? M2.name || "Glow Golf" : gb === "gamazon" ? "Gamazon" : gb === "dispo" ? M2.name || "Dispensary" : gb ? "GoodBuy" : M2.name || "Shopping Mall";
     const poi = {
       key: M2.host ? M2.host.key : key2,
       kind: "mall",
@@ -82694,12 +85151,13 @@ var World = class {
       roomG: I.group,
       ...M2.at0 ? { at0: M2.at0 } : {},
       ...gb ? {} : { stores: M2.stores || [], lvls: M2.levels || 0 },
-      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : gb === "cine" ? { cine: true } : gb === "bowl" ? { bowl: true } : gb === "golf" ? { golf: true } : gb === "bar" ? { bar: true } : gb === "barber" ? { barber: true } : gb === "bakery" ? { bakery: true } : gb === "jewel" ? { jewel: true } : gb === "hosp" ? { hosp: true } : {},
+      ...gb === "gb" ? { gb: true } : gb === "dispo" ? { dispo: true } : gb === "gamazon" ? { gamazon: true } : gb === "arcade" ? { arcade: true } : gb === "cine" ? { cine: true } : gb === "bowl" ? { bowl: true } : gb === "golf" ? { golf: true } : gb === "bar" ? { bar: true } : gb === "gym" ? { gym: true } : gb === "barber" ? { barber: true } : gb === "bakery" ? { bakery: true } : gb === "jewel" ? { jewel: true } : gb === "hosp" ? { hosp: true } : {},
       ...I.L.tall ? { tallWalls: I.L.tall.map((w2) => [w2[0], w2[1] - 2, w2[2], w2[3]]) } : {},
       ...gb ? {} : { mallN: units, plan },
       gbK: gb || false,
       ...M2.host ? {} : { frontAt: [best.mx, best.mz, yaw], frontOwn: null },
       mid: M2.id,
+      ...M2.inCas ? { inCas: true } : {},
       poly: P,
       area: M2.area,
       half: M2.standalone ? M2.half : 0,
@@ -83197,7 +85655,7 @@ var World = class {
     const b=bbOf(P);
     return this.pois.filter(q=>{
       const tr=q.own2;
-      if(q.mallN||q.lm||q.civic19||(!tr&&!(q.kind==="mall"&&q.own&&MALL_FIT[q.gbK])))return false;
+      if(q.mallN||q.lm||q.inCas||q.civic19||(!tr&&!(q.kind==="mall"&&q.own&&MALL_FIT[q.gbK])))return false;
       if(q.inMall&&this.pois.some(o=>o.key===q.inMall&&o.airport?.shops.some(s=>s.name===q.unit)))return false;
       // A store moved to a free lot can have its entrance far from its original pin.
       if(q.kind!=="bank"&&q.at0&&mallInside20(q.at0,P,b))return true;
@@ -83401,7 +85859,7 @@ var World = class {
   }
   hostRoomIn(d) {
     const N = Number.isFinite;
-    if (!d || typeof d.r !== "string" || d.r.length > 90 || ![d.la, d.lo, d.yw, d.a].every(N) || !Array.isArray(d.p) || d.p.length < 3 || d.p.length > 60 || !d.p.every((q) => Array.isArray(q) && N(q[0]) && N(q[1])) || !(d.g === 0 || /^(gb|dispo|gamazon|arcade|bar|jewel|hosp|bowl|golf|cine)$/.test(d.g))) return null;
+    if (!d || typeof d.r !== "string" || d.r.length > 90 || ![d.la, d.lo, d.yw, d.a].every(N) || !Array.isArray(d.p) || d.p.length < 3 || d.p.length > 60 || !d.p.every((q) => Array.isArray(q) && N(q[0]) && N(q[1])) || !(d.g === 0 || /^(gb|dispo|gamazon|arcade|bar|jewel|bakery|barber|gym|hosp|bowl|golf|cine)$/.test(d.g))) return null;
     const L = this.hostRooms || (this.hostRooms = /* @__PURE__ */ new Map()), pl = d.g ? null : mallPlanClean(d.pl), sig = JSON.stringify([d.la, d.lo, d.yw, d.g ? 0 : pl, d.ck]), o = L.get(d.r);
     if (o && o.sig === sig) return o;
     if (!d.g && !pl) return null;
@@ -83412,9 +85870,9 @@ var World = class {
   }
   /* the one of mine that's the same place as the host's h */
   roomMine(h, x, z) {
-    let best = null, bd = h.gb ? h.gb === "bar" || h.gb === "jewel" || h.gb === "bakery" || h.gb === "barber" ? 45 : 130 : 420;
+    let best = null, bd = h.gb ? h.gb === "bar" || h.gb === "jewel" || h.gb === "bakery" || h.gb === "barber" || h.gb === "gym" ? 45 : 130 : 420;
     for (const q of this.pois) {
-      if (q.kind !== "mall" || !q.poly || q.lm || (q.gbK || false) !== h.gb) continue;
+      if (q.kind !== "mall" || !q.poly || q.lm || q.inCas || (q.gbK || false) !== h.gb) continue;
       if (q.key === h.key) return q;
       if (this.hostRooms.has(q.key)) continue;
       const d = hyp2(q.x - x, q.z - z);
@@ -93428,7 +95886,7 @@ var Net = class {
   // Guests only talk to the host, which relays. The data channel is unreliable, so each message is sent three times and de-duplicated by id.
   cleanMsg(m) {
     if (!m || typeof m !== "object" || typeof m.k !== "string") return null;
-    return { k: m.k.slice(0, 6), id: String(m.id || "").slice(0, 14), seat: (+m.seat || 0) & 7, why: String(m.why || "").slice(0, 12), d: Math.max(0, Math.min(200, (+m.d || 0) | 0)), w: String(m.w || "").slice(0, 8), text: typeof m.text === "string" ? m.text.slice(0, 120) : "", n: typeof m.n === "string" ? m.n.slice(0, 24) : "", u: typeof m.u === "string" && /^https?:\/\//.test(m.u) ? m.u.slice(0, 400) : "", s: typeof m.s === "string" ? m.s.slice(0, 64) : "", j: typeof m.j === "string" ? m.j.slice(0, m.k === "phsh" ? 15100 : 1200) : "" };
+    return { k: m.k.slice(0, 6), id: String(m.id || "").slice(0, 14), seat: (+m.seat || 0) & 7, why: String(m.why || "").slice(0, 12), d: Math.max(0, Math.min(200, (+m.d || 0) | 0)), w: String(m.w || "").slice(0, 8), text: typeof m.text === "string" ? m.text.slice(0, 120) : "", n: typeof m.n === "string" ? m.n.slice(0, 24) : "", u: typeof m.u === "string" && /^https?:\/\//.test(m.u) ? m.u.slice(0, 400) : "", s: typeof m.s === "string" ? m.s.slice(0, 64) : "", j: typeof m.j === "string" ? m.j.slice(0, m.k === "phsh" ? 15100 : m.k === "vx" ? 14e3 : 1200) : "" };
   }
   // big and soon out of date: one go, no repeats
   sendOnce(to, m) {
@@ -97983,9 +100441,10 @@ var PhoneOS = class {
       }else if(this.t-(this.seatLast??-1)>=.032 && ["play","caught","home"].includes(this.seat.state))this.dirty=true;
     }
     if (this.app === "overpass" && !this.call || this.app === "casino" || this.app === "travel" && this.web && this.web.live()) this.dirty = true;
+    if (this.keyFlash && this.t - this.keyFlash.t > 0.14) this.keyFlash = null, this.dirty = true;
     if (this.call) {
       this.call.t += dt;
-      this.dirty = true;
+      if (this.callKey() !== this._ck) this.dirty = true;
       if (!this.call.done && this.call.t > 1.8) {
         this.call.done = true;
         try {
@@ -97993,7 +100452,7 @@ var PhoneOS = class {
         } catch {
         }
       }
-      if (this.call.t > 3.2) this.call = null;
+      if (this.call.t > (this.call.done && this.call.result ? 4.4 : 3.2)) this.call = null, this.dirty = true;
     }
     this.drawT -= dt;
     if (this.app === "jobs" && !this.call) {
@@ -98009,7 +100468,7 @@ var PhoneOS = class {
     const live = this.app === "wics" || this.app === "bank" || this.app === "stash" || this.app === "camp" || this.app === "decor" ? 0.3 : this.app === "maps" || this.app === "friends" ? 0.5 : 1;
     if (this.drawT <= 0) {
       this.drawT = live;
-      if (this.app !== "home" || this.call || !this._home || this._home.k !== this.homeKey()) this.dirty = true;
+      if (this.app === "call" ? this.callKey() !== this._ck : this.app !== "home" || this.call || !this._home || this._home.k !== this.homeKey()) this.dirty = true;
     }
     if (this.hold && performance.now() < this.hold) return;
     /* in the headset every redraw is a whole picture sent to the graphics chip: thirty a second is plenty */
@@ -98262,9 +100721,10 @@ var PhoneOS = class {
     const g = this.g;
     this.drawN = (this.drawN || 0) + 1;
     this.regions = [];
-    if (this.app !== "home" || this.call) g.drawImage(this.bg(1), 0, 0);
+    if (this.app !== "home" || this.call || VOX.ring) g.drawImage(this.bg(1), 0, 0);
     try {
-      if (this.call) this.drawCall();
+      if (VOX.ring) this.ringView();
+      else if (this.call) this.drawCall();
       else if (this.app === "home") this.drawHome();
       else this["app_" + this.app]?.();
     } catch (e) {
@@ -111106,15 +113566,17 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.29c";
+var GAME_VER = "2026.12.31c";
 window.__gameVer = GAME_VER;
+/* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
+window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
 try {
   const sm = document.getElementById("s-menu");
   if (sm && !document.getElementById("menuVer")) {
     const v = document.createElement("div");
     v.id = "menuVer";
     const pv = window.__pageV;
-    v.textContent = "v" + GAME_VER + (pv && pv !== GAME_VER ? ` · page is v${pv}, game code is older: wait a minute and refresh` : "");
+    v.textContent = "v" + GAME_VER + (pv && pv !== GAME_VER ? ` · page is v${pv}, it sorts itself out next time you start` : "");
     if (pv && pv !== GAME_VER) v.style.color = "#ffb347";
     v.style.cssText = "position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font:600 12px/1 Satoshi,Arial,sans-serif;color:rgba(255,255,255,.6);pointer-events:none;z-index:5;letter-spacing:.04em";
     if (getComputedStyle(sm).position === "static") sm.style.position = "relative";
@@ -123070,7 +125532,7 @@ function padPhone9(P, now) {
   /* on the keypad: X rubs one out, Y rings it */
   if (os.app === "call" && os.view === "keypad" && !os.call) {
     if (P.edge("x") && os.dialNum) os.dialNum = os.dialNum.slice(0, -1), os.dirty = true, padClick9();
-    if (P.edge("y") && os.dialNum) os.tap(SW3 / 2, 900);
+    if (P.edge("y") && os.dialNum) os.tap(SW3 / 2, 826);
   }
   /* pages: the bumpers turn them where there are any */
   if (os.app === "settings" && !os.view && (P.edge("lb") || P.edge("rb"))) os.tap(P.edge("lb") ? 95 : 445, 920);
@@ -131488,6 +133950,10 @@ function footMove(dt, mx, my, h, top) {
     tramWalk(dt, mx, my, h, top);
     return;
   }
+  if (W2.gymW && !vr.presenting) {
+    gymRide(dt, mx, my);
+    return;
+  }
   if (W2.swingP) {
     swingRide(dt, mx, my);
     return;
@@ -131797,7 +134263,7 @@ function footOn9(at = foot, p = foot && foot.room) {
     if (p.bowl || p.bar) return "wood";
     if (p.nest || p.fac || p.kind === "den" || p.kind === "garage") return "stone";
     if (p.lm) return /church|castle|palace|tomb|museum|ruin|tower|arena/.test(p.lmKind || "") ? "stone" : "wood";
-    return /^(wic|bq|lfc|subclose|sundollar|pizza|babka|store32|c258|airport|mall|bank|fuel|goodbuy)$/.test(p.kind) || p.hosp || p.bakery || p.barber || p.jewel ? "tile" : "wood";
+    return /^(wic|bq|lfc|subclose|sundollar|pizza|babka|store32|c258|airport|mall|bank|fuel|goodbuy)$/.test(p.kind) || p.hosp || p.bakery || p.barber || p.jewel || p.gym ? "tile" : "wood";
   }
   if (at === foot && foot.tram) return "metal";
   const x = at.x, z = at.z;
@@ -137636,6 +140102,7 @@ function roomTo(p, inside, entrance21=null) {
   } else if(inside && p.civic19)hudMsg(p.name+" · Exit behind you",3000);
   else if (inside && p.lm && p.lmPL) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${p.lmI.L.acts.length} THINGS TO FIND`, 3600);
   else if (inside && p.lm) hudMsg(`🏛️ ${String(p.name).toUpperCase()} · ${{ church: "SIT IN A PEW, LIGHT A CANDLE, RING THE BELLS", castle: "THE THRONE IS AT THE END · TAKE A SEAT", palace: "TAKE THE THRONE · GIFT SHOP BY THE DOOR", tower: "THE LIFT GOES TO THE OBSERVATION DECK", arena: "WALK OUT ONTO THE FLOOR", museum: "HAVE A LOOK AROUND", factory: "SCOOP SHOP ON THE RIGHT · FLAVOR GRAVEYARD AT THE BACK", tomb: "MIND THE CURSE", ruin: "OPEN TO THE SKY · SEARCH THE RUBBLE", lodge: "FIRE'S ON · BAR'S OPEN" }[p.lmKind] || "WELCOME"}`, 3200);
+  else if (inside && p.gym) hudMsg(`🏋️ ${String(p.name || "GYM").toUpperCase()} · WALK UP TO ANYTHING TO WORK OUT · JUST FOR FUN`, 3200);
   else if (inside && p.barber) hudMsg(`💈 ${String(p.name || "BARBER").toUpperCase()} · WALK UP TO A CHAIR FOR A HAIRCUT`, 3200);
   else if (inside && p.bakery) hudMsg(`🥐 ${String(p.name || "BAKERY").toUpperCase()} · THE COUNTER'S STRAIGHT AHEAD · THE CAKE BENCHES ARE THROUGH THE ARCH ON THE RIGHT 🎂`, 3600);
   else if (inside && p.bar) hudMsg(`🍺 ${String(p.name || "THE BAR").toUpperCase()} · DRINKS ON YOUR LEFT · POOL AND DARTS AT THE BACK 🎱🎯`, 3200);
@@ -141410,6 +143877,12 @@ function fbLook(lk) {
   return FB.s;
 }
 function footBody(dt) {
+  if (W2.gymW) try {
+    gymStep(dt);
+  } catch (e) {
+    console.warn("[gym]", e);
+    W2.gymW = null;
+  }
   const want = !!foot && myDriver.on !== false;
   if (!want) {
     W2.towelT = 0;
@@ -141547,6 +144020,7 @@ function footBody(dt) {
     d.att9 = hw ? gunAt9(pack, hw.id) : 0;
     holdGun(d, hw && !foot.chr9 && !foot.swim && !food.held && !food.pass && (foot.phK || 0) < 0.3 && !foot.anim ? hw.id : null, _wa2[0], (footAiming() || fpGun) && !foot.mel && (!d.carry || d.gunA > 0.6), d.carry && !foot.mel ? _wa2[1] : null);
   }
+  if (food.eat) eatGrip(d);
   if (foot.atm) {
     holdGun(d, null, _wa2[0]);
     atmPose(d);
@@ -141633,6 +144107,12 @@ function footBody(dt) {
   if (W2.sitP) sitPose(d);
   if (bongAnim) bongPose(d);
   if (W2.showerP) showerPose(d);
+  if (W2.gymW) {
+    holdGun(d, null, _wa2[0]);
+    gymPose(d);
+    foot.armsNet[0].copy(_wa2[0]);
+    foot.armsNet[1].copy(_wa2[1]);
+  }
 }
 BS("68 Wicdonalds");
 var WIC_MENU = [
@@ -142157,7 +144637,7 @@ var ITEMS = [...ISEEA_CAFE, ...HBOX_SHOP, ...SUNDOLLAR_MENU, ...WIC_MENU, ...PIZ
 ITEMS.push(...PED_GOODS);
 var wicItem = (id) => ITEMS.find((m) => m.id === id);
 var isSmoke = (it) => !!it && (it.kind === "smoke" || it.kind === "vape" || !!(it.dispo && it.dispo.smoke));
-var eatPlan = (it) => ({ nb: it.puffs || it.bites || (it.kind === "drink" ? 2 : 3), cyc: isSmoke(it) ? 1.9 : it.kind === "drink" ? 1.3 : it.id === "chips" ? 0.85 : 1 });
+var eatPlan = (it) => ({ nb: it.puffs || EAT_PICK[it.id] && EAT_PICK[it.id][1] || it.bites || (it.kind === "drink" ? 2 : 3), cyc: isSmoke(it) ? 1.9 : EAT_CYC[eatSty(it)] || 1 });
 var food = { bag: [], held: null, eat: null, serve: null, pending: [], orderNo: 100, caffeine: 0, reach: 0, spotWas: "", pocket: [] };
 var POCKET_KEY = "osm.pocket.v1";
 try {
@@ -143272,7 +145752,9 @@ function footEat() {
     return;
   }
   const it = wicItem(food.held);
-  food.eat = { t: 0, n: 0, nb: eatPlan(it).nb, it };
+  const s9 = eatSty(it);
+  /* (a moment first to get it into the other hand, or both) */
+  food.eat = { t: s9 ? -0.45 : 0, n: 0, nb: eatPlan(it).nb, it };
 }
 function biteDone(it, nb) {
   if (it.hp && !(W2.downT > 0)) W2.me = Math.min(ME_MAX, (W2.me ?? ME_MAX) + it.hp / nb);
@@ -143478,6 +145960,14 @@ function FdKit() {
   const K = {
     L,
     surf,
+    /* from here on it's a loose piece (one that gets eaten); it(0) ends them */
+    it: (on = 1) => {
+      for (const k of ["m", "g"]) {
+        const n = L[k][0].length / 3, Q = L[k][3] || (L[k][3] = []), c = Q[Q.length - 1];
+        if (c && c[1] < 0) c[1] = n;
+        if (on) Q.push([n, -1]);
+      }
+    },
     /* turned on a lathe: pr = [[radius, height], ...] top to bottom; bump(u, v) scales the radius */
     lathe: (pr, col3, o = {}, n = 18, bump = null) => surf(n, pr.length - 1, (u, v) => {
       const q = Math.max(0, Math.min(1, v)) * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(q)), k = q - i, a = u * TAU, r = (pr[i][0] + (pr[i + 1][0] - pr[i][0]) * k) * (bump ? bump(u, v) : 1);
@@ -143617,6 +146107,7 @@ function FdKit() {
     } : c);
     K.surf(12, 1, (u, v) => [sc2((u - 0.5) * W3, -0.05), -0.05, (v * 2 - 1) * D * 0.8 * Math.sqrt(Math.max(0, 1 - Math.pow(2 * u - 1, 2)))], c);
     for (let i = 0; i < 24; i++) {
+      K.it();
       const x = ((i % 8 + 0.5) / 8 - 0.5) * W3 * 0.66, z = (Math.floor(i / 8) - 1) * 6e-3, h = 0.062 + fdN(i, 1) * 0.028, t2 = fdN(i, 5);
       K.box(66e-4, h, 66e-4, (u, v, p) => fdMix(t2 > 0.7 ? "#e8b23e" : "#f8cf5e", "#c98a2c", v > 0.5 ? 0 : 0.35), { x, y: 0.022 + fdN(i, 2) * 0.014 + z * -0.5, z, rz: (fdN(i, 3) - 0.5) * 0.24 - x * 4.5, rx: (fdN(i, 4) - 0.5) * 0.3, ry: fdN(i, 6) });
     }
@@ -143720,10 +146211,11 @@ function FdKit() {
   /* a pillow bag of crisps and the like */
   K.bag = (c, o = {}) => {
     const W3 = o.w || 0.12, H4 = o.h || 0.165;
-    for (const s of [1, -1]) K.surf(22, 26, (u, v) => {
-      const x = u * 2 - 1, y = v * 2 - 1, b = Math.pow(Math.max(0, 1 - x * x), 0.6) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(y), 3)), 0.8), pin = Math.abs(y) > 0.86 ? 1e-3 * Math.sin(u * 90) : 0;
+    for (const [q0, q1] of [[0.1, 1], [0, 0.1]]) for (const s of (q0 || K.it(), [1, -1])) K.surf(22, q0 ? 24 : 3, (u, v9) => {
+      const v = q0 + (q1 - q0) * v9, x = u * 2 - 1, y = v * 2 - 1, b = Math.pow(Math.max(0, 1 - x * x), 0.6) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(y), 3)), 0.8), pin = Math.abs(y) > 0.86 ? 1e-3 * Math.sin(u * 90) : 0;
       return [x * W3 / 2 * (1 - 0.06 * (1 - Math.abs(y))), -y * H4 / 2, s * (b * (o.d || 0.03) + 5e-4) + pin + 14e-4 * fdB(x * 5, y * 5, s)];
-    }, (u, v) => {
+    }, (u, v9) => {
+      const v = q0 + (q1 - q0) * v9;
       if (v < 0.07 || v > 0.93) return o.seal || "#d8dce0";
       const q = hyp2((u - 0.5) * 1, (v - 0.62) * 1.35);
       if (q < 0.24) return q < 0.2 && Math.sin(u * 26) * Math.sin(v * 31) > 0 ? o.pic2 || "#f8d978" : o.pic || "#f3c23c";
@@ -143737,6 +146229,8 @@ function FdKit() {
       if (!L[k][0].length) continue;
       const g = new THREE76.BufferGeometry();
       ["position", "normal", "color"].forEach((n, i) => g.setAttribute(n, new THREE76.BufferAttribute(new Float32Array(L[k][i]), 3)));
+      const Q = (L[k][3] || []).map(([a, b]) => [a, b < 0 ? L[k][0].length / 3 : b]).filter(([a, b]) => b > a);
+      if (Q.length) g.userData.it = Q;
       out.push([k, g]);
     }
     return out;
@@ -143764,8 +146258,10 @@ var FD_SHAPES = {
     K.surf(26, 3, (u, v) => [0.03 + Math.sin(u * 6.2832) * v * 0.036 * (1 + 0.1 * Math.sin(u * 19)), -0.0155 + 1e-3 * (1 - v), -0.01 + Math.cos(u * 6.2832) * v * 0.036 * (1 + 0.1 * Math.sin(u * 13))], sauce, { k: "g" });
     for (let i = 0; i < 8; i++) {
       const t2 = i * 2.4, r = i ? 0.0095 * Math.sqrt(i) + 5e-3 : 0;
+      K.it();
       K.ball(0.0115, 0.0105, 0.0115, (u, v, p) => fdMix(a, b, 0.5 + 0.6 * fdB(p[0] * 210, p[1] * 210, p[2] * 210)), { x: 0.03 + Math.sin(t2) * r, y: -7e-3 + (i < 2 ? 0.012 : 0), z: -0.01 + Math.cos(t2) * r }, 11, 0.12, i);
     }
+    K.it(0);
     K.tube([[0.02, 0.012, -0.01], [0.03, 0.017, -0.014], [0.042, 0.013, -8e-3]], 12e-4, "#4b8f35", {}, 5, 8);
   },
   is_balls: (K) => FD_SHAPES._isballs(K, "#8a4d2a", "#532a14", "#d9b98a"),
@@ -143776,24 +146272,26 @@ var FD_SHAPES = {
       const x = (u - 0.5) * 0.098, e = Math.sqrt(Math.max(0, 1 - Math.pow(2 * u - 1, 4)));
       return [x, -0.013 + 0.019 * Math.sin(v * Math.PI) * e, (v - 0.5) * 0.046 * (1 - 0.3 * u) - 0.012];
     }, (u, v) => Math.abs((u * 9 + Math.abs(v - 0.5) * 2) % 1 - 0.5) < 0.1 ? "#ffd2ba" : fdMix("#f58a62", "#e26a44", v), { k: "g" });
-    for (let i = 0; i < 6; i++) K.ball(0.0105, 9e-3, 0.0105, "#eed98c", { x: -0.044 + i * 0.015, y: -9e-3, z: 0.036 + (i % 2) * 7e-3 }, 9, 0.08, i);
+    for (let i = 0; i < 6; i++) K.it(), K.ball(0.0105, 9e-3, 0.0105, "#eed98c", { x: -0.044 + i * 0.015, y: -9e-3, z: 0.036 + (i % 2) * 7e-3 }, 9, 0.08, i);
     K.lathe([[0, 2e-3], [0.015, 2e-3], [0.017, 0], [0, 0]], (u, v) => v < 0.45 ? "#fff3a8" : "#f2cf2e", { x: 0.02, y: 8e-3, z: -0.012, rx: 0.2 }, 16);
     for (let i = 0; i < 4; i++) K.tube([[-0.02 + i * 5e-3, 7e-3, -0.014], [-0.012 + i * 5e-3, 0.014, -0.018 + i * 4e-3], [-4e-3 + i * 5e-3, 8e-3, -4e-3]], 9e-4, "#3f8f35", {}, 4, 8);
   },
   is_chick: (K) => {
     FD_SHAPES._isplate(K);
     K.ball(0.047, 9e-3, 0.03, K.crust("#e2a043", "#a5621f"), { x: -0.012, y: -7e-3, z: -0.02, ry: 0.3 }, 20, 0.16, 5);
-    for (let i = 0; i < 18; i++) K.box(48e-4, 48e-4, 0.042, i % 3 ? "#f5cf5e" : "#e6b544", { x: 0.02 + fdN(i) * 0.045, y: -0.012 + fdN(i, 2) * 0.013, z: 0.02 + fdN(i, 4) * 0.02, ry: fdN(i, 7) * 3 });
+    for (let i = 0; i < 18; i++) K.it(), K.box(48e-4, 48e-4, 0.042, i % 3 ? "#f5cf5e" : "#e6b544", { x: 0.02 + fdN(i) * 0.045, y: -0.012 + fdN(i, 2) * 0.013, z: 0.02 + fdN(i, 4) * 0.02, ry: fdN(i, 7) * 3 });
     FD_SHAPES._ispeas(K, -0.036, 0.035);
     K.lathe([[0, 2e-3], [0.013, 2e-3], [0.015, 0], [0, 0]], (u, v) => v < 0.45 ? "#fff3a8" : "#f2cf2e", { x: -0.012, y: 4e-3, z: -0.02 }, 14);
   },
   is_kids: (K) => {
     FD_SHAPES._isplate(K, "#ffd23f");
     for (let i = 0; i < 26; i++) {
+      K.it();
       const a = i * 2.4, r = 75e-4 * Math.sqrt(i), x = Math.sin(a) * r, z = Math.cos(a) * r, y = -0.012 + fdN(i) * 0.012, q = fdN(i, 3) * 6;
       K.ball(6e-3, 28e-4, 4e-3, "#eac873", { x, y, z, ry: q }, 7);
       for (const s of [-1, 1]) K.tube([[x, y + 1e-3, z], [x + s * 5e-3, y + 6e-3, z + 2e-3], [x + s * 8e-3, y + 9e-3, z]], 9e-4, "#dcb45a", {}, 4, 5);
     }
+    K.it(0);
     K.ball(0.02, 6e-3, 0.018, "#c23a22", { y: 4e-3, k: "g" }, 14, 0.14, 2);
   },
   is_dog: (K) => K.sub(0.15, [["dog", "#b4502e"], ["zig", "#f2c230"]], { open: 1, r: 0.025 }),
@@ -143864,13 +146362,14 @@ var FD_SHAPES = {
   nuggets: (K) => {
     K.tray(0.1, 0.026, 0.075, "#ffc72c", { in: "#f8f4e8" });
     K.surf(1, 1, (u, v) => [(u - 0.5) * 0.112, 0.013 + v * 0.07, -0.0435 - v * 0.022], (u, v) => "#d3221b");
-    for (let i = 0; i < 6; i++) K.ball(0.0165, 0.0105, 0.0125, K.crust("#e6a845", "#ab6320"), { x: -0.031 + i % 3 * 0.028, y: 0.002 + (i > 2 ? 7e-3 : 0) + fdN(i) * 3e-3, z: -0.018 + Math.floor(i / 3) * 0.026, ry: i * 1.3, rz: (fdN(i, 2) - 0.5) * 0.4 }, 12, 0.2, i);
+    for (let i = 0; i < 6; i++) K.it(), K.ball(0.0165, 0.0105, 0.0125, K.crust("#e6a845", "#ab6320"), { x: -0.031 + i % 3 * 0.028, y: 0.002 + (i > 2 ? 7e-3 : 0) + fdN(i) * 3e-3, z: -0.018 + Math.floor(i / 3) * 0.026, ry: i * 1.3, rz: (fdN(i, 2) - 0.5) * 0.4 }, 12, 0.2, i);
+    K.it(0);
     K.lathe([[0.0125, 0.012], [0.0135, 0.013], [0.011, -8e-3], [0, -8e-3]], "#f4f4f2", { x: 0.043, y: 0.004, z: 0.022, k: "g" }, 14);
     K.disc(0.0118, "#a3301a", { x: 0.043, y: 0.0135, z: 0.022, k: "g" });
   },
   tenders: (K) => {
     K.tray(0.12, 0.022, 0.07, "#f4f2ec", { in: "#c8102e" });
-    for (let i = 0; i < 3; i++) K.ball(0.045, 0.0115, 0.0135, K.crust("#e2a043", "#9c561a"), { x: -4e-3 + i * 4e-3, y: 4e-3 + i % 2 * 6e-3, z: -0.02 + i * 0.02, ry: 0.15 * (i - 1) }, 16, 0.24, i * 3);
+    for (let i = 0; i < 3; i++) K.it(), K.ball(0.045, 0.0115, 0.0135, K.crust("#e2a043", "#9c561a"), { x: -4e-3 + i * 4e-3, y: 4e-3 + i % 2 * 6e-3, z: -0.02 + i * 0.02, ry: 0.15 * (i - 1) }, 16, 0.24, i * 3);
   },
   drum: (K) => {
     K.lathe([[0, 0.062], [0.018, 0.056], [0.029, 0.04], [0.032, 0.022], [0.027, 0], [0.017, -0.02], [0.0105, -0.034], [0.006, -0.038]], K.crust("#d8923a", "#8f4a15"), {}, 20, (u, v) => 1 + 0.09 * fdB(u * 34, v * 13, 1));
@@ -143882,20 +146381,26 @@ var FD_SHAPES = {
     for (const s of [0, Math.PI]) K.surf(18, 1, (u, v) => [Math.sin(u * 6.2832) * 0.03 * v, Math.cos(u * 6.2832) * 0.03 * v, Math.sqrt(Math.max(0, 0.081 * 0.081 - Math.pow(Math.sin(u * 6.2832) * 0.03 * v, 2))) + 1e-3 + Math.cos(u * 6.2832) * 0.03 * v * 0.17], (u, v) => v > 0.85 ? "#c8102e" : "#fdfaf2", { ry: s, y: 4e-3 });
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4, q = i ? 0.045 : 0;
+      K.it();
       K.ball(0.03, 0.023, 0.023, K.crust("#d8923a", "#8f4a15"), { x: Math.sin(a) * q, y: 0.082 + (i ? 0 : 0.018) + fdN(i) * 8e-3, z: Math.cos(a) * q, ry: a, rz: 0.3 * Math.sin(i * 3) }, 14, 0.2, i);
     }
+    K.it();
     K.tube([[0.03, 0.09, 0.02], [0.05, 0.118, 0.03], [0.058, 0.13, 0.034]], 6e-3, "#f1e6cf", {}, 8, 8);
   },
   popcorn: (K) => {
     K.lathe([[0.041, 0.04], [0.042, 0.038], [0.031, -0.045], [0, -0.045]], (u, v) => Math.floor(u * 18) % 2 ? "#c8102e" : "#f8f5ee", { flat: 1 }, 36);
     for (let i = 0; i < 24; i++) {
       const a = i * 2.4, q = 0.034 * Math.sqrt(i / 24);
+      K.it();
       K.ball(0.0092, 0.008, 0.0088, K.crust("#e6a845", "#a35a1c"), { x: Math.sin(a) * q, y: 0.053 - q * 0.42 + fdN(i) * 5e-3, z: Math.cos(a) * q }, 8, 0.25, i);
     }
   },
   mash: (K) => {
     K.lathe([[0.046, 0.022], [0.048, 0.023], [0.034, -0.024], [0, -0.024]], (u, v) => v > 0.35 && v < 0.62 ? "#c8102e" : "#f8f5ee", {}, 24);
+    K.disc(0.043, "#f3e2a8", { y: 0.008 });
+    K.it();
     K.lathe([[0, 0.034], [0.012, 0.032], [0.026, 0.026], [0.038, 0.02], [0.044, 0.016]], (u, v, p) => fdMix("#fbeec0", "#f0dc9a", 0.5 + 0.5 * fdB(p[0] * 120, 1, p[2] * 120)), {}, 24, (u, v) => 1 + 0.06 * Math.sin(u * 25 + v * 9));
+    K.it();
     K.ball(0.02, 7e-3, 0.018, "#6b3512", { x: 2e-3, y: 0.032, k: "g" }, 16, 0.12, 2);
     K.surf(8, 1, (u, v) => [0.018 + u * 0.018, 0.033 - u * 0.012, (v - 0.5) * (0.012 - u * 6e-3)], "#6b3512", { k: "g" });
   },
@@ -143905,7 +146410,7 @@ var FD_SHAPES = {
   },
   onionr: (K) => {
     K.tray(0.1, 0.022, 0.075, "#1f5fa8", { in: "#f8f4e8", y: -0.012 });
-    for (let i = 0; i < 6; i++) K.surf(18, 8, (u, v) => {
+    for (let i = 0; i < 6; i++) K.it(), K.surf(18, 8, (u, v) => {
       const a = u * 6.2832, b = v * 6.2832, R5 = 0.0205 - i % 3 * 2e-3, r = 65e-4 * (1 + 0.2 * fdB(u * 22 + i, v * 8, i));
       return [Math.sin(a) * (R5 + Math.cos(b) * r), Math.sin(b) * r, Math.cos(a) * (R5 + Math.cos(b) * r)];
     }, K.crust("#e2a043", "#a8611f"), { x: -0.026 + i % 3 * 0.026, y: -7e-3 + Math.floor(i / 3) * 0.012, z: (Math.floor(i / 3) - 0.5) * 0.024 + (i % 2) * 6e-3, rx: 0.35 * Math.sin(i * 2), rz: 0.35 * Math.cos(i * 3) });
@@ -143951,17 +146456,20 @@ var FD_SHAPES = {
     K.tray(0.21, 0.022, 0.21, "#f4efe4", { in: "#e6d8bc", y: 0 });
     K.surf(1, 1, (u, v) => [(u - 0.5) * 0.22, 0.012 + v * 0.17, -0.11 - v * 0.07], (u, v) => "#f8f4ea");
     K.surf(20, 1, (u, v) => [Math.sin(u * 6.2832) * 0.055 * v, 0.1 + Math.cos(u * 6.2832) * 0.05 * v, -0.1445 - Math.cos(u * 6.2832) * 0.05 * v * 0.41], (u, v) => v > 0.8 ? "#0e7c47" : "#d3221b");
-    K.surf(64, 8, (u, v) => {
-      const a = u * 6.2832, r = v * 0.084;
+    for (let w8 = 0; w8 < 8; w8++) {
+    K.it();
+    K.surf(8, 8, (u0, v) => {
+      const u = (w8 + u0) / 8, a = u * 6.2832, r = v * 0.084;
       return [Math.sin(a) * r, 5e-3 + 15e-4 * fdB(Math.sin(a) * r * 110, Math.cos(a) * r * 110, 1), Math.cos(a) * r];
-    }, (u, v, p) => Math.abs((u * 8) % 1 - 0.5) > 0.5 - 0.03 / Math.max(0.12, v) ? "#c4702a" : fdMix("#ffd35c", fdB(p[0] * 130, 1, p[2] * 130) > 0.4 ? "#c9601e" : "#f3a934", 0.5 + 0.6 * fdB(p[0] * 160, 2, p[2] * 160)), { k: "g" });
-    K.surf(56, 8, (u, v) => {
-      const a = u * 6.2832, b = v * 6.2832, r = 0.0105 * (1 + 0.1 * fdB(u * 40, v * 6, 2));
+    }, (u, v, p) => Math.abs(u - 0.5) > 0.5 - 0.03 / Math.max(0.12, v) ? "#c4702a" : fdMix("#ffd35c", fdB(p[0] * 130, 1, p[2] * 130) > 0.4 ? "#c9601e" : "#f3a934", 0.5 + 0.6 * fdB(p[0] * 160, 2, p[2] * 160)), { k: "g" });
+    K.surf(7, 8, (u0, v) => {
+      const u = (w8 + u0) / 8, a = u * 6.2832, b = v * 6.2832, r = 0.0105 * (1 + 0.1 * fdB(u * 40, v * 6, 2));
       return [Math.sin(a) * (0.088 + Math.cos(b) * r), 4e-3 + Math.sin(b) * r, Math.cos(a) * (0.088 + Math.cos(b) * r)];
-    }, (u, v) => fdB(u * 70, v * 8, 3) > 0.45 ? "#8f4e1c" : fdMix("#e9b466", "#c4853a", 0.5 + 0.5 * fdB(u * 30, v * 5, 1)));
-    for (let i = 0; i < 16; i++) {
+    }, (u, v) => fdB((w8 + u) * 8.75, v * 8, 3) > 0.45 ? "#8f4e1c" : fdMix("#e9b466", "#c4853a", 0.5 + 0.5 * fdB((w8 + u) * 3.75, v * 5, 1)));
+    for (let i = w8 * 2; i < w8 * 2 + 2; i++) {
       const a = (Math.floor(i / 2) + (i % 2 ? 0.32 : 0.68)) / 8 * 6.2832, r = i % 2 ? 0.062 : 0.036;
       K.lathe([[0, 14e-4], [7e-3, 1e-3], [96e-4, 26e-4], [0.0102, 0]], (u, v) => v > 0.6 ? "#8c1a12" : "#c22d1c", { x: Math.sin(a) * r, y: 65e-4, z: Math.cos(a) * r, k: "g" }, 10);
+    }
     }
   },
   calzone: (K) => {
@@ -143979,6 +146487,7 @@ var FD_SHAPES = {
   knots: (K) => {
     K.tray(0.115, 0.026, 0.08, "#f8f5ee", { in: "#e6d8bc" });
     for (let i = 0; i < 5; i++) {
+      K.it();
       const x = -0.034 + i % 3 * 0.034 + (i > 2 ? 0.017 : 0), z = i > 2 ? 0.017 : -0.015, y = 5e-3 + (i > 2 ? 4e-3 : 0);
       K.tube(Array.from({ length: 15 }, (_, k) => {
         const t2 = k / 14 * 6.2832 * 0.97;
@@ -143990,8 +146499,10 @@ var FD_SHAPES = {
     K.tray(0.125, 0.026, 0.085, "#0e7c47", { in: "#f8f4e8" });
     for (let i = 0; i < 7; i++) {
       const a = i * 1.9;
+      K.it();
       K.tube([[-0.021, 0, 0], [-4e-3, 3e-3, 2e-3], [0.02, 0, 0]], (t2, u) => (0.0105 - 45e-4 * t2) * (1 + 0.16 * fdB(t2 * 12, u * 6, i)), (u, v, p) => fdMix("#d9481a", "#7a1c08", 0.5 + 0.7 * fdB(p[0] * 150, p[1] * 150, p[2] * 150)), { x: -0.036 + i % 4 * 0.022, y: 5e-3 + Math.floor(i / 4) * 0.012, z: -0.014 + (i % 2) * 0.022, ry: a, k: "g" }, 9, 12);
     }
+    K.it(0);
     K.lathe([[0.015, 0.014], [0.016, 0.015], [0.013, -8e-3], [0, -8e-3]], "#f4f4f2", { x: 0.043, z: 0.02, y: 4e-3, k: "g" }, 14);
     K.disc(0.0142, "#eef2e4", { x: 0.043, y: 0.0155, z: 0.02 });
     for (const z of [-0.024, -0.014]) K.box(0.05, 6e-3, 7e-3, "#8cc45a", { x: 0.034, y: 0.016, z, ry: 0.15 });
@@ -144049,6 +146560,7 @@ var FD_SHAPES = {
   bpierogi: (K) => {
     K.tray(0.135, 0.024, 0.1, "#f8f5ee", { y: -0.01 });
     for (let i = 0; i < 6; i++) {
+      K.it();
       const o = { x: -0.04 + i % 3 * 0.04, y: -0.012 + (i % 2) * 2e-3, z: -0.028 + Math.floor(i / 3) * 0.046, ry: 0.3 * Math.sin(i * 5) };
       K.surf(16, 6, (u, v) => {
         const a = (u - 0.5) * Math.PI, h = Math.sqrt(Math.max(0, 1 - v * v)) * 0.012;
@@ -144059,6 +146571,7 @@ var FD_SHAPES = {
         return [Math.sin(a) * r, 2e-3 + v * 2e-3 * Math.sin(u * 60), Math.cos(a) * r - 6e-3];
       }, "#efdcae", o);
     }
+    K.it(0);
     for (let i = 0; i < 12; i++) K.box(5e-3, 35e-4, 5e-3, i % 3 ? "#c77d2e" : "#8a4a1c", { x: (fdN(i) - 0.5) * 0.1, y: 4e-3, z: (fdN(i, 4) - 0.5) * 0.07, ry: i });
     K.ball(0.014, 6e-3, 0.013, "#ffffff", { x: 0.048, y: 1e-3, z: 0.03, k: "g" }, 12, 0.12, 1);
   },
@@ -144089,7 +146602,8 @@ var FD_SHAPES = {
   orangech: (K) => {
     K.lathe([[0.062, 0.03], [0.064, 0.031], [0.042, -0.03], [0, -0.03]], (u, v) => v > 0.4 && v < 0.6 ? "#d3221b" : "#f8f5ee", {}, 26);
     K.disc(0.06, "#fbf8ee", { y: 0.022 });
-    for (let i = 0; i < 14; i++) K.ball(0.0125, 0.01, 0.0115, (u, v, p) => fdMix("#f08a24", "#b8440e", 0.5 + 0.7 * fdB(p[0] * 150, p[1] * 150, i)), { x: Math.sin(i * 2.4) * 0.045 * Math.sqrt((i + 0.3) / 14), y: 0.03 + fdN(i) * 6e-3, z: Math.cos(i * 2.4) * 0.045 * Math.sqrt((i + 0.3) / 14), k: "g" }, 10, 0.2, i);
+    for (let i = 0; i < 14; i++) K.it(), K.ball(0.0125, 0.01, 0.0115, (u, v, p) => fdMix("#f08a24", "#b8440e", 0.5 + 0.7 * fdB(p[0] * 150, p[1] * 150, i)), { x: Math.sin(i * 2.4) * 0.045 * Math.sqrt((i + 0.3) / 14), y: 0.03 + fdN(i) * 6e-3, z: Math.cos(i * 2.4) * 0.045 * Math.sqrt((i + 0.3) / 14), k: "g" }, 10, 0.2, i);
+    K.it(0);
     for (let i = 0; i < 10; i++) K.box(6e-3, 1e-3, 2e-3, "#5fae35", { x: (fdN(i) - 0.5) * 0.07, y: 0.044, z: (fdN(i, 3) - 0.5) * 0.07, ry: i });
     for (const x of [-4e-3, 6e-3]) K.tube([[x, 0.035, 0.02], [x * 3 + 0.05, 0.075, -0.07]], 2e-3, "#d8a868", {}, 6, 4);
   },
@@ -144103,9 +146617,11 @@ var FD_SHAPES = {
   s32_sushi: (K) => {
     K.tray(0.15, 0.014, 0.08, "#1b1c1f", { y: -0.012 });
     for (let i = 0; i < 6; i++) {
+      K.it();
       const x = -0.054 + i % 3 * 0.034, z = -0.018 + Math.floor(i / 3) * 0.036;
       K.lathe([[0, 0.013], [0.0125, 0.013], [0.0135, 0.0115], [0.0135, -0.013], [0, -0.013]], (u, v) => v < 0.12 ? ["#ff8a5a", "#ffb0a0", "#8cc45a"][i % 3] : v < 0.3 ? "#fbfaf4" : "#16241c", { x, z }, 14);
     }
+    K.it(0);
     K.ball(0.011, 7e-3, 0.01, "#8fbf4a", { x: 0.052, y: -6e-3, z: 0.02 }, 10, 0.15, 1);
     for (let i = 0; i < 4; i++) K.ball(0.012, 2e-3, 8e-3, "#f8b8a8", { x: 0.052, y: -8e-3 + i * 2e-3, z: -0.018, ry: i * 0.6 }, 9);
   },
@@ -144115,7 +146631,7 @@ var FD_SHAPES = {
       const a = u * 6.2832, r = [0, 0.03, 0.032, 0.032, 0.03, 0][Math.round(Math.max(0, Math.min(1, v)) * 5)], y = [7e-3, 7e-3, 5e-3, -5e-3, -7e-3, -7e-3][Math.round(Math.max(0, Math.min(1, v)) * 5)];
       return [Math.sin(a) * r, y, Math.cos(a) * r];
     }, (u, v) => v < 0.3 ? "#2f9ed1" : "#d9e4ea", { k: "g" });
-    for (let i = 0; i < 3; i++) K.lathe([[0, 3e-3], [6e-3, 2e-3], [6e-3, -2e-3], [0, -3e-3]], "#ffffff", { x: 0.012 * (i - 1), y: 0.01, z: 4e-3 * (i % 2) }, 10);
+    for (let i = 0; i < 3; i++) K.it(), K.lathe([[0, 3e-3], [6e-3, 2e-3], [6e-3, -2e-3], [0, -3e-3]], "#ffffff", { x: 0.012 * (i - 1), y: 0.01, z: 4e-3 * (i % 2) }, 10);
   },
   energy: (K) => K.can((u, v) => Math.abs(Math.sin(u * 6.28 + v * 9)) > 0.72 ? "#39ff5a" : "#111214", { h: 0.155, r: 0.027 }),
   soda: (K) => K.can("#1f5fa8", { c2: "#f4f6f8" }),
@@ -144170,7 +146686,7 @@ function grocKit(K, g) {
       K.surf(24, 6, (u, v) => [(u - 0.5) * 0.25, -0.03 + 0.03 * v, -0.045 - 5e-3 * v], "#b9a57e");
       for (const s of [-1, 1]) K.surf(6, 2, (u, v) => [s * 0.125, -0.03 + 0.03 * v, (u - 0.5) * 0.1], "#b9a57e");
       K.surf(1, 1, (u, v) => [(u - 0.5) * 0.25, 4e-3 + v * 0.045, -0.05 - v * 0.05], "#c9b68e");
-      for (let i = 0; i < 12; i++) K.ball(0.0175, 0.0225, 0.0175, i % 5 ? c : "#f4ead2", { x: -0.104 + i % 6 * 0.0416, y: -2e-3, z: i < 6 ? -0.022 : 0.022 }, 12);
+      for (let i = 0; i < 12; i++) K.it(), K.ball(0.0175, 0.0225, 0.0175, i % 5 ? c : "#f4ead2", { x: -0.104 + i % 6 * 0.0416, y: -2e-3, z: i < 6 ? -0.022 : 0.022 }, 12);
       break;
     case "block":
       if (/chedd|gouda|brie|manch|feta|mozz|twar/.test(g.id)) {
@@ -144193,6 +146709,8 @@ function grocKit(K, g) {
       break;
     case "tub":
       K.lathe([[0.049, 0.038], [0.042, -0.04], [0, -0.04]], (u, v) => v < 0.5 && Math.abs(Math.sin(u * 6.2832)) < 0.75 ? c2 : c, { k: "g", flat: 1 }, 28);
+      K.disc(0.046, EAT_SPOON[g.id] || "#f7f3ea", { y: 0.027 });
+      K.it();
       K.lathe([[0, 0.047], [0.047, 0.047], [0.053, 0.044], [0.053, 0.036], [0.049, 0.036]], c2, { k: "g" }, 28);
       break;
     case "sandwich":
@@ -144240,12 +146758,16 @@ function grocKit(K, g) {
     case "can":
       K.lathe([[0.034, 0.05], [0.0365, 0.05], [0.0365, 0.047], [0.035, 0.045], [0.035, -0.045], [0.0365, -0.047], [0.0365, -0.05], [0, -0.05]], (u, v) => v < 0.4 || v > 0.6 ? "#c9ced4" : c, { k: "g", flat: 1 }, 24);
       K.lathe([[0.0354, 0.016], [0.0354, -0.02]], c2, {}, 24);
+      K.disc(0.0335, EAT_SPOON[g.id] || "#c8662a", { y: 0.034 });
+      K.it();
       K.disc(0.034, "#d9dde1", { y: 0.0475, k: "g" });
       break;
     case "jar":
       K.lathe([[0.034, 0.045], [0.041, 0.035], [0.042, 0.02], [0.042, -0.04], [0.038, -0.047], [0, -0.047]], c, { k: "g" }, 24);
       K.lathe([[0.0425, 0.02], [0.0425, -0.03]], "#fbf4e2", {}, 24);
       K.lathe([[0.0428, 6e-3], [0.0428, -0.014]], c2, {}, 24);
+      K.disc(0.033, EAT_SPOON[g.id] || c, { y: 0.041 });
+      K.it();
       K.lathe([[0, 0.07], [0.037, 0.07], [0.039, 0.066], [0.039, 0.046], [0.035, 0.045]], c2, { k: "g" }, 24, (u) => 1 + 0.01 * Math.sin(u * 200));
       break;
     case "round": {
@@ -144264,8 +146786,10 @@ function grocKit(K, g) {
     case "grapes":
       for (let i = 0; i < 26; i++) {
         const y = 0.045 - Math.floor(i / 6) * 0.021, r = 0.03 * (1 - Math.floor(i / 6) / 5.2), a = i * 1.047 + Math.floor(i / 6) * 0.5;
+        K.it();
         K.ball(0.0125, 0.0135, 0.0125, fdMix(c, "#ffffff", 0.08 * (i % 3)), { x: Math.sin(a) * r, y, z: Math.cos(a) * r, k: "g" }, 9);
       }
+      K.it(0);
       K.tube([[0, 0.05, 0], [4e-3, 0.08, 0]], 2e-3, "#6b7a2e", {}, 5, 4);
       break;
     case "roll":
@@ -144317,7 +146841,7 @@ function fdModel(id) {
   if (!FDM) FDM = { m: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE76.DoubleSide }), g: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, side: THREE76.DoubleSide }) };
   const G4 = new THREE76.Group();
   for (const [k, geo4] of L) {
-    const o = new THREE76.Mesh(geo4, FDM[k]);
+    const o = new THREE76.Mesh(geo4.userData.it ? itemGeo32(geo4) : geo4, FDM[k]);
     o.castShadow = true;
     G4.add(o);
   }
@@ -144940,7 +147464,7 @@ function stickHold(d, lift) {
 var _fk = new THREE76.Vector3();
 function foodPose(d, dt) {
   const o = orderSpot(), tl = !o && tillSpot(), ordering = phoneScr && phoneScr.open_ && phoneOS.app === "wics" && (o || tl);
-  let eatLift = 0;
+  let eatLift = 0, s32 = "", p32 = false;
   if (food.reach > 0) {
     const k = Math.sin(Math.PI * Math.min(1, (0.6 - food.reach) / 0.6));
     _wa2[0].lerp(_fk.set(-0.1, -0.42, 0.6), k);
@@ -144956,12 +147480,23 @@ function foodPose(d, dt) {
     _wa2[0].set(-0.16, -0.55, 0.42);
     _wa2[1].set(0.16, -0.55, 0.42);
   } else if (food.eat) {
-    const e = food.eat, P = eatPlan(e.it), cyc = P.cyc, u = e.t / cyc % 1, sm = isSmoke(e.it);
-    const k = sm ? u < 0.2 ? u / 0.2 : u < 0.48 ? 1 : u < 0.62 ? 1 - (u - 0.48) / 0.14 : 0 : u < 0.35 ? u / 0.35 : u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3, s2 = k * k * (3 - 2 * k);
+    const e = food.eat, P = eatPlan(e.it), cyc = P.cyc, u = Math.max(0, e.t) / cyc % 1, sm = isSmoke(e.it);
+    s32 = eatSty(e.it);
+    if (s32 && s32 !== "one" && s32 !== "two" && s32 !== "lick" && eatPose(d, e, s32)) p32 = true, eatLift = d.e32.lift;
+    else {
+    const k = sm ? u < 0.2 ? u / 0.2 : u < 0.48 ? 1 : u < 0.62 ? 1 - (u - 0.48) / 0.14 : 0 : u < 0.08 ? 0 : u < 0.38 ? (u - 0.08) / 0.3 : u < 0.69 ? 1 : u < 0.92 ? 1 - (u - 0.69) / 0.23 : 0, s2 = k * k * (3 - 2 * k);
     const dr = e.it.kind === "drink", ty = dr ? -0.2 : sm ? -0.15 : -0.13, fp9 = d.foodProp && d.foodProp.userData.B9 ? d.foodProp : null;
     _wa2[0].set(-0.17 + 0.165 * s2, -0.55 + (ty + 0.55) * s2, 0.22 - (dr ? 0.16 : sm ? 0.1 : 0.08) * s2);
     /* between bites it only comes down to your chest */
-    if (fp9) _wa2[0].set(-0.17, -0.42, 0.25).lerp(biteHand9(fp9, _fk), s2);
+    if (fp9) {
+      const tg = Math.max(0, 1 - Math.abs(u - 0.6) / 0.05);
+      s32 === "two" ? _wa2[0].set(0.03, -0.42, 0.26) : _wa2[0].set(-0.17, -0.42, 0.25);
+      if (e.t < 0) _wa2[0].lerp(_fk.set(-0.19, -0.58, 0.2), step9(-e.t / 0.45));
+      _wa2[0].lerp(biteHand9(fp9, _fk), s2);
+      /* it comes away with a little tug; a cone gets licked instead */
+      if (s32 === "lick") _wa2[0].y += 0.016 * Math.sin((u - 0.35) / 0.35 * Math.PI * 4) * (u > 0.35 && u < 0.7 ? 1 : 0);
+      else _wa2[0].z += 0.02 * tg, _wa2[0].y -= 8e-3 * tg;
+    }
     eatLift = s2;
     d.head.rotation.x = dr ? -0.25 * s2 : sm ? -0.06 * s2 : 0.05 * s2 + 0.13 * Math.max(0, 1 - Math.abs(u - 0.53) / 0.1) + (e.n && (u > 0.64 || u < 0.34) ? 0.024 * Math.sin(e.t * 19) : 0);
     if (sm) {
@@ -144976,19 +147511,30 @@ function foodPose(d, dt) {
         puffSmoke(_fk, Math.sin(h), Math.cos(h), smkVape(e.it.id));
       }
     }
+    }
   } else if (food.held) fpOn() ? _wa2[0].set(-0.15, -0.3, 0.34) : _wa2[0].set(-0.19, -0.58, 0.2);
-  d.setArms(_wa2);
+  if (!food.eat) eatEase9(d, dt);
+  p32 ? eatArms(d) : d.setArms(_wa2);
   holdFood(d, food.pass ? null : food.held, _wa2[0]);
   if (d.foodProp && food.held) {
     const it9 = food.eat ? food.eat.it : wicItem(food.held);
     /* got ready as soon as it's in your hand, so the first bite doesn't stutter */
-    if (!d.foodProp.userData.B9 && biteable9(it9)) try {
+    if (!d.foodProp.userData.B9 && biteable9(it9) && !eatHeld(eatSty(it9))) try {
       biteSetup9(d.foodProp, it9);
     } catch (err) {
       d.foodProp.userData.B9 = null;
       it9.noBite9 = 1;
     }
     if (d.foodProp.userData.B9) biteHold9(d, d.foodProp, food.eat ? eatLift : 0), biteStep9(d.foodProp, food.eat, dt);
+  }
+  if (p32) eatAfter(d);
+  else if ((s32 === "two" || s32 === "one" || s32 === "lick") && d.foodProp && d.foodProp.userData.B9) {
+    eatGrab(d, d.foodProp, s32 === "two");
+    eatArms(d);
+    eatHands(d, d.e32.H);
+  } else if (d.e32 && d.e32.on) {
+    eatStop(d);
+    if (d.foodProp) d.foodProp.quaternion.set(0, 0, 0, 1);
   }
   crumbStep9(dt);
   if (d.foodProp && food.held && smkStick(food.held)) stickHold(d, food.eat ? eatLift : 0);
@@ -144998,6 +147544,526 @@ function foodPose(d, dt) {
   }
   return { ordering, eatLift };
 }
+// js/eating.js
+/* ---------- how you eat things. Fries come out of the carton a couple at a time (it's in your other hand by then), nuggets get dunked, noodles and sushi
+   want chopsticks, a burger takes both hands, a cone gets licked and a cup with a straw isn't tipped up. What's been taken out of a packet
+   just isn't drawn any more (the pieces are last in the model, so it's told to stop sooner): no shaders, one extra little piece in your fingers ---------- */
+var EAT_CYC = { pick: 1.2, fork: 1.35, spoon: 1.3, chop: 1.4, two: 1.35, one: 1.15, lick: 1.15, straw: 1.55, hot: 1.6, tip: 1.45 };
+/* finger food: the piece, how many goes, where the dip is */
+var EAT_PICK = {
+  fries: ["fry", 6], crown: ["fry", 6], lfcfries: ["fry", 6], is_fries: ["fry", 6], bar_fries: ["fry", 6], bw_fries: ["fry", 6], chips: ["chip", 6], subchips: ["chip", 6], gummies: ["gummy", 5], mints: ["mint", 3],
+  nuggets: ["nug", 6, [0.043, 0.02, 0.022]], tenders: ["tender", 3], onionr: ["ring", 6], knots: ["knot", 5], wings: ["wing", 5, [0.043, 0.022, 0.02]], bar_wings: ["wing", 5, [0.043, 0.022, 0.02]], popcorn: ["pop", 6], cin_pop: ["puff", 7], bucket: ["drum", 4],
+  pie: ["slice", 8, null, 1], fpizza: ["slice", 6, null, 1], grapes: ["grape", 6], fnugs: ["nug", 5], olives: ["olive", 5], cereal: ["flake", 4], muesli: ["flake", 4], hagelslag: ["flake", 3], stroop: ["cookie", 4], knack: ["cookie", 4], grissini: ["stick", 4],
+  paczki: ["bun", 2], croissant: ["bun", 2], crumpets: ["bun", 2], kanel: ["bun", 2], eggs: ["egg", 3], bar_nachos: ["nacho", 6, [0.05, 0.022, 0.03]], bw_nachos: ["nacho", 6, [0.05, 0.022, 0.03]], cin_nachos: ["nacho", 6, [0.05, 0.022, 0.03]], cas_shrimp: ["shrimp", 4]
+};
+/* what's on the fork, the spoon or between the sticks */
+var EAT_FORK = { is_balls: "#7a4122", is_veg: "#a98236", is_salm: "#f0805a", is_chick: "#d9983f", is_kids: "#eac873", bpierogi: "#f1dfb4", pierogi: "#f1dfb4", pasta: "#f2d27a", macncheese: "#f2b632", sauerkraut: "#d9d48a", herring: "#c9d3d9" };
+var EAT_SPOON = { mash: "#f5e3ae", yogurt: "#fbf5fa", quark: "#f7f7f2", tzatziki: "#f2f7ee", mozzarella: "#fbfbf4", icecream: "#fbdde8", soup: "#d8703a", beans: "#c8662a", goulash: "#8e3a22", pbutter: "#b57a3c", hazel: "#4a2512", lingon: "#a3263a", pesto: "#4c8a2e", hc_soup: "#e8c66a", hc_jello: "#e0394a", bj_pint: "#7a4a2a" };
+var EAT_CHOP = { s32_sushi: "sushi", orangech: "#d8681e" };
+var EAT_TWO = /^(burger|cheese|wicbacon|wicchick|whopr|dwhopr|bqchick|lfcburger|sd_sunwich|footsub|sixsub|meatball|kanapka|calzone|deli|hc_sand|bk_sand|zapiek|baguette)$/;
+/* held flat on your palm, not round the side */
+var EAT_FLAT = /^(nuggets|tenders|onionr|wings|bar_wings|knots|bpierogi|s32_sushi|is_balls|is_veg|is_salm|is_chick|is_kids|pie|fpizza|eggs|.*nachos|mints)$/;
+var EAT_BAG = /^(chips|subchips|gummies)$/;
+function eatSty(it) {
+  if (it.sty32 != null) return it.sty32;
+  const id = it.id, L = it.kind === "drink" ? /^(is_ling|is_pear|cola|qcola|pcola|fountain|sweettea|shake|qshake|frapp|sd_cold|sd_pink|bj_shake|bw_slush|cas_soda)$/.test(id) ? "straw" : /coffee|latte|cocoa|matcha|bk_choc|cider$|teabags/.test(id) && !/bar_cider/.test(id) ? "hot" : "tip" : isSmoke(it) || it.kind !== "food" || id === "gumball" ? "" : EAT_PICK[id] ? "pick" : EAT_FORK[id] ? "fork" : EAT_SPOON[id] ? "spoon" : EAT_CHOP[id] ? "chop" : /^(is_ice|bj_cone)$/.test(id) ? "lick" : EAT_TWO.test(id) ? "two" : "one";
+  return it.sty32 = L;
+}
+var eatHeld = (s) => s === "pick" || s === "fork" || s === "spoon" || s === "chop";
+/* ---- bits and pieces, each made once ---- */
+var EAT_G = /* @__PURE__ */ new Map();
+function eatBit(k) {
+  let m = EAT_G.get(k);
+  if (m) return m;
+  const K = FdKit(), cr = K.crust("#e6a845", "#ab6320");
+  let len = 0.03;
+  if (k === "fry") {
+    len = 0.066;
+    K.box(66e-4, 66e-4, 0.066, (u, v, p) => fdMix("#f8cf5e", "#c98a2c", Math.max(0, 0.5 - p[2] * 14)), { x: -4e-3, z: 0.033 });
+    K.box(66e-4, 66e-4, 0.058, "#f3c44e", { x: 45e-4, y: 1e-3, z: 0.027, ry: 0.12 });
+  } else if (k === "chip") len = 0.042, K.surf(16, 5, (u, v) => [Math.sin(u * 6.2832) * v * 0.019, 0.006 * Math.pow(Math.sin(u * 6.2832) * v, 2) - 2e-3 * v, 0.021 + Math.cos(u * 6.2832) * v * 0.022], (u, v, p) => fdMix("#f8d978", "#d99a34", Math.pow(v, 4) + 0.3 * fdB(p[0] * 200, 1, p[2] * 200)));
+  else if (k === "gummy") len = 0.02, K.ball(7e-3, 6e-3, 0.0105, "#e0394a", { z: 0.01, k: "g" }, 9), K.ball(5e-3, 5e-3, 5e-3, "#e0394a", { z: 0.02, k: "g" }, 8);
+  else if (k === "mint") len = 0.012, K.ball(7e-3, 35e-4, 7e-3, "#fbfdff", { z: 6e-3 }, 12);
+  else if (k === "nug") len = 0.032, K.ball(0.0125, 0.0105, 0.0165, cr, { z: 0.016 }, 13, 0.16, 2);
+  else if (k === "tender") len = 0.076, K.ball(0.0135, 0.0115, 0.039, cr, { z: 0.037 }, 15, 0.24, 3);
+  else if (k === "ring") len = 0.05, K.tube(Array.from({ length: 13 }, (_, i) => [Math.sin(i / 12 * 6.2832) * 0.019, 0, 0.025 + Math.cos(i / 12 * 6.2832) * 0.019]), 58e-4, K.crust("#e2a043", "#a8611f"), {}, 7, 26, false);
+  else if (k === "knot") len = 0.036, K.ball(0.0145, 0.011, 0.018, K.crust("#f0c073", "#c07a2e"), { z: 0.018 }, 13, 0.4, 5);
+  else if (k === "wing") len = 0.05, K.tube([[0, 0, 0], [2e-3, 2e-3, 0.02], [0, 0, 0.05]], (t2, u) => (7e-3 + 6e-3 * t2) * (1 + 0.14 * fdB(t2 * 12, u * 6, 1)), (u, v, p) => fdMix("#d9481a", "#7a1c08", 0.5 + 0.7 * fdB(p[0] * 150, p[1] * 150, p[2] * 150)), { k: "g" }, 10, 12);
+  else if (k === "pop") len = 0.02, K.ball(95e-4, 85e-4, 0.0105, cr, { z: 0.01 }, 9, 0.25, 2);
+  else if (k === "puff") {
+    len = 0.024;
+    for (let i = 0; i < 3; i++) K.ball(7e-3, 7e-3, 7e-3, i ? "#fffaf0" : "#ffe9a8", { x: (i - 1) * 7e-3, y: (i % 2) * 5e-3, z: 8e-3 + i * 5e-3 }, 8, 0.4, i);
+  } else if (k === "drum") len = 0.085, K.lathe([[0, 0.062], [0.018, 0.056], [0.027, 0.04], [0.03, 0.022], [0.025, 0], [0.016, -0.02], [0.0105, -0.034], [6e-3, -0.038]], K.crust("#d8923a", "#8f4a15"), { rx: Math.PI / 2, z: 0.03, s: 0.85 }, 16, (u, v) => 1 + 0.09 * fdB(u * 34, v * 9, 1)), K.tube([[0, 0, -0.022], [0, 0, 5e-3]], 5e-3, "#f1e6cf", {}, 8, 3);
+  else if (k === "slice") len = 0.172, FD_SHAPES._slice(K, 1);
+  else if (k === "grape") len = 0.024, K.ball(0.0115, 0.0115, 0.0125, "#6b3a8c", { z: 0.012, k: "g" }, 10);
+  else if (k === "olive") len = 0.022, K.ball(9e-3, 9e-3, 0.0115, "#55642f", { z: 0.011, k: "g" }, 10);
+  else if (k === "flake") {
+    len = 0.024;
+    for (let i = 0; i < 6; i++) K.ball(6e-3, 22e-4, 5e-3, i % 2 ? "#e0a94c" : "#c98a35", { x: (fdN(i) - 0.5) * 0.022, y: (fdN(i, 2) - 0.5) * 0.01, z: 4e-3 + fdN(i, 3) * 0.018, rx: i, rz: i * 2 }, 7);
+  } else if (k === "cookie") len = 0.066, K.ball(0.033, 4e-3, 0.033, (u, v, p) => fdMix("#d9a05b", "#a8682c", 0.5 + 0.7 * fdB(p[0] * 110, 1, p[2] * 110)), { z: 0.032 }, 18, 0.03, 1);
+  else if (k === "stick") len = 0.13, K.tube([[0, 0, 0], [1e-3, 1e-3, 0.065], [0, 0, 0.13]], 48e-4, (u, v) => fdMix("#e2b466", "#b87a34", 0.5 + 0.5 * fdB(v * 30, u * 4, 1)), {}, 7, 14);
+  else if (k === "bun") len = 0.07, K.ball(0.03, 0.02, 0.035, K.crust("#dca055", "#a05f22"), { z: 0.034 }, 16, 0.08, 1);
+  else if (k === "egg") len = 0.045, K.ball(0.0165, 0.0165, 0.0215, "#fdfbf4", { z: 0.021, k: "g" }, 12);
+  else if (k === "nacho") len = 0.044, K.surf(6, 4, (u, v) => [(u - 0.5) * 0.044 * v, 4e-3 * Math.sin(u * 3.14) * v, 0.044 - v * 0.042], (u, v, p) => p[2] > 0.022 ? "#ffb62e" : fdMix("#f0c45a", "#d79a34", v * 0.6));
+  else if (k === "shrimp") len = 0.04, K.tube([[0, 0, 0], [9e-3, 0, 0.014], [6e-3, 0, 0.03], [-7e-3, 0, 0.036]], (t2) => 8e-3 * (1 - 0.6 * t2), (u, v) => Math.sin(v * 34) > 0 ? "#f79a7c" : "#ffd3c2", { k: "g" }, 8, 16);
+  else if (k === "sushi") len = 0.027, K.lathe([[0, 0.013], [0.0125, 0.013], [0.0135, 0.0115], [0.0135, -0.013], [0, -0.013]], (u, v) => v < 0.12 ? "#ff8a5a" : v < 0.3 ? "#fbfaf4" : "#16241c", { rx: Math.PI / 2, z: 0.0135 }, 14);
+  else if (k === "fork" || k === "spoon") {
+    /* the business end's at z = 0, the handle runs back up to your hand */
+    const st = "#c9ced4";
+    K.tube([[0, 0, -0.045], [0, 4e-3, -0.08], [0, 9e-3, -0.19]], (t2) => 22e-4 + 16e-4 * t2, st, { k: "g" }, 7, 12);
+    if (k === "spoon") K.surf(14, 5, (u, v) => [Math.sin(u * 6.2832) * v * 0.013, -6e-3 * (1 - v * v), -0.022 + Math.cos(u * 6.2832) * v * 0.022], st, { k: "g" });
+    else {
+      K.box(0.018, 18e-4, 0.018, st, { z: -0.038, k: "g" });
+      for (let i = 0; i < 4; i++) K.box(23e-4, 16e-4, 0.032, st, { x: -78e-4 + i * 52e-4, z: -0.016, k: "g" });
+    }
+  } else if (k === "chop") for (const s of [-1, 1]) K.tube([[s * 55e-4, 0, 2e-3], [s * 0.007, 2e-3, -0.09], [s * 0.011, 6e-3, -0.2]], (t2) => 17e-4 + 14e-4 * t2, "#b9742f", {}, 6, 8);
+  else len = 0.02, K.ball(0.0115, 85e-4, 0.0105, k, { z: 4e-3, y: 3e-3, k: "g" }, 10, 0.18, 3);
+  const L = K.flush();
+  if (k === "slice") for (const q of L) q[1].translate(0, 0, 0.078);
+  EAT_G.set(k, m = { L, len });
+  return m;
+}
+/* the thing in your fingers (or your fork): one small group per person, its shape swapped as needed */
+function eatShow(d, slot, k) {
+  const at = d.e32p || (d.e32p = {});
+  let o = at[slot];
+  if (!k) {
+    if (o) o.visible = false;
+    return null;
+  }
+  if (!o || o.userData.k !== k) {
+    if (o && o.parent) o.parent.remove(o);
+    if (!FDM) fdMats32();
+    o = at[slot] = new THREE76.Group();
+    for (const [m, g] of eatBit(k).L) o.add(new THREE76.Mesh(g, FDM[m]));
+    o.userData.k = k;
+    d.g.children[0].add(o);
+  }
+  o.visible = true;
+  o.scale.setScalar(1);
+  return o;
+}
+function fdMats32() {
+  if (!FDM) FDM = { m: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE76.DoubleSide }), g: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, side: THREE76.DoubleSide }) };
+  return FDM;
+}
+/* a model whose last bits can be left out: the same points, with the loose pieces put at the end of the list */
+function itemGeo32(geo4) {
+  const U = geo4.userData, R5 = U.it;
+  if (!U.ix) {
+    const n = geo4.attributes.position.count, inn = new Uint8Array(n), I = new (n > 65535 ? Uint32Array : Uint16Array)(n);
+    let p = 0;
+    for (const [a, b] of R5) inn.fill(1, a, b);
+    for (let i = 0; i < n; i++) if (!inn[i]) I[p++] = i;
+    U.off = [p];
+    for (const [a, b] of R5) {
+      for (let i = a; i < b; i++) I[p++] = i;
+      U.off.push(p);
+    }
+    U.ix = new THREE76.BufferAttribute(I, 1);
+  }
+  const g = new THREE76.BufferGeometry();
+  for (const k in geo4.attributes) g.setAttribute(k, geo4.attributes[k]);
+  g.setIndex(U.ix);
+  g.boundingSphere = geo4.boundingSphere;
+  g.boundingBox = geo4.boundingBox;
+  g.userData.off = U.off;
+  return g;
+}
+/* how much of the packet is left, 1 to 0 */
+function eatLeft(P, f) {
+  if (P.userData.lf32 === f) return;
+  P.userData.lf32 = f;
+  for (const o of P.children) {
+    const F3 = o.geometry && o.geometry.userData.off;
+    if (F3) o.geometry.setDrawRange(0, F3[Math.round((F3.length - 1) * Math.max(0, Math.min(1, f)))]);
+  }
+}
+/* its size, found once */
+var EAT_BOX = /* @__PURE__ */ new Map();
+function eatBox(P) {
+  const id = P.userData.id;
+  let b = EAT_BOX.get(id);
+  if (!b) {
+    const par = P.parent, k = [P.position.clone(), P.quaternion.clone()], B2 = new THREE76.Box3();
+    par && par.remove(P);
+    P.position.set(0, 0, 0);
+    P.quaternion.set(0, 0, 0, 1);
+    P.updateMatrixWorld(true);
+    B2.setFromObject(P);
+    P.position.copy(k[0]);
+    P.quaternion.copy(k[1]);
+    par && par.add(P);
+    EAT_BOX.set(id, b = { c: B2.getCenter(new THREE76.Vector3()), s: B2.getSize(new THREE76.Vector3()) });
+  }
+  return b;
+}
+/* ---- where things are, measured from your eyes: x to your left, y up, z ahead ---- */
+var _eaV = Array.from({ length: 14 }, () => new THREE76.Vector3()), _eaQ = [new THREE76.Quaternion(), new THREE76.Quaternion()], _eaE = new THREE76.Euler();
+var EAT_M = new THREE76.Vector3(0, -0.063, 0.09);
+var eatV = (i, x, y, z) => _eaV[i].set(x, y, z);
+/* a hand: where its palm is, which way the fingers go and which way the back of it faces. The arm reaches for the wrist */
+function eatHand(H3, i, tip, fwd, back, len, sc2 = 1) {
+  fwd.normalize();
+  back.addScaledVector(fwd, -back.dot(fwd)).normalize();
+  const h = H3[i] || (H3[i] = { p: new THREE76.Vector3(), f: new THREE76.Vector3(), b: new THREE76.Vector3() });
+  h.f.copy(fwd);
+  h.b.copy(back);
+  h.p.copy(tip).addScaledVector(fwd, -len * sc2).addScaledVector(back, 0.016);
+  h.on = true;
+  _wa2[i].copy(h.p).addScaledVector(fwd, -0.055);
+}
+/* put the hands on the wrists, once the arms are bent */
+function eatHands(d, H3) {
+  const sc2 = d.g.children[0].scale.x || 1;
+  for (let i = 0; i < 2; i++) {
+    const h = H3[i], A = d.arms && d.arms[i];
+    if (!h || !h.on || !A || !A.hand) continue;
+    /* (if the arm can't quite reach, the hand stays on the end of it) */
+    _eaV[13].copy(_wa2[i]).multiplyScalar(1 / sc2);
+    const off = _eaV[13].distanceTo(A.hand.position) > 0.012;
+    if (off) A.hand.position.addScaledVector(h.f, 0.05 / sc2);
+    else A.hand.position.copy(h.p).multiplyScalar(1 / sc2);
+    handFace(d, i, h.b, h.f);
+  }
+}
+/* the packet in your left hand: where it is, and how it's held */
+function eatPacket(H3, P, id, C2, rx, kL) {
+  const b = eatBox(P), flat = EAT_FLAT.test(id), q = _eaQ[0].setFromEuler(_eaE.set(rx, 0, 0));
+  if (flat) eatHand(H3, 1, eatV(0, 0.045, b.c.y - b.s.y / 2 - 0.004, 0.01).add(C2), eatV(1, -0.8, 0.05, 0.6), eatV(2, 0, -1, 0), 0.03);
+  else {
+    const w2 = Math.min(0.075, b.s.x / 2);
+    eatHand(H3, 1, eatV(0, b.c.x + w2 + 5e-3, b.c.y - b.s.y * 0.12, b.c.z).applyQuaternion(q).add(C2), eatV(1, -0.12, 0.12, 0.98).applyQuaternion(q), eatV(2, 1, 0.05, 0.1).applyQuaternion(q), 0.03);
+    H3[1].shut = b.s.x < 0.1;
+  }
+  if (kL < 1) _wa2[1].lerp(eatV(3, 0.19, -0.6, 0.1), 1 - kL), H3[1].on = kL > 0.85;
+  return q;
+}
+var eatEase = (u, a, b) => step9((u - a) / (b - a));
+/* ---- one moment of a meal. Sets the arms; eatAfter then puts the food, the hands and the piece in your fingers where they belong ---- */
+function eatPose(d, e, sty) {
+  const X = d.e32 || (d.e32 = { H: [null, null], C: new THREE76.Vector3(), Q: new THREE76.Quaternion(), tip: new THREE76.Vector3() }), H3 = X.H, P = d.foodProp, id = e.it.id, cyc = EAT_CYC[sty], u = e.t < 0 ? 0 : e.t / cyc % 1, ci = Math.max(0, Math.floor(e.t / cyc)), kL = step9((e.t + 0.45) / 0.45);
+  X.sty = sty;
+  X.id = id;
+  X.k = null;
+  X.tool = null;
+  X.lift = 0;
+  X.on = true;
+  for (const h of H3) if (h) h.on = h.shut = false;
+  if (!P || P.userData.id !== food.held) return false;
+  const b = eatBox(P), chew = e.n && (u > 0.66 || u < 0.2) ? 0.026 * Math.sin(e.t * 17) : 0;
+  if (eatHeld(sty)) {
+    const flat = EAT_FLAT.test(id), pk = EAT_PICK[id], last = ci >= e.nb - 1;
+    X.C.set(flat ? 0.02 : 0.055, -0.36 + 6e-3 * Math.sin(e.t * 2.1), flat ? 0.29 : 0.27);
+    let rx = flat ? 0 : -0.22;
+    if (EAT_BAG.test(id) && last && e.t > 0) {
+      /* the last of the bag goes straight down: up to your mouth, tip, tap */
+      const k = eatEase(u, 0.02, 0.36) * (1 - eatEase(u, 0.74, 0.97)), r = 1.95 * k;
+      rx = -0.22 - r;
+      _eaQ[1].setFromEuler(_eaE.set(rx, 0, 0));
+      X.C.lerp(eatV(4, 0, b.c.y + b.s.y / 2 - 0.012, 0).applyQuaternion(_eaQ[1]).multiplyScalar(-1).add(EAT_M), k);
+      if (k > 0.9) X.C.y += 4e-3 * Math.sin(e.t * 24);
+      X.Q.copy(eatPacket(H3, P, id, X.C, rx, 1));
+      const w2 = Math.min(0.075, b.s.x / 2);
+      eatHand(H3, 0, eatV(0, b.c.x - w2 - 5e-3, b.c.y - b.s.y * 0.1, 0).applyQuaternion(X.Q).add(X.C), eatV(1, 0.12, 0.12, 0.98).applyQuaternion(X.Q), eatV(2, -1, 0.05, 0.1).applyQuaternion(X.Q), 0.03);
+      if (X.tip9 !== ci) X.tip9 = ci, X.r0 = X.l ? X.l[0].clone() : new THREE76.Vector3(-0.14, -0.42, 0.24);
+      if (k < 0.5) _wa2[0].lerp(X.r0, 1 - step9(k / 0.5)), H3[0].on = k > 0.35;
+      d.head.rotation.x = -0.36 * k + chew;
+      X.left = u > 0.5 ? 0 : 0.12;
+      return true;
+    }
+    X.Q.copy(eatPacket(H3, P, id, X.C, rx, kL));
+    X.rx = rx;
+    const tool = sty !== "pick", dunk = pk && pk[2], K2 = eatBit(tool ? sty === "chop" ? "chop" : sty : pk[0]), n9 = ci * 2.399, len = tool ? 0.165 : 0.083;
+    /* where the next one comes from */
+    const wide = Math.max(0, b.s.x / 2 - 0.035), dx = flat ? Math.cos(n9) * Math.min(0.035, wide) - (dunk ? 0.012 : 0) : Math.sin(n9) * Math.min(0.012, wide), dz = flat ? Math.sin(n9) * 0.02 : 0, dy = flat ? /^is_|bpier|sushi/.test(id) ? 0 : id === "pie" || id === "fpizza" ? 0.02 : 0.014 : EAT_BAG.test(id) || /^(fnugs|cereal|muesli|pasta|macn|pierogi|croiss|crump|kanel|stroop|knack|paczki)/.test(id) ? b.c.y + b.s.y / 2 - 0.035 : b.c.y + b.s.y / 2 - 0.012;
+    eatV(5, dx, dy, dz).applyQuaternion(X.Q).add(X.C);
+    eatV(6, flat ? -0.07 : -0.06, dy + 0.07, 0.03).add(X.C);
+    if (dunk) eatV(7, dunk[0], dunk[1], dunk[2]).add(X.C);
+    /* rest, down into it, (the dip), up to your lips, back */
+    const a = eatEase(u, 0, 0.17), g = dunk ? eatEase(u, 0.24, 0.35) : 0, m = eatEase(u, dunk ? 0.41 : 0.25, 0.51), r = eatEase(u, 0.67, 0.88), got = u > 0.2, kM = m * (1 - r), kD = a * (1 - m);
+    /* it goes in two nibbles if it's long, one if it isn't */
+    let rem = 1;
+    if (!tool) rem = u < 0.545 ? 1 : K2.len > 0.045 ? u < 0.61 ? 0.55 : 0 : 0;
+    if (tool) rem = u < 0.56 ? 1 : 0;
+    const show2 = got && rem > 0 && e.t > 0, plen = tool || !got || e.t < 0 ? 0 : K2.len * (K2.len > 0.045 ? 1 - 0.45 * eatEase(u, 0.53, 0.58) - 0.55 * eatEase(u, 0.6, 0.68) : 1 - eatEase(u, 0.54, 0.6));
+    const f = eatV(1, 0.34 + 0.14 * kM, tool ? -0.72 + 0.86 * kM : -0.86 + 1.28 * kM, tool ? 0.34 - 1.1 * kM : 0.3 - 1.08 * kM).normalize(), bk = eatV(2, -0.42 + 0.2 * kM, 0.25 + 0.6 * kM, 0.85 - 0.4 * kM);
+    if (tool) bk.set(-0.5 + 0.2 * kM, 0.45 + 0.45 * kM, 0.55 - 0.3 * kM);
+    if (pk && pk[3]) f.set(0.75 - 0.4 * kM, -0.16 + 0.5 * kM, 0.4 - 1.3 * kM).normalize(), bk.set(-0.1, 1, 0.1);
+    const T5 = X.tip.copy(_eaV[6]).lerp(_eaV[5], a);
+    if (dunk) T5.lerp(_eaV[7], g), T5.y += 0.035 * Math.sin(Math.PI * g) - 0.008 * eatEase(u, 0.35, 0.38) * (1 - eatEase(u, 0.38, 0.41));
+    else if (got && u < 0.3) T5.y += 4e-3 * Math.sin(u * 90);
+    /* what's in your fingers sticks out past them: its end is what meets your lips (and what goes in the dip) */
+    eatV(8, 0, 0, 0).copy(EAT_M).addScaledVector(f, -plen + 6e-3);
+    if (m > 0 && !r) T5.lerp(_eaV[8], m);
+    else if (r > 0) T5.copy(_eaV[8]).lerp(_eaV[6], r);
+    if (flat && !tool && show2 && m < 1) T5.addScaledVector(f, -plen * eatEase(u, 0.19, 0.26) * (1 - m) * 0.8);
+    T5.y += 0.03 * Math.sin(Math.PI * m) * (r ? 0 : 1);
+    /* a little pull as you bite it off */
+    if (!tool && K2.len > 0.045) T5.addScaledVector(f, -0.014 * Math.max(0, 1 - Math.abs(u - 0.575) / 0.035));
+    const sc2 = d.g.children[0].scale.x || 1;
+    eatHand(H3, 0, T5, f, bk, len, tool ? 1 : sc2);
+    if (kL < 1) _wa2[0].lerp(eatV(3, -0.19, -0.55, 0.2), 1 - kL), H3[0].on = kL > 0.85;
+    H3[0].shut = tool;
+    X.k = show2 ? tool ? sty === "chop" ? EAT_CHOP[id] : sty === "fork" ? EAT_FORK[id] : EAT_SPOON[id] : pk[0] : null;
+    X.rem = rem;
+    X.full = K2.len;
+    X.tool = tool && kL > 0.5 ? sty : null;
+    X.left = 1 - Math.min(1, (e.t <= 0 ? 0 : ci + (got ? 1 : 0)) / e.nb);
+    X.lift = kM;
+    /* you look at what you're picking, then meet it halfway */
+    d.head.rotation.x = 0.17 * kD * (u < 0.4 ? 1 : 0.4) + (sty === "spoon" || sty === "fork" ? 0.12 : 0.06) * kM + 0.05 * Math.max(0, 1 - Math.abs(u - 0.55) / 0.06) + chew;
+    d.head.rotation.y = 0.05 * kD;
+    return true;
+  }
+  if (sty === "straw" || sty === "hot" || sty === "tip") {
+    const k = u < 0.3 ? step9(u / 0.3) : u < 0.76 ? 1 : 1 - step9((u - 0.76) / 0.24), top = b.c.y + b.s.y / 2, r = Math.min(0.045, b.s.x / 2), slim = b.s.y > b.s.x * 1.9, pr = (ci + Math.min(1, u / 0.7)) / e.nb;
+    let th = 0;
+    if (sty === "straw") {
+      _eaE.set(0.06 * k, Math.PI / 2 * k, 0);
+      eatV(4, 0.02, top - 3e-3, 0);
+    } else {
+      /* tipped further the emptier it is */
+      th = -(sty === "hot" ? 0.32 + 0.3 * pr : 0.55 + (slim ? 0.75 : 0.55) * pr) * eatEase(u, 0.2, 0.42) * (1 - eatEase(u, 0.7, 0.85));
+      _eaE.set(th, 0, 0);
+      eatV(4, 0, top - 2e-3, slim ? -0.011 : -r * 0.93);
+    }
+    X.Q.setFromEuler(_eaE);
+    _eaV[4].applyQuaternion(X.Q);
+    X.C.set(-0.12, -0.42, 0.25).lerp(eatV(5, 0, 0, 0).copy(EAT_M).sub(_eaV[4]), k);
+    if (kL < 1) X.C.lerp(eatV(5, -0.15, -0.55, 0.22), 1 - kL);
+    const qt = _eaQ[1].setFromEuler(_eaE.set(th, 0, 0));
+    eatHand(H3, 0, eatV(0, -r - 4e-3, b.c.y - b.s.y * (sty === "straw" ? 0.2 : 0.08), 0).applyQuaternion(qt).add(X.C), eatV(1, 0.18, 0.1, 0.97).applyQuaternion(qt), eatV(2, -1, 0.05, 0.12), 0.03);
+    H3[0].shut = r < 0.05;
+    X.lift = k;
+    d.head.rotation.x = sty === "straw" ? 0.1 * k + (k === 1 ? 0.012 * Math.sin(e.t * 9) : 0) : sty === "hot" ? 0.1 * k * (1 - eatEase(u, 0.24, 0.42)) + 0.35 * th : 0.42 * th;
+    return true;
+  }
+  return false;
+}
+function eatAfter(d) {
+  const X = d.e32, P = d.foodProp;
+  if (!X || !X.on || !P) return;
+  const sc2 = d.g.children[0].scale.x || 1, e = food.eat, kL = e ? step9((e.t + 0.45) / 0.45) : 1;
+  /* it goes across from one hand to the other */
+  _eaV[9].copy(X.C).multiplyScalar(1 / sc2);
+  if (eatHeld(X.sty) && kL < 1) P.position.lerp(_eaV[9], kL), P.quaternion.set(0, 0, 0, 1).slerp(X.Q, kL);
+  else P.position.copy(_eaV[9]), P.quaternion.copy(X.Q);
+  if (X.left != null && eatHeld(X.sty)) eatLeft(P, X.left);
+  eatHands(d, X.H);
+  eatBits(d, X, sc2);
+}
+/* the piece, and the fork */
+function eatBits(d, X, sc2) {
+  const A = d.arms && d.arms[0], h = X.H[0], o = eatShow(d, "a", X.k), t2 = eatShow(d, "b", X.tool);
+  if (!A || !A.hand || !h) return;
+  const q = _eaQ[1].copy(A.hand.quaternion), tl = X.tool ? 0.165 / sc2 : 0.083;
+  _eaV[10].copy(h.b).multiplyScalar(-0.016).addScaledVector(h.f, tl).add(A.hand.position);
+  if (o) {
+    o.position.copy(_eaV[10]);
+    o.quaternion.copy(q);
+    if (!X.tool) o.scale.z = Math.max(0.05, X.rem);
+  }
+  if (t2) t2.position.copy(_eaV[10]), t2.quaternion.copy(q);
+}
+/* your hands on something you bite into: both of them for a burger or a sub, one for the rest (by the crust, the stick, the cone, or round the side).
+   (It still goes the way anything you bite does: see biteHold9) */
+function eatGrab(d, P, two) {
+  const X = d.e32 || (d.e32 = { H: [null, null], C: new THREE76.Vector3(), Q: new THREE76.Quaternion(), tip: new THREE76.Vector3() }), B9 = P.userData.B9, sc2 = d.g.children[0].scale.x || 1, ax = B9.ax;
+  X.sty = two ? "two" : "one";
+  X.on = true;
+  X.k = X.tool = null;
+  for (const h of X.H) if (h) h.on = h.shut = false;
+  const w2 = Math.min(0.062, ax === 0 ? B9.s.z / 2 : B9.s.x / 2) + 6e-3, r = Math.max(0.03, (1 - Math.min(0.9, B9.hold)) * B9.len), long = ax === 0 && B9.len > 0.12;
+  _eaQ[0].copy(P.quaternion);
+  /* the middle of what's left */
+  const nx = -B9.len / 2 + (B9.box ? 0 : B9.hold * B9.len), mid = (nx + B9.len / 2) / 2, at = (go) => eatV(0, ax === 0 ? go : 0, ax === 1 ? -go : 0, ax === 2 ? B9.fl ? -go : go : 0).add(B9.c).applyQuaternion(_eaQ[0]).add(P.position).multiplyScalar(sc2);
+  if (two) for (let i = 0; i < 2; i++) {
+    const s = i ? 1 : -1;
+    at(long ? Math.min(B9.len / 2 - 0.02, nx + (i ? 0.62 : 0.34) * r + 0.02) : mid);
+    _eaV[0].x += s * w2;
+    eatHand(X.H, i, _eaV[0], eatV(1, -s * 0.32, 0.16, 0.92), eatV(2, s * 0.9, 0.42, 0.05), 0.045);
+  }
+  else if (B9.fl) {
+    /* a slice: by the crust, fingers on top and thumb under */
+    at(B9.len / 2 - 0.02);
+    eatHand(X.H, 0, _eaV[0], eatV(1, 0.35, 0.1, -0.93).applyQuaternion(_eaQ[0].multiply(_eaQ[1].setFromEuler(_eaE.set(0, Math.PI, 0)))), eatV(2, -0.1, 1, 0.1), 0.07);
+  } else if (ax === 1) {
+    /* upright: a stick, a cone, a wrap, round the lower end */
+    at(B9.len * (B9.box ? 0.2 : 0.36));
+    eatHand(X.H, 0, _eaV[0].add(eatV(3, -Math.min(0.026, w2) - 4e-3, 0, 0)), eatV(1, 0.22, 0.12, 0.96), eatV(2, -1, 0.1, 0.1), 0.03);
+    X.H[0].shut = true;
+  } else {
+    at(long ? Math.min(B9.len / 2 - 0.02, nx + 0.55 * r + 0.015) : mid);
+    _eaV[0].x -= w2;
+    eatHand(X.H, 0, _eaV[0], eatV(1, 0.34, 0.16, 0.92), eatV(2, -0.9, 0.42, 0.05), 0.045);
+  }
+}
+/* done: your hands go back down by themselves instead of being there all at once */
+function eatEase9(d, dt) {
+  const X = d.e32;
+  if (!X || !X.l) return;
+  if (X.on) X.fade = 1;
+  if (!(X.fade > 0)) return;
+  X.fade -= dt / 0.35;
+  const k = step9(X.fade);
+  for (let i = 0; i < 2; i++) _wa2[i].lerp(X.l[i], k);
+}
+/* elbows down, not out */
+function eatArms(d) {
+  const X = d.e32;
+  if (X) (X.l || (X.l = [new THREE76.Vector3(), new THREE76.Vector3()]))[0].copy(_wa2[0]), X.l[1].copy(_wa2[1]);
+  _wa2.down = 1;
+  d.setArms(_wa2);
+  _wa2.down = 0;
+}
+/* the grip of each hand, after everything else has had its say */
+function eatGrip(d) {
+  const X = d.e32;
+  if (!X || !X.on) return;
+  for (let i = 0; i < 2; i++) if (X.H[i] && X.H[i].on && X.H[i].shut) handGrip(d, i, true);
+}
+function eatStop(d) {
+  const X = d.e32;
+  if (!X || !X.on) return;
+  X.on = false;
+  eatShow(d, "a", null);
+  eatShow(d, "b", null);
+}
+/* ---- a friend eating. All that's sent is what they're holding and where their hands are; the rest can be told from that ---- */
+function eatFar(d, it, T3) {
+  const P = d.foodProp, sty = it && P ? eatSty(it) : "";
+  if (!sty || !T3[0] || !T3[1]) return eatStop(d);
+  const X = d.e32 || (d.e32 = { H: [null, null], C: new THREE76.Vector3(), Q: new THREE76.Quaternion(), tip: new THREE76.Vector3() }), sc2 = d.g.children[0].scale.x || 1;
+  if (sty === "two") {
+    if (T3[0].distanceTo(T3[1]) > 0.36 || T3[1].y < -0.52) return eatStop(d);
+    X.on = true;
+    P.position.copy(T3[0]).add(T3[1]).multiplyScalar(0.5);
+    P.position.z += 0.05;
+    P.position.multiplyScalar(1 / sc2);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1;
+      eatHand(X.H, i, eatV(12, 0, 0, 0).copy(T3[i]).addScaledVector(eatV(1, -s * 0.32, 0.16, 0.92).normalize(), 0.055), _eaV[1], eatV(2, s * 0.9, 0.42, 0.05), 0);
+      X.H[i].shut = false;
+      _wa2[i].copy(T3[i]);
+    }
+    eatArms(d);
+    eatHands(d, X.H);
+    return;
+  }
+  if (!eatHeld(sty) || T3[1].y < -0.52 || T3[1].z < 0.1) return eatStop(d);
+  X.on = true;
+  X.sty = sty;
+  const w0 = _wa2[0].clone(), w1 = _wa2[1].clone(), flat = EAT_FLAT.test(it.id);
+  X.C.set(0, 0, 0);
+  X.Q.copy(eatPacket(X.H, P, it.id, X.C, flat ? 0 : -0.22, 1));
+  /* where the packet is from the wrist holding it */
+  _eaV[11].copy(T3[1]).sub(_wa2[1]);
+  X.C.copy(_eaV[11]);
+  X.H[1].p.add(_eaV[11]);
+  _wa2[1].copy(T3[1]);
+  _wa2[0].copy(T3[0]);
+  const kM = Math.max(0, Math.min(1, (T3[0].y + 0.32) / 0.17)), tool = sty !== "pick", was = X.fy ?? T3[0].y;
+  X.up = T3[0].y > was + 5e-4 ? true : T3[0].y < was - 5e-4 ? false : X.up;
+  X.fy = T3[0].y;
+  eatV(1, 0.34 + 0.14 * kM, tool ? -0.72 + 0.86 * kM : -0.86 + 1.28 * kM, tool ? 0.34 - 1.1 * kM : 0.3 - 1.08 * kM).normalize();
+  eatV(2, -0.42 + 0.2 * kM, 0.25 + 0.6 * kM, 0.85 - 0.4 * kM);
+  eatV(12, 0, 0, 0).copy(T3[0]).addScaledVector(_eaV[1], 0.055);
+  eatHand(X.H, 0, _eaV[12].addScaledVector(_eaV[2], 0), _eaV[1], _eaV[2], 0);
+  X.H[0].shut = tool;
+  _wa2[0].copy(T3[0]);
+  X.tool = tool ? sty : null;
+  X.k = X.up && T3[0].y > -0.4 ? tool ? sty === "chop" ? EAT_CHOP[it.id] : sty === "fork" ? EAT_FORK[it.id] : EAT_SPOON[it.id] : EAT_PICK[it.id][0] : null;
+  X.rem = 1;
+  P.position.copy(X.C).multiplyScalar(1 / sc2);
+  P.quaternion.copy(X.Q);
+  eatHands(d, X.H);
+  eatBits(d, X, sc2);
+  eatGrip(d);
+  _wa2[0].copy(w0);
+  _wa2[1].copy(w1);
+}
+/* ---- in the headset: the packet's in one hand, reach into it with the other and you've got one; put it to your mouth ---- */
+var vrBit = null;
+function eatVR(dt, H0, near) {
+  const it = wicItem(food.held), sty = it && eatSty(it), e = food.eat;
+  if (sty !== "pick" || !vrFood || !e) {
+    if (vrBit) vrBit.o.visible = false, vrBit.on = false;
+    return false;
+  }
+  eatLeft(vrFood, 1 - Math.min(1, (e.n + (vrBit && vrBit.on ? 1 : 0)) / e.nb));
+  const h = vr.hands.find((x) => x.src && x !== H0);
+  if (!h) return false;
+  const k = EAT_PICK[it.id][0], p = vr.palmPos(h, _eaV[11]) || _eaV[11], b = eatBox(vrFood);
+  if (!vrBit || vrBit.k !== k) {
+    if (vrBit) scene.remove(vrBit.o);
+    const o = new THREE76.Group();
+    for (const [m, g] of eatBit(k).L) o.add(new THREE76.Mesh(g, fdMats32()[m]));
+    scene.add(o);
+    vrBit = { o, k, on: false };
+  }
+  h.grip.getWorldQuaternion(vrBit.o.quaternion);
+  /* out past your fingertips */
+  vrBit.o.quaternion.multiply(_eaQ[1].setFromEuler(_eaE.set(0, Math.PI, 0)));
+  vrBit.o.position.copy(p).add(_eaV[10].set(0, 0, 0.05).applyQuaternion(vrBit.o.quaternion));
+  vrBit.o.visible = vrBit.on;
+  if (!vrBit.on) {
+    _eaV[12].set(b.c.x, b.c.y + b.s.y / 2, b.c.z).applyQuaternion(vrFood.quaternion).add(vrFood.position);
+    if (p.distanceTo(_eaV[12]) < 0.1 && e.n < e.nb) {
+      vrBit.on = true;
+      try {
+        vr.pulse(0.3, 30);
+      } catch {
+      }
+    }
+    return false;
+  }
+  if (vrBit.o.position.distanceTo(near) < 0.12) {
+    vrBit.on = vrBit.o.visible = false;
+    return true;
+  }
+  return false;
+}
+/* ---- what the bars, the alley, the cinema and the hospital serve, so it isn't all a brown cup ---- */
+function eatShapes() {
+  const F3 = FD_SHAPES, nach = (K) => {
+    K.tray(0.15, 0.024, 0.11, "#2b2f36", { in: "#f4efe4" });
+    for (let i = 0; i < 15; i++) {
+      K.it();
+      K.surf(4, 3, (u, v) => [(u - 0.5) * 0.046 * v, 3e-3 * Math.sin(u * 3.14), 0.022 - v * 0.04], (u, v, p) => fdMix("#f0c45a", "#d08a2c", 0.3 + 0.6 * fdB(p[0] * 150, 1, p[2] * 150)), { x: -0.05 + i % 5 * 0.021, y: (i / 5 | 0) * 6e-3, z: -0.028 + (i * 7 % 5) * 0.014, ry: i * 1.9, rx: 0.3 * Math.sin(i * 3), rz: 0.35 * Math.cos(i * 2) });
+    }
+    K.it(0);
+    K.lathe([[0.02, 0.016], [0.021, 0.017], [0.017, -9e-3], [0, -9e-3]], "#f4f4f2", { x: 0.05, y: 3e-3, z: 0.03, k: "g" }, 14);
+    K.disc(0.0188, "#ffb62e", { x: 0.05, y: 0.017, z: 0.03, k: "g" });
+  }, glass = (pr, c) => (K) => {
+    K.lathe(pr, (u, v) => typeof c === "function" ? c(u, v) : c, { k: "g" }, 20);
+  }, tub = (c, c2) => (K) => K.lathe([[0, 0.03], [0.043, 0.03], [0.047, 0.036], [0.049, 0.036], [0.04, -0.036], [0, -0.036]], (u, v) => v < 0.36 ? c2 : c, { k: "g" }, 24), pint = (c) => glass([[0, 0.066], [0.036, 0.066], [0.0385, 0.07], [0.039, 0.05], [0.037, 0.03], [0.03, -0.06], [0.029, -0.066], [0, -0.066]], (u, v) => v < 0.36 ? "#fff6e0" : c);
+  const S5 = {
+    bar_fries: (K) => K.fries("#3a2a1c", "#f2c14e"), bw_fries: (K) => K.fries("#2a5fc0", "#ffcf4a"), bar_wings: F3.wings, bar_nachos: nach, bw_nachos: nach, cin_nachos: nach,
+    cin_pop: (K) => {
+      K.lathe([[0.066, 0.06], [0.068, 0.062], [0.048, -0.085], [0, -0.085]], (u, v) => Math.floor(u * 22) % 2 ? "#c8102e" : "#f8f5ee", { flat: 1 }, 44);
+      K.disc(0.062, "#f6e6b8", { y: 0.045 });
+      for (let i = 0; i < 34; i++) {
+        K.it();
+        const a = i * 2.4, q = 0.052 * Math.sqrt(i / 34);
+        K.ball(0.0115, 0.0105, 0.011, i % 4 ? "#fffaf0" : "#ffe9a8", { x: Math.sin(a) * q, y: 0.072 - q * 0.42 + fdN(i) * 7e-3, z: Math.cos(a) * q }, 7, 0.45, i);
+      }
+      K.it(0);
+    },
+    cas_shrimp: (K) => {
+      K.lathe([[0.046, 0.045], [0.05, 0.047], [0.03, 5e-3], [6e-3, -6e-3], [5e-3, -0.045], [0.032, -0.05], [0, -0.052]], "#dcebf2", { k: "g" }, 22);
+      K.disc(0.04, "#b8241c", { y: 0.03, k: "g" });
+      for (let i = 0; i < 6; i++) K.it(), K.tube([[0, 0, 0.034], [0, 0.028, 0.044], [0, 0.026, 0.062], [0, 0, 0.066]], (t2) => 8e-3 * (1 - 0.5 * t2), (u, v) => Math.sin(v * 34) > 0 ? "#f79a7c" : "#ffd3c2", { ry: i * 1.047, y: 0.03, k: "g" }, 7, 12);
+      K.it(0);
+    },
+    bw_dog: F3.hotdog, bj_cone: F3.is_ice, bj_pint: tub("#7a4a2a", "#f1dcc4"), hc_soup: tub("#e8ecef", "#e8c66a"), hc_jello: tub("#e8ecef", "#e0394a"), hc_sand: F3.kanapka, bk_sand: (K) => K.sub(0.2, [["leaf"], ["ham"], ["cheese"]], { r: 0.026, ht: 0.026 }), bk_crois: F3.sd_crois, bk_paczek: F3.paczek, bk_slice: F3.is_almcake, gym_bar: F3.candy, vt_pretzel: F3.pretzel,
+    bar_ipa: pint("#e8a032"), bar_stout: pint("#24140e"), bar_cider: pint("#e0b040"), bar_soda: pint("#dcebf2"), gym_shake: F3.qshake, bj_shake: F3.qshake, bw_slush: (K) => K.cup("#3a9be8", { dome: 1, straw: "#ff4f8b" }), cas_soda: F3.cola, bk_choc: F3.sd_cocoa, vt_cider: F3.coffee,
+    bar_wine: glass([[0, 0.05], [0.03, 0.05], [0.028, 0.07], [0.036, 0.04], [0.032, 0.015], [5e-3, 0], [4e-3, -0.055], [0.03, -0.062], [0, -0.064]], (u, v) => v < 0.5 ? "#6b1226" : "#dcebf2"),
+    bar_shot: glass([[0, 0.024], [0.02, 0.024], [0.0215, 0.028], [0.017, -0.028], [0, -0.028]], "#e8c86a")
+  };
+  for (const k in S5) if (!F3[k] && S5[k]) F3[k] = S5[k];
+}
+eatShapes();
 var vrFood = null;
 var _fd2 = new THREE76.Vector3();
 function vrFoodStep(dt) {
@@ -145006,6 +148072,7 @@ function vrFoodStep(dt) {
       scene.remove(vrFood);
       vrFood = null;
     }
+    if (vrBit) vrBit.o.visible = vrBit.on = false;
     return;
   }
   const h = vr.hands.find((x) => x.src && x.src.handedness === "right") || vr.hands[0];
@@ -145016,7 +148083,7 @@ function vrFoodStep(dt) {
     scene.add(vrFood);
     try {
       const it9 = wicItem(food.held);
-      if (biteable9(it9)) biteSetup9(vrFood, it9);
+      if (biteable9(it9) && !eatHeld(eatSty(it9))) biteSetup9(vrFood, it9);
     } catch {
     }
   }
@@ -145051,7 +148118,9 @@ function vrFoodStep(dt) {
   if (food.eat.near == null) food.eat.near = 0;
   biteStep9(vrFood, food.eat, dt);
   if (vrFood.userData.U) smkLive(vrFood, dt, (food.eat.n + Math.min(1, food.eat.near / 0.9)) / nb, vrFood.position.distanceTo(_fk) < 0.17 ? 1 : 0);
-  if (vrFood.position.distanceTo(_fk) < 0.17) {
+  const got32 = eatVR(dt, h, _fk);
+  if (got32) food.eat.near = 9;
+  if (got32 || vrFood.position.distanceTo(_fk) < 0.17) {
     food.eat.near += dt;
     if (food.eat.near > (it.kind === "drink" ? 1.1 : isSmoke(it) ? 0.9 : 0.7)) {
       food.eat.near = 0;
@@ -145065,7 +148134,7 @@ function vrFoodStep(dt) {
         food.vrPuff = 0.55;
         food.vrPuffBig = smkVape(it.id);
       }
-      vrFood.scale.multiplyScalar(it.kind === "drink" || isSmoke(it) || vrFood.userData.B9 ? 1 : 0.8);
+      vrFood.scale.multiplyScalar(it.kind === "drink" || isSmoke(it) || eatHeld(eatSty(it)) || vrFood.userData.B9 ? 1 : 0.8);
       if (food.eat.n >= nb) {
         finishFood();
         scene.remove(vrFood);
@@ -146875,7 +149944,7 @@ function phKey9(k) {
   if (k === "end") return O2.app === "home" ? phoneScr.close() : O2.home();
   if (k === "home") return O2.home();
   if (k === "call") return O2.open("call");
-  if (O2.app === "call" && /^[0-9*#]$/.test(k)) O2.dialNum = ((O2.dialNum || "") + k).slice(0, 14);
+  if (O2.app === "call" && !VOX.call && /^[0-9*#]$/.test(k)) O2.view = "keypad", O2.key31(k);
   else if (O2.app === "call" && k === "⌫") O2.dialNum = (O2.dialNum || "").slice(0, -1);
   else if (/^[0-9*#]$/.test(k)) {
     /* a shortcut to each app, in the order they're in */
@@ -147213,7 +150282,7 @@ function walkerGround(x, z, fw, y) {
 }
 /* Where I am indoors, for everybody else: which room, and where in it. Rooms are matched by name, so a friend's shown at the same
    counter as you even if the two phones put the building's door in slightly different places */
-var roomTag = (p) => p.kind + (p.gb ? ":gb" : p.dispo ? ":dispo" : p.gamazon ? ":gamazon" : p.arcade ? ":arcade" : p.bowl ? ":bowl" : p.golf ? ":golf" : p.bar ? ":bar" : p.jewel ? ":jewel" : p.barber ? ":barber" : p.bakery ? ":bakery" : p.hosp ? ":hosp" : p.lm ? ":lm" : "");
+var roomTag = (p) => p.kind + (p.gb ? ":gb" : p.dispo ? ":dispo" : p.gamazon ? ":gamazon" : p.arcade ? ":arcade" : p.bowl ? ":bowl" : p.golf ? ":golf" : p.bar ? ":bar" : p.jewel ? ":jewel" : p.barber ? ":barber" : p.gym ? ":gym" : p.bakery ? ":bakery" : p.hosp ? ":hosp" : p.lm ? ":lm" : "");
 function roomNet() {
   const p = foot && foot.room;
   if (!p || !p.shop) return "";
@@ -147368,7 +150437,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
   if (!(fw[2] <= -10)) footFriend9(W22, RP && RP.p);
   {
     const fi = vp[13] | 0, it = fi > 0 ? ITEMS[fi - 1] : null;
-    if (it || d.foodProp) holdFood(d, it ? it.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2));
+    if (it || d.foodProp) holdFood(d, it ? it.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2)), eatFar(d, it, T3);
     const gi = vp[14] | 0, hw = gi > 0 && !it && WPN.HAND_WEAPONS ? WPN.HAND_WEAPONS[gi - 1] : null;
     d.att9 = hw ? attClean9(hw.id, vp[16]) + 81 * paintFrom9(vp[17], vp[18], vp[19]) : 0;
     if (hw || d.gunProp) holdGun(d, hw ? hw.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2), void 0, T3[1]);
@@ -148264,7 +151333,7 @@ function pumpStep(dt) {
 }
 var _s32b = null;
 BS("74 GPS");
-var POI_ICON = { mallDoor21:["#ffce52","#122239",'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 13V2h8v11M7 8h2"/></svg>'], milbase:["#384c36","#ffe09b","★"], campus:["#163855","#ffda87","🎓"], church:["#51416b","#fff","✝"], synagogue:["#164a83","#fff","✡"], worship:["#625236","#fff","◆"], barber: ["#f4efe6", "#1f3550", "💈"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
+var POI_ICON = { mallDoor21:["#ffce52","#122239",'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 13V2h8v11M7 8h2"/></svg>'], milbase:["#384c36","#ffe09b","★"], campus:["#163855","#ffda87","🎓"], church:["#51416b","#fff","✝"], synagogue:["#164a83","#fff","✡"], worship:["#625236","#fff","◆"], barber: ["#f4efe6", "#1f3550", "💈"], gym: ["#23272f", "#ffcf24", "🏋"], stadium: ["#1d5b34", "#fff", "🏟"], rent: ["#8bd450", "#12351a", "🛴"], bus9: ["#1c4f9c", "#fff", "🚌"], cinema: ["#7a1622", "#ffd98a", "🎬"], drivein: ["#2b1a3a", "#ffd98a", "🚗"], fun: ["#ff4f9a", "#fff", "🎢"], milla: ["#b5123a", "#fff4dc", "M"], mesco: ["#12356b", "#ff8a70", "M"], iseea: ["#1f4fa0", "#ffd23f", "👁"], jewel: ["#1d3a34", "#e6bf52", "◈"], bakery: ["#a8485a", "#fff7ef", "🎂"], bar: ["#3a2414", "#f4d58a", "🍺"], hosp: ["#ffffff", "#c8202e", "H"], zoo: ["#2f7d4a", "#fff3c4", "🦒"], bowl: ["#2a1a5e", "#fff", "🎳"], minigolf: ["#1f7a3f", "#fff", "⛳"], sundollar: ["#7a3b12", "#ffc53a", "☀"], mall: ["#2b3a55", "#f2c14e", "🛍"], c258: ["#ffffff", "#f26b1d", "25"], subclose: ["#0a7d2c", "#ffc20e", "S"], airport: ["#0d2a4a", "#ffcf3a", "✈"], tpark: ["#5a4632", "#ffe08a", "⌂"], casino: ["#0b3d26", "#f3d37a", "◆"], landmark: ["#3a1f5c", "#ffd34a", "★"], somdis: ["#0c5a6a", "#c9e03a", "S"], bigle: ["#4b2a7a", "#ff8a1f", "B"], moonoco: ["#141a46", "#ffd86b", "☾"], repair: ["#123f8c", "#ffd23f", "🔧"], store32: ["#14305f", "#ff8a1f", "3"], fuel: ["#12704a", "#fff", "G"], wic: ["#c8261d", "#ffc72c", "W"], bq: ["#1f5fa8", "#ffb43b", "Q"], lfc: ["#c8102e", "#fff", "🍗"], pizza: ["#0e7c47", "#fff", "S"], babka: ["#6b3a1f", "#f3e6cf", "B"], blicks: ["#0f3b2c", "#ff7a1a", "◎"], kclennys: ["#b3121f", "#fff", "K"], mallmart: ["#0071ce", "#ffc220", "M"], police: ["#1b2f6b", "#fff", "P"], bank: ["#0f5a3a", "#ffe27a", "$"], nest: ["#5a3322", "#8dff6a", "🏭"], uph: ["#eef1f5", "#1d2433", "📱"], den: ["#2b2118", "#9cff57", "☠"], garage: ["#2a1f4a", "#ffd34a", "🏠"] };
 var gps = new Gps(scene, world);
 gps.onReroute = () => {
   if (gps.active) setGps(gps.dest, gps.label, true);
@@ -150774,6 +153843,14 @@ $("#mpCode").addEventListener("keydown", (e) => {
   if (e.key === "Enter") $("#mpJoin").click();
 });
 net.onEvent = (type, data) => {
+  if (type === "ride" && data && data.m && /^v[xch]$/.test(data.m.k)) {
+    try {
+      voxMsg(data.from, data.m);
+    } catch (e) {
+      console.warn("[voice]", e);
+    }
+    return;
+  }
   if (type === "ride" && data && data.m && data.m.k === "dm") {
     try {
       const who = net.players.get(data.from)?.name || String(data.m.n || "Driver").slice(0, 16), txt = String(data.m.text || "").slice(0, 120);
@@ -152444,6 +155521,8 @@ var PLACE_KINDS = [
   ["jewel", "Jewelry stores", 1],
   ["bakery", "Bakeries", 1],
   ["barber", "Barbers & salons", 1],
+  ["gym", "Gyms", 1],
+  ["stadium", "Stadiums & ballparks", 1],
   ["bar", "Bars & pubs", 1],
   ["hosp", "Hospitals", 1],
   ["bowl", "Bowling", 1],
@@ -152535,7 +155614,7 @@ function placesFromWorld() {
   }
   for (const p of world.pois) {
     if (p.lm||p.inMall) continue;
-    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.chain === "iseea" ? "iseea" : p.kind;
+    const k = p.casino || p.kind === "bank" && p.bb === CASINO ? "casino" : p.c258 ? "c258" : p.gym ? "gym" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.chain === "iseea" ? "iseea" : p.kind;
     if (!p.key || !PLACE_OK.has(k)) continue;
     const door=p.mallDoors21?.[0];
     const [la, lo] = door?world.unproj(door.px,door.pz):world.unproj(p.x, p.z);
@@ -152549,6 +155628,10 @@ function placesFromWorld() {
     const [la, lo] = world.unproj(q.x, q.z);
     ch = placeNote(q.key.slice(6), "drivein", la, lo, q.name) || ch;
   }
+  for (const q of world.stads || []) {
+    const [la, lo] = world.unproj(q.x, q.z);
+    ch = placeNote(q.key, "stadium", la, lo, q.name) || ch;
+  }
   for (const q of world.zoos || []) {
     const [la, lo] = world.unproj(q.x, q.z);
     ch = placeNote(q.key, "zoo", la, lo, q.name) || ch;
@@ -152557,7 +155640,7 @@ function placesFromWorld() {
   for (const d of world.police || []) if (Number.isFinite(d.la)) ch = placeNote(d.key, "police", d.la, d.lo, d.name) || ch;
   if (ch) placeSave();
 }
-var placeName = { milbase:"Military base", campus:"University / College", church:"Church", synagogue:"Synagogue", worship:"Place of worship", cinema: "Cinema", drivein: "Drive-in movies", fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", barber: "Barber", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
+var placeName = { milbase:"Military base", campus:"University / College", church:"Church", synagogue:"Synagogue", worship:"Place of worship", cinema: "Cinema", drivein: "Drive-in movies", fun: "Amusement park", iseea: "ISEEA", jewel: "Jewelry store", bakery: "Bakery", barber: "Barber", gym: "Gym", stadium: "Stadium", bar: "Bar", hosp: "Hospital", zoo: "Zoo", bowl: "Bowling alley", minigolf: "Mini golf", sundollar: "Sundollar", landmark: "Landmark", casino: "Emerald Heights Casino", mall: "Mall", c258: "25/8", subclose: "Subclose", airport: "Airport", tpark: "Trailer park", mallmart: "Mall Mart", nest: "Nestlay factory", den: "Drug den", bank: "Bank", fuel: "Gas station", wic: "Wicdonald's", store32: "Store 32", babka: "Båbka", blicks: "Blick's Shooting Goods", kclennys: "KC Lenny's", bq: "Burger Queen", lfc: "Lexington Fried Chicken", pizza: "Slice Street Pizza", repair: "Mechanic", police: "Police station", garage: "Garage", van: "Cocaine van" };
 var placeIcons = /* @__PURE__ */ new Map();
 function placeIcon(kind) {
   let ic = placeIcons.get(kind);
@@ -152574,7 +155657,7 @@ function placeLabel(kind, name) {
   if (kind === "mallmart" || name === "Mall Mart") return "Mall Mart";
   if (/^(Somdis|Bigle|Moonoco|Emerald Heights Casino)$/.test(name || "")) return name;
   const t2 = placeName[kind] || kind;
-  return name && kind !== "fuel" && kind !== "tpark" && kind !== "airport" && kind !== "repair" && kind !== "police" && kind !== "bank" && kind !== "bakery" && kind !== "barber" && kind !== "bar" && kind !== "bowl" && kind !== "minigolf" ? escapeHtml(t2) : escapeHtml(name ? `${t2} · ${name}` : t2);
+  return name && kind !== "fuel" && kind !== "tpark" && kind !== "airport" && kind !== "repair" && kind !== "police" && kind !== "bank" && kind !== "bakery" && kind !== "barber" && kind !== "gym" && kind !== "stadium" && kind !== "bar" && kind !== "bowl" && kind !== "minigolf" ? escapeHtml(t2) : escapeHtml(name ? `${t2} · ${name}` : t2);
 }
 function renderPlaces() {
   const L = window.L;
@@ -152810,7 +155893,7 @@ function renderMpTab() {
   const list = [`<div>${avatarHtml(S.avatar, S.name || "Driver", PAINTS[S.paint].color, 28)}<span>${escapeHtml(S.name || "Driver")} (you)</span><small>${net.role}</small></div>`];
   for (const [id, p] of net.players) list.push(`<div>${avatarHtml(p.av && /^data:image\/(jpeg|png|webp);base64,/.test(p.av) ? p.av : null, p.name, p.color, 28)}<span>${escapeHtml(p.name)}</span>${p.lat != null ? `<button class="ghost sm" data-goto="${id}">Go to</button>${ride ? ride.panelRow(id) : ""}` : "<small>connecting</small>"}</div>`);
   el.innerHTML = `<h3>${net.role === "host" ? "Hosting" : "Connected"}</h3><p class="sub">Session code — share it with friends:</p><div class="bigcode">${net.code}</div>
-    <div class="mp-list">${list.join("")}</div><button class="ghost" id="pmOpen" aria-pressed="${!!S.openRide}">${S.openRide ? "🚪 Passengers: hop straight in" : "🙋 Passengers: ask me first"} · tap to change</button><button class="ghost" id="pmLeave">Leave session</button><p class="note">STUN-only connections: if a friend can't connect, one of you may be on a strict NAT (mobile hotspot or office network).</p>`;
+    <div class="mp-list">${list.join("")}</div><div class="card" style="margin:10px 0"><h3>Voice chat</h3><p class="sub">${VOX.err || "People hear you when you're near them, from where you're standing. To talk from anywhere, call them from your phone in the game."}</p><button class="ghost" id="pmMic" aria-pressed="${!!VOX.mic}">${VOX.mic ? "🎙️ Mic is on · tap to turn it off" : "🔇 Mic is off · tap to turn it on"}</button><label class="field" style="margin-top:8px"><span>How loud other people are</span><input id="pmVol" type="range" min="0" max="1.5" step="0.05" value="${VOX.vol}"></label></div><button class="ghost" id="pmOpen" aria-pressed="${!!S.openRide}">${S.openRide ? "🚪 Passengers: hop straight in" : "🙋 Passengers: ask me first"} · tap to change</button><button class="ghost" id="pmLeave">Leave session</button><p class="note">STUN-only connections: if a friend can't connect, one of you may be on a strict NAT (mobile hotspot or office network).</p>`;
   el.querySelectorAll("[data-goto]").forEach((b) => b.onclick = () => {
     const p = net.players.get(b.dataset.goto);
     if (p) teleport(p.lat, p.lon, p.name, true);
@@ -152839,6 +155922,15 @@ function renderMpTab() {
     resume();
     ride.exit();
   });
+  $("#pmMic").onclick = () => voxMic(!VOX.mic).then(() => renderMpTab());
+  $("#pmVol").oninput = (e) => {
+    VOX.vol = +e.target.value;
+    if (VOX.out) VOX.out.gain.value = VOX.vol;
+    try {
+      localStorage.setItem("osm.voice.vol", String(VOX.vol));
+    } catch {
+    }
+  };
   $("#pmOpen").onclick = () => {
     S.openRide = !S.openRide;
     try {
@@ -153194,12 +156286,12 @@ function drawMini() {
     c.font = "800 9px Satoshi, Arial";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    const zooG = (world.zoos || []).filter((q) => q.gate).map((q) => ({ x: q.gate.x, z: q.gate.z, kind: "zoo" })).concat((world.civic||[]).filter(p=>placeF[p.kind]),(world.golf || []).filter((q) => !q.room).map((q) => ({ x: q.x, z: q.z, kind: "minigolf" })), (world.drivein || []).map((q) => ({ x: q.x, z: q.z, kind: "drivein" })), world.rents || [], foot ? busAll().map((q) => ({ x: q.car.x, z: q.car.z, kind: "bus9" })) : []);
+    const zooG = (world.zoos || []).filter((q) => q.gate).map((q) => ({ x: q.gate.x, z: q.gate.z, kind: "zoo" })).concat((world.stads || []).map((q) => ({ x: q.x, z: q.z, kind: "stadium" })), (world.civic||[]).filter(p=>placeF[p.kind]),(world.golf || []).filter((q) => !q.room).map((q) => ({ x: q.x, z: q.z, kind: "minigolf" })), (world.drivein || []).map((q) => ({ x: q.x, z: q.z, kind: "drivein" })), world.rents || [], foot ? busAll().map((q) => ({ x: q.car.x, z: q.car.z, kind: "bus9" })) : []);
     for (const p of zooG.length ? world.pois.concat(zooG) : world.pois) {
       if(p.inMall||p.mallDoors21)continue;
       if (Math.abs(p.x - PC.x) > R5 * 1.5 || Math.abs(p.z - PC.z) > R5 * 1.5) continue;
       const [a, b] = P(p.x, p.z);
-      const ic = POI_ICON[p.fac ? "uph" : p.nest ? "nest" : p.lm ? "landmark" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
+      const ic = POI_ICON[p.fac ? "uph" : p.nest ? "nest" : p.lm ? "landmark" : p.gym ? "gym" : p.barber ? "barber" : p.bakery ? "bakery" : p.bar ? "bar" : p.bowl ? "bowl" : p.cine ? "cinema" : p.golf ? "minigolf" : p.jewel ? "jewel" : p.hosp ? "hosp" : p.mm ? "mallmart" : p.casino ? "casino" : p.chain || p.kind] || POI_ICON.fuel;
       if (hyp2(a - w2 / 2, b - h / 2) > w2 / 2 + 6) continue;
       c.fillStyle = "rgba(0,0,0,.4)";
       c.beginPath();
@@ -153936,7 +157028,7 @@ function placesStep(dt) {
     const R5 = [...W2.remotes.values()].map((r) => r.walker || r), ids = [...W2.remotes.keys()].sort().join();
     let best = null, bs = 1e18;
     for (const p of poisOf("mall")) {
-      if (p.kind !== "mall" || !p.poly) continue;
+      if (p.kind !== "mall" || !p.poly || p.inCas) continue;
       const d = Math.min(...R5.map((q) => hyp2(q.x - p.x, q.z - p.z)));
       if (d > 2500) continue;
       const S2 = roomsSent.get(p.key), v = p.x.toFixed(1) + p.z.toFixed(1) + p.yaw.toFixed(2) + (p.plan ? p.plan.real + "/" + p.plan.f.length : "") + (p.casKey || "") + ids, sc = !S2 || S2.v !== v ? d - 1e9 : S2.t;
@@ -166162,6 +169254,20 @@ function frame(now) {
     }
     try {
       kgStep(dt);
+      try {
+        stadStep(dt);
+      } catch (e) {
+        console.warn("[stadium]", e);
+      }
+      if ((W2.casT = (W2.casT || 0) - dt) < 0) {
+        W2.casT = 1.3;
+        try {
+          casSalons31(world);
+        } catch (e) {
+          console.warn("[salon]", e);
+          world.casSalQ = [];
+        }
+      }
       trainStep(dt);
       stopBoardStep(dt);
     } catch (e) {
@@ -170436,6 +173542,7 @@ try {
   console.warn("[overpass] casino app:", e);
 }
 var _mapDir = new THREE76.Vector3();
+phone31(PhoneOS);
 var phoneOS = (() => {
   try {
     return new PhoneOS(phoneApi);
@@ -173756,6 +176863,11 @@ function phoneStep(dt) {
       console.warn("[overpass] blackjack:", e);
     }
   }
+  try {
+    voxStep(dt);
+  } catch (e) {
+    if (!W2.voxErr) W2.voxErr = 1, console.warn("[voice]", e);
+  }
   if (!phoneOS) return;
   const playing = mode === "world" || mode === "story";
   if (phoneScr && phoneScr.open_ && (!playing || vr.presenting)) phoneScr.close();
@@ -176471,7 +179583,7 @@ function airAct() {
   if (W2.flight) return { ic: "😴", label: W2.flight.mv ? "Skip the walk" : "Sleep till you land", go: flightSleep };
   const p = airOf();
   {
-    const k9 = world.kg && !world.kg.none && kgAct();
+    const k9 = gymAct() || world.kg && !world.kg.none && kgAct();
     if (k9) return k9;
   }
   if (hoodNear()) return hoodAct();
@@ -179195,7 +182307,7 @@ function jobStoreName(p) {
 /* what there is to do where. go = carry a load from the trolley to the marked spot; clean = messes turn up around the place and you
    deal with them. [who hires for it, job title, what one piece of work is called, what's on the trolley, pay] */
 var JOBS = {
-  stock: { go: 1, title: "Stocking shelves", unit: "box", many: "boxes", ic: "📥", do: "STOCK THE SHELF", doing: "STOCKING", col: "#c49a64", at: (p) => p.kind === "store32" || p.kind === "babka" || p.kind === "mall" && !p.bar && !p.barber && !p.bakery && !p.hosp && !p.jewel && !p.arcade && !p.bowl && !p.golf, pay: 1 },
+  stock: { go: 1, title: "Stocking shelves", unit: "box", many: "boxes", ic: "📥", do: "STOCK THE SHELF", doing: "STOCKING", col: "#c49a64", at: (p) => p.kind === "store32" || p.kind === "babka" || p.kind === "mall" && !p.gym && !p.bar && !p.barber && !p.bakery && !p.hosp && !p.jewel && !p.arcade && !p.bowl && !p.golf, pay: 1 },
   bar: { go: 1, title: "Barback", unit: "crate", many: "crates", ic: "🍾", do: "PUT THE BOTTLES OUT", doing: "RESTOCKING", col: "#7a4a2a", at: (p) => p.bar, pay: 1.05 },
   jewel: { go: 1, title: "Dressing the display cases", unit: "tray", many: "trays", ic: "💍", do: "SET THE TRAY OUT", doing: "ARRANGING", col: "#23302c", at: (p) => p.jewel, pay: 1.3 },
   prize: { go: 1, title: "Restocking the prize counter", unit: "box of plushies", many: "boxes", ic: "🧸", do: "PUT THE PRIZES OUT", doing: "RESTOCKING", col: "#d85a9a", at: (p) => p.arcade, pay: 0.95 },
@@ -179230,7 +182342,7 @@ function jobOffer() {
 }
 function jobMake(p, type) {
   const P = foot || player, T3 = JOBS[type];
-  const big = p.kind === "mall" && !p.dispo && !p.gamazon && !p.bar && !p.jewel && !p.barber && !p.bakery || p.kind === "airport", perBox = Math.round((190 + Math.random() * 130 + (p.gb || big ? 40 : 0)) * T3.pay / 10) * 10, boxes = T3.cake ? 3 + Math.floor(Math.random() * 3) : 7 + Math.floor(Math.random() * 5);
+  const big = p.kind === "mall" && !p.dispo && !p.gamazon && !p.bar && !p.jewel && !p.barber && !p.gym && !p.bakery || p.kind === "airport", perBox = Math.round((190 + Math.random() * 130 + (p.gb || big ? 40 : 0)) * T3.pay / 10) * 10, boxes = T3.cake ? 3 + Math.floor(Math.random() * 3) : 7 + Math.floor(Math.random() * 5);
   return { key: p.key, store: jobStoreName(p), x: p.x, z: p.z, type, title: T3.title, unit: T3.unit, many: T3.many, perBox, boxes, bonus: perBox * 2, dist: fmtDist(hyp2(p.x - P.x, p.z - P.z)) };
 }
 function jobAccept(o, quiet) {
