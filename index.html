@@ -3,6 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="ver" content="2026.12.31c">
+<script>
+/* ---------- always the newest version. GitHub tells browsers they may keep every file for ten minutes without asking, and an installed app that's only
+   been put in the background never loads its page again at all. So this asks the site itself, skipping every store, what version it's on: before the game
+   starts, whenever you come back to it, and every few minutes. If there's a newer one it gets that. Never in the middle of a game ---------- */
+(function () {
+  var V = document.querySelector('meta[name=ver]').content, never = new Promise(function () { }), pend = '', busy = 0, last = Date.now(), pill = null, fails = 0;
+  function rank(v) { var m = /^(\d+)\.(\d+)\.(\d+)([a-z]*)$/.exec(v || ''); function p(n) { return ('0' + n).slice(-2); } return m ? m[1] + p(m[2]) + p(m[3]) + p(m[4].length) + m[4] : ''; }
+  function newer(a, b) { var x = rank(a), y = rank(b); return !!x && !!y && x > y; }
+  /* read a file only until the version turns up in it */
+  function find(url, opt, re, ms, prog) {
+    var ac = window.AbortController ? new AbortController() : null, tm = ms && setTimeout(function () { ac && ac.abort(); }, ms), o = {}; for (var k in opt) o[k] = opt[k]; if (ac) o.signal = ac.signal;
+    return fetch(url, o).then(function (r) {
+      var out = { v: '', n: 0, ok: r.ok, tag: r.headers.get('etag') || r.headers.get('last-modified') || '' }; if (!r.ok) return out;
+      if (!r.body || !r.body.getReader) return r.text().then(function (t) { var m = re.exec(t); out.v = m ? m[1] : ''; out.n = t.length; return out; });
+      var rd = r.body.getReader(), td = new TextDecoder('latin1'), tail = '';
+      return (function next() {
+        return rd.read().then(function (q) {
+          if (q.done) return out;
+          out.n += q.value.length;
+          if (!out.v) { var s = tail + td.decode(q.value, { stream: true }), m = re.exec(s); if (m) out.v = m[1]; tail = m ? '' : s.slice(-80); }
+          if (prog) prog(out.n); else if (out.v) { rd.cancel().catch(function () { }); return out; }
+          return next();
+        });
+      })();
+    }).then(function (r) { clearTimeout(tm); return r; }, function (e) { clearTimeout(tm); throw e; });
+  }
+  function site() { last = Date.now(); return find('./index.html?fresh=' + Date.now(), { cache: 'no-store' }, /name="ver" content="([^"]+)"/, 6000).then(function (r) { return r.v; }, function () { return ''; }); }
+  /* load the page again, the new one. False if that's been tried twice for this version already */
+  function go(v) {
+    var n = 0; try { var q = JSON.parse(sessionStorage.getItem('osm.upd') || '{}'); n = q.v === v ? q.n : 0; sessionStorage.setItem('osm.upd', JSON.stringify({ v: v, n: n + 1 })); } catch (e) { }
+    if (n > 1) return false;
+    var here = location.href.split('#')[0];
+    if (n) { var u = new URL(here); u.searchParams.set('u', Date.now()); location.replace(u.href); return true; }
+    fetch(here, { cache: 'reload' }).then(function (r) { return r.arrayBuffer(); }).catch(function () { }).then(function () { location.reload(); });
+    return true;
+  }
+  if (/[?&]u=\d/.test(location.search)) try { var w = new URL(location.href); w.searchParams.delete('u'); history.replaceState(history.state, '', w.href); } catch (e) { }
+  function code(url, opt, prog) { return find(url, opt || {}, /GAME_VER = "([^"]+)"/, 0, prog || function () { }); }
+  function say(t, btn, fn) {
+    if (!t) { if (pill) pill.hidden = true; return; }
+    if (!pill) { pill = document.createElement('div'); pill.style.cssText = 'position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 2px);transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:10px;max-width:92vw;box-sizing:border-box;padding:8px 8px 8px 16px;border-radius:99px;background:rgba(16,19,26,.94);color:#fff;font:600 14px/1.25 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.45)'; pill.innerHTML = '<span></span><button type="button" style="border:0;border-radius:99px;padding:9px 15px;background:#1fa855;color:#fff;font:700 14px system-ui,sans-serif;flex:none"></button><button type="button" aria-label="Hide" style="border:0;border-radius:99px;width:34px;height:34px;background:#2c313b;color:#fff;font:700 15px system-ui,sans-serif;flex:none">✕</button>'; pill.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); document.body.appendChild(pill); pill.lastChild.onclick = function () { pill.hidden = true; }; }
+    pill.hidden = false; pill.firstChild.textContent = t; var b = pill.children[1]; b.hidden = !btn; b.style.display = btn ? '' : 'none'; b.textContent = btn || ''; b.onclick = fn || null;
+  }
+  /* fetch the new game while the old one's still up, make sure it really is the new one, then swap */
+  function swap() {
+    if (busy) return; busy = 1; var v = pend, t = 0;
+    say('Getting the new version…');
+    code('js/overpass.js?v=' + v, { cache: 'reload' }, function (n) { if (Date.now() - t > 300) { t = Date.now(); say('Getting the new version… ' + (n / 1048576).toFixed(0) + ' MB'); } }).then(function (r) {
+      busy = 0;
+      if (r.v && !newer(v, r.v)) { say('Starting v' + v + '…'); if (!go(v)) say(''), pend = ''; return; }
+      /* GitHub has the new page up but not the new game yet: have another look in a bit */
+      say(''); wait = Date.now() + 2e4;
+    }, function () { busy = 0; say(''); wait = Date.now() + 3e4; });
+  }
+  var wait = 0, told = '';
+  function look() {
+    if (document.getElementById('boot') || !window.__gameVer) return;
+    if (pend && !busy && Date.now() > wait) {
+      var free = false; try { free = !!(window.__canUpdate && window.__canUpdate()); } catch (e) { }
+      if (free) return swap();
+      if (told !== pend) { told = pend; say('Version ' + pend + ' is out. You\'ll get it when you\'re back at the menu.', 'Update now', swap); }
+      return;
+    }
+    if (!busy && document.visibilityState === 'visible' && Date.now() - last > 18e4) ask();
+  }
+  function ask() { return site().then(function (v) { if (newer(v, V) && v !== pend) pend = v, wait = 0; }); }
+  setInterval(look, 2500);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - last > 15e3) ask(); });
+  addEventListener('pageshow', function (e) { if (e.persisted) ask(); });
+  window.__upd = { V: V, newer: newer, site: site, go: go, code: code };
+  window.__fresh = site().then(function (v) {
+    if (newer(v, V)) { window.__updTo = v; if (go(v)) return never; }
+    else try { sessionStorage.removeItem('osm.upd'); } catch (e) { }
+  });
+})();
+</script>
 <title>OVERPASS — Race the story. Drive the planet.</title>
 <meta name="description" content="A low-poly racing game with a story campaign, an endless world built from live OpenStreetMap data, and peer-to-peer multiplayer.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3CclipPath id=%22c%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22/%3E%3C/clipPath%3E%3ClinearGradient id=%22s%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233b1d5e%22/%3E%3Cstop offset=%22.42%22 stop-color=%22%23e2475a%22/%3E%3Cstop offset=%22.68%22 stop-color=%22%23ffab45%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg clip-path=%22url(%23c)%22%3E%3Cpath fill=%22url(%23s)%22 d=%22M0 0h64v64H0z%22/%3E%3Ccircle cx=%2232%22 cy=%2233%22 r=%2215%22 fill=%22%23ffe9a8%22/%3E%3Cpath fill=%22%232a1839%22 d=%22M0 45h64v19H0z%22/%3E%3Cpath fill=%22%2317131f%22 d=%22M29 45h6l17 19H12z%22/%3E%3Cpath fill=%22%23ffc533%22 d=%22M31.4 47h1.2l.5 4h-2.2zM30.6 53h2.8l1.1 9h-5z%22/%3E%3Cpath fill=%22%2317131f%22 d=%22M7 31h8v20H7zM49 25h8v26h-8z%22/%3E%3Cpath fill=%22none%22 stroke=%22%2317131f%22 stroke-width=%2212%22 d=%22M-4 34C18 32 40 28 68 14%22/%3E%3Cpath fill=%22none%22 stroke=%22%23fff6e0%22 stroke-width=%222%22 d=%22M-4 29.6C18 27.600 39 23.700 66 10.500%22/%3E%3Cpath fill=%22none%22 stroke=%22%23ffc533%22 stroke-width=%222.200%22 stroke-dasharray=%227 4.500%22 d=%22M-4 35.500C18 33.500 40 29.500 68 15.500%22/%3E%3C/g%3E%3C/svg%3E">
@@ -15,7 +92,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Overpass:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./css/style.css?v=2026.12.31a">
+<link rel="stylesheet" href="./css/style.css?v=2026.12.31c">
 <style>
 /* ---------- the main menu: overhead highway signs. Flat colours and one thin line each, no blur anywhere, so it costs the phone next to nothing ---------- */
 #s-menu.sgn{--ink:#f7f8f5;--road:#1a1c20;--line2:#f4b71e;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) clamp(18px,5vw,84px);align-items:center;background:linear-gradient(90deg,rgba(17,19,23,.93) 0,rgba(17,19,23,.8) min(420px,38%),rgba(17,19,23,0) min(860px,72%));animation:none}
@@ -688,7 +765,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 <script>
 /* boot doctor: shows the version, time and loading step under the bar; if the game can't start it says why instead of hanging */
 (function () {
-  var V = '2026.12.31a'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
+  var V = '2026.12.31c'; window.__pageV = V; var t0 = Date.now(), done = false, shown = false, boot = document.getElementById('boot'); if (!boot) return;
   var prev = null; try { prev = localStorage.getItem('osm.bootStage'); localStorage.setItem('osm.bootStage', 'start'); } catch (e) { }
   /* ---------- memory saver. The Xbox browser gives a page far less memory than a PC does and shuts it down (a white page with a sad face) when it wants more.
      An Xbox starts on step 1. While the game's on screen it leaves a note every couple of seconds of where it's got to; a note that's still there next time
@@ -965,8 +1042,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
     if (!document.getElementById('boot')) { clearInterval(tick); return; }
     st.textContent = 'v' + V + ' · ' + Math.round((Date.now() - t0) / 1000) + 's' + (lite ? ' · memory saver ' + lite : '') + (window.__bootStage ? ' · ' + window.__bootStage : '');
   }, 400);
-  var sizes = {"js/overpass.js":12209378};
-  /* fetch the game with a bar that means something, then start it (it comes straight out of the browser's store the second time) */
+  var sizes = {"js/overpass.js":12245032};
   var url = 'js/overpass.js?v=' + V, all = sizes['js/overpass.js'];
   function show(k, t) { bar.style.transform = 'scaleX(' + k + ')'; var c9 = document.getElementById('btCar'); if (c9) c9.style.transform = 'translateX(' + Math.max(-94, (k - 1) * 100) + '%)'; pct.textContent = Math.round(k * 100) + '%'; if (t) txt.textContent = t; }
   /* on an Xbox you're asked first, before any of the game's been started: how light should it be? With nobody there it goes ahead by itself after 20 seconds */
@@ -1001,12 +1077,52 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
       draw();
     });
   }
+  /* fetch the game with a bar that means something, and make sure it's the version this page wants before it's started. For a minute after an upload GitHub can
+     have the new page up and still hand out the old game: then it waits for the right one instead of starting the wrong one */
+  var U9 = window.__upd, okV = false;
+  function get9(url, opt) {
+    var last = 0;
+    return U9.code(url, opt, function (n) { if (Date.now() - last > 90) { last = Date.now(); show(Math.min(.9, n / all * .9)); } }).then(function (r) { r.url = url; return r; });
+  }
+  function load9() {
+    var url0 = url; try { var s = JSON.parse(LS.getItem('osm.code') || 'null'); if (s && s.v === V) url0 = s.u; } catch (e) { }
+    return get9(url0).then(function (r) { return !r.ok || r.v === V || !r.v ? r : again9(); }).then(function again(r) {
+      window.__codeUrl = './' + r.url;
+      if (r.v === V) try { LS.setItem('osm.code', JSON.stringify({ v: V, u: r.url })); } catch (e) { }
+      return r;
+    });
+    function fresh() { return get9(url + '&t=' + Date.now(), { cache: 'reload' }); }
+    /* the copy in the browser's store was the wrong one: straight from the site, then */
+    function again9() { return fresh().then(function (r) { return r.v === V ? r : wait9(r); }); }
+  }
+  function wait9(r) {
+    return new Promise(function (ok) {
+      var t1 = Date.now(), done = 0, b = document.createElement('button'), tag = r.tag, ahead = U9.newer(r.v, V);
+      function end(q) { if (done) return; done = 1; clearInterval(iv); b.remove(); if (q.v !== V) window.__playOld = true; show(.9, 'Starting'); ok(q); }
+      b.type = 'button'; b.textContent = 'Play v' + r.v + ' now'; b.style.cssText = 'position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147482500;border:0;border-radius:99px;padding:13px 22px;background:#f7f8f5;color:#1a1c20;font:700 16px system-ui,sans-serif';
+      b.onclick = function () { end(r); };
+      setTimeout(function () { if (!done) document.body.appendChild(b); }, 4000);
+      var n = 0, busy = 0, iv = setInterval(function () {
+        var s = Math.round((Date.now() - t1) / 1000);
+        txt.textContent = 'GitHub is still putting v' + (ahead ? r.v : V) + ' up. It starts by itself when it\'s there (' + s + ' s)';
+        if (s > 240) return end(r);
+        if (busy || ++n % 5) return; busy = 1;
+        /* the page may have moved on as well */
+        U9.site().then(function (v) {
+          if (done || U9.newer(v, V) && U9.go(v)) return;
+          /* only its label's asked for; the whole thing's fetched again once that's changed */
+          return fetch('js/overpass.js?t=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (h) {
+            var g = h.headers.get('etag') || h.headers.get('last-modified') || ''; if (g && g === tag && n % 60) return;
+            return get9(url + '&t=' + Date.now(), { cache: 'reload' }).then(function (q) { tag = q.tag; if (q.v === V) end(q); else if (q.v) r = q, ahead = U9.newer(q.v, V), b.textContent = 'Play v' + q.v + ' now'; });
+          });
+        }).catch(function () { }).then(function () { busy = 0; });
+      }, 1000);
+    });
+  }
+  window.__fresh.then(function () { okV = true; });
+  setTimeout(function () { if (!okV && txt) txt.textContent = window.__updTo ? 'Getting the new version' : 'Checking for a newer version'; }, 500);
   var gt9 = /[?&]gfx\b/.test(location.search); if (gt9) gfxTest();
-  window.__got = gt9 ? new Promise(function () { }) : fetch(url).then(function (r) {
-    if (!r.ok || !r.body || !r.body.getReader) return r.arrayBuffer();
-    var rd = r.body.getReader(), n = 0, last = 0;
-    return (function next() { return rd.read().then(function (q) { if (q.done) return; n += q.value.length; if (Date.now() - last > 90) { last = Date.now(); show(Math.min(.9, n / all * .9)); } return next(); }); })();
-  }).catch(function () {}).then(function () {
+  window.__got = gt9 ? new Promise(function () { }) : window.__fresh.then(load9).catch(function () {}).then(function () {
     if (!xb) return;
     return Promise.race([dbGet(), new Promise(function (r) { setTimeout(r, 1500); })]).then(function (n) {
       if (!n || !n.at || Date.now() - n.at > 864e5 || /^menu/.test(n.w)) return;
@@ -1208,7 +1324,7 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
 (function () {
   var want = window.__pageV;
   window.__verCheck = function () {
-    if (window.__gameVer === want) return;
+    if (window.__gameVer === want || window.__playOld) return;
     fetch('js/overpass.js?vcheck=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       var age = r.headers.get('age'), lm = r.headers.get('last-modified');
       return r.text().then(function (t) {
@@ -1224,6 +1340,6 @@ body.swim9 #fJump::after{content:"▲\A UP"!important}
   };
 })();
 </script>
-<script type="module">window.__got.then(function () { return import('./js/overpass.js?v=2026.12.31a'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
+<script type="module">window.__got.then(function () { return import(window.__codeUrl || './js/overpass.js?v=2026.12.31c'); }).then(function () { window.__verCheck(); }, function (e) { window.__bootFail(String(e && (e.stack || e.message) || e)); });</script>
 </body>
 </html>
