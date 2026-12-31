@@ -5,6 +5,210 @@ function hyp2(a, b) {
 function hyp3(a, b, c) {
   return Math.sqrt(a * a + b * b + c * c);
 }
+/* ---------- the light and surface extras: sky light, light through skin and leaves, rim light, noise on surfaces, wind in the trees, marks left on things.
+   Each has its own switch in Settings, and a switch is only ever a number handed to the graphics chip, so flicking one never makes anything get rebuilt.
+   If a graphics chip can't make sense of any of it, the lot is taken out again on the spot and the game carries on as it was ---------- */
+var FX32 = {
+  /* handed to every lit material as it is, not copied: x rim light, y light through things */
+  u: { x: 0, y: 0, z: 0, w: 0 },
+  vary: { value: { x: 0, y: 70 } },
+  /* which way the wind blows (x, z), how hard, and how far the gusts have got */
+  wind: { value: { x: 0.94, y: 0.34, z: 0.25, w: 0 } },
+  noi: { value: null },
+  cau: { value: null },
+  bad: !!window.__xbox,
+  chunks: null,
+  probe: null
+};
+var FX32_END = `
+#if defined( RIM32 ) || defined( SSS32 ) || defined( LEAF32 )
+{
+  vec3 v32 = normalize( vViewPosition ), k32 = vec3( 0.0 ), l32 = vec3( 0.0, 1.0, 0.0 ), c32 = vec3( 0.0 ), d32 = vec3( 0.0 );
+  #if NUM_DIR_LIGHTS > 0
+    l32 = directionalLights[ 0 ].direction; c32 = directionalLights[ 0 ].color;
+    #ifdef RE_Direct
+      d32 = directLight.color;
+    #endif
+  #endif
+  #ifdef SSS32
+    // light goes in where the sun hits and comes out red just past the edge of the shadow; and straight through ears and fingers
+    float n32 = dot( normal, l32 ), e32 = smoothstep( -0.55, 0.0, n32 ) * ( 1.0 - smoothstep( 0.0, 0.5, n32 ) ), f32 = 1.0 - saturate( dot( normal, v32 ) ), t32 = saturate( dot( - v32, l32 ) );
+    k32 += uFx32.y * diffuseColor.rgb * mix( c32 * 0.3, d32, 0.7 ) * ( vec3( 0.40, 0.10, 0.05 ) * e32 + vec3( 1.1, 0.28, 0.12 ) * t32 * t32 * f32 );
+  #endif
+  #ifdef LEAF32
+    float g32 = saturate( dot( - v32, l32 ) );
+    k32 += uFx32.y * float( LEAF32 ) * diffuseColor.rgb * vec3( 1.25, 1.1, 0.35 ) * mix( c32 * 0.3, d32, 0.65 ) * ( g32 * g32 * g32 * 1.5 + 0.12 );
+  #endif
+  #ifdef RIM32
+    // the sky catching the edges of things
+    float r32 = 1.0 - saturate( dot( normal, v32 ) ); r32 *= r32 * r32;
+    vec3 s32 = c32 * ( 0.16 + 0.55 * saturate( dot( - v32, l32 ) ) );
+    #if NUM_HEMI_LIGHTS > 0
+      s32 += hemisphereLights[ 0 ].skyColor * 0.8;
+    #endif
+    k32 += uFx32.x * r32 * s32 * mix( diffuseColor.rgb, vec3( 1.0 ), 0.3 ) * ( 0.6 + 0.4 * dot( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) );
+  #endif
+  totalEmissiveRadiance += k32 * RECIPROCAL_PI;
+}
+#endif`;
+/* the tone curve with no colour cast of its own (the Khronos "neutral" one): colours stay what they were painted, only the very brightest roll off */
+var FX32_NEUTRAL = `vec3 CustomToneMapping( vec3 color ) {
+  color *= toneMappingExposure; float x = min( color.r, min( color.g, color.b ) ), o = x < 0.08 ? x - 6.25 * x * x : 0.04; color -= o;
+  float p = max( color.r, max( color.g, color.b ) ); if ( p < 0.76 ) return color;
+  float d = 0.24, q = 1.0 - d * d / ( p + d - 0.76 ); color *= q / p; return mix( color, vec3( q ), 1.0 - 1.0 / ( 0.15 * ( p - q ) + 1.0 ) );
+}`;
+/* it goes into three.js's own bits of shader, before anything has been built from them */
+function fx32Install(T3) {
+  if (FX32.bad || FX32.chunks) return;
+  const C2 = T3.ShaderChunk;
+  FX32.chunks = { C: C2, b: C2.lights_pars_begin, e: C2.lights_fragment_end };
+  C2.lights_pars_begin = "uniform vec4 uFx32;\n" + C2.lights_pars_begin;
+  C2.lights_fragment_end += FX32_END;
+  C2.tonemapping_pars_fragment = C2.tonemapping_pars_fragment.replace(/vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{\s*return color;\s*\}/, FX32_NEUTRAL);
+  for (const k of ["lambert", "phong", "standard", "physical", "toon"]) if (T3.ShaderLib[k]) T3.ShaderLib[k].uniforms.uFx32 = { value: FX32.u };
+}
+try {
+  fx32Install(THREE76);
+} catch (e) {
+  console.warn("[light] left as it was:", e);
+}
+/* something wouldn't build: out it all comes */
+function fx32Out(scene2) {
+  if (FX32.bad) return false;
+  FX32.bad = true;
+  const Q2 = FX32.chunks;
+  if (Q2) Q2.C.lights_pars_begin = Q2.b, Q2.C.lights_fragment_end = Q2.e;
+  FX32.u.x = FX32.u.y = 0;
+  if (MARK32 && MARK32.m) MARK32.m.visible = false;
+  scene2.traverse((o) => {
+    for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+      if (m.defines) delete m.defines.RIM32, delete m.defines.SSS32, delete m.defines.LEAF32;
+      m.needsUpdate = true;
+    }
+  });
+  return true;
+}
+/* mark a material: "RIM32" catches the sky at its edges, "SSS32" is skin, "LEAF32" is a leaf ("LEAF32=" and a sum, if only part of it is) */
+function mat32(m, ...k) {
+  if (!FX32.bad) {
+    if (!m.defines) m.defines = {};
+    for (const q of k) m.defines[q.split("=")[0]] = q.split("=")[1] || 1;
+  }
+  return m;
+}
+/* four sorts of noise in one small repeating picture. r: broad patches, g: a web of cracks, b: long streaks, a: fine grain */
+function noi32() {
+  if (FX32.noi.value) return FX32.noi.value;
+  const S9 = 256, d = new Uint8Array(S9 * S9 * 4), a = tileNoise(S9, 5, 3201), b = tileNoise(S9, 13, 3202), c = tileNoise(S9, 37, 3203), e = tileNoise(S9, 64, 3204), f = tileNoise(S9, 128, 3205), r = rng(3206), G4 = 9, P = [], sx = 48, sy = 5, st = new Float32Array(sx * sy);
+  for (let i = 0; i < G4 * G4; i++) P.push([r(), r()]);
+  for (let i = 0; i < st.length; i++) st[i] = r();
+  const s = (t2) => t2 * t2 * (3 - 2 * t2);
+  for (let y = 0; y < S9; y++) for (let x = 0; x < S9; x++) {
+    const i = y * S9 + x, o = i * 4;
+    /* the gap between the nearest two of a scatter of points: a line wherever they're as near as each other */
+    const u = x / S9 * G4 + (b[i] - 0.5) * 0.9, v = y / S9 * G4 + (c[i] - 0.5) * 0.7, iu = Math.floor(u), iv = Math.floor(v);
+    let m = 9, n = 9;
+    for (let q = -1; q < 2; q++) for (let w2 = -1; w2 < 2; w2++) {
+      const p = P[((iv + q) % G4 + G4) % G4 * G4 + ((iu + w2) % G4 + G4) % G4], t2 = hyp2(iu + w2 + p[0] - u, iv + q + p[1] - v);
+      if (t2 < m) n = m, m = t2;
+      else if (t2 < n) n = t2;
+    }
+    const fx = x / S9 * sx, fy = y / S9 * sy, ix = Math.floor(fx), iy = Math.floor(fy), tx2 = s(fx - ix), ty = s(fy - iy), z = (p, q) => st[q % sy * sx + p % sx];
+    d[o] = 255 * (a[i] * 0.5 + b[i] * 0.32 + c[i] * 0.18);
+    d[o + 1] = 255 * Math.max(0, 1 - (n - m) / 0.075);
+    d[o + 2] = 255 * ((z(ix, iy) * (1 - tx2) + z(ix + 1, iy) * tx2) * (1 - ty) + (z(ix, iy + 1) * (1 - tx2) + z(ix + 1, iy + 1) * tx2) * ty);
+    d[o + 3] = 255 * (e[i] * 0.55 + f[i] * 0.45);
+  }
+  return FX32.noi.value = tex32(d, S9);
+}
+function tex32(d, S9) {
+  const t2 = new THREE20.DataTexture(d, S9, S9, THREE20.RGBAFormat);
+  t2.wrapS = t2.wrapT = THREE20.RepeatWrapping;
+  t2.magFilter = THREE20.LinearFilter;
+  t2.minFilter = THREE20.LinearMipmapLinearFilter;
+  t2.generateMipmaps = true;
+  t2.needsUpdate = true;
+  return t2;
+}
+/* light through moving water, worked out for real, once: a sheet of light is bent by a patch of ripples and lands where it lands. Where the rays
+   crowd together it's bright. Two looks at the one picture sliding past each other, whichever's darker, and it shimmers. (It used to be eight sines
+   and two powers for every dot of the sea bed, every frame) */
+function cauBlank32() {
+  return FX32.cau.value || (FX32.cau.value = tex32(new Uint8Array([0, 0, 0, 255]), 1));
+}
+function cauBake32() {
+  const S9 = 256, M9 = S9 - 1, Q2 = 512, T9 = Math.PI * 2, r = rng(3210), W3 = [], L = new Float32Array(S9 * S9), sn = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) sn[i] = Math.sin(i / 1024 * T9);
+  for (let i = 0; i < 17; i++) {
+    const f = 1.6 + 6.2 * (i / 17), a = r() * T9, kx2 = Math.round(Math.cos(a) * f), ky = Math.round(Math.sin(a) * f), k = hyp2(kx2, ky);
+    if (k) W3.push([kx2, ky, 1 / k ** 1.25, r() * 1024 | 0]);
+  }
+  for (let y = 0; y < Q2; y++) for (let x = 0; x < Q2; x++) {
+    let gx = 0, gy = 0;
+    for (const [a, b, c, p] of W3) {
+      const s = sn[(a * x + b * y) * 2 + p & 1023] * c;
+      gx += a * s, gy += b * s;
+    }
+    const u = x / 2 + gx * 5.2, v = y / 2 + gy * 5.2, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, i0 = i & M9, i1 = i + 1 & M9, j0 = (j & M9) * S9, j1 = (j + 1 & M9) * S9;
+    L[j0 + i0] += (1 - f) * (1 - g), L[j0 + i1] += f * (1 - g), L[j1 + i0] += (1 - f) * g, L[j1 + i1] += f * g;
+  }
+  const d = new Uint8Array(S9 * S9 * 4);
+  for (let y = 0; y < S9; y++) for (let x = 0; x < S9; x++) {
+    const at = (a, b) => L[(y + b & M9) * S9 + (x + a & M9)], v = (at(0, 0) * 4 + (at(1, 0) + at(-1, 0) + at(0, 1) + at(0, -1)) * 2 + at(1, 1) + at(-1, 1) + at(1, -1) + at(-1, -1)) / 64, q = Math.max(0, v - 0.55) / 2.6, o = (y * S9 + x) * 4;
+    d[o] = d[o + 1] = d[o + 2] = 255 * Math.min(1, Math.sqrt(q) * 0.55 + q * 0.6);
+    d[o + 3] = 255;
+  }
+  const old = FX32.cau.value;
+  FX32.cau.value = tex32(d, S9);
+  if (old) old.dispose();
+}
+/* wear and weather, by where on the map a thing is, so no two stretches match however often their picture repeats. Two looks, and only up close */
+function vary32(m, key2, kind, pos) {
+  if (FX32.bad) return m;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey, P9 = pos || "vN32";
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    if (FX32.bad) return;
+    noi32();
+    sh.uniforms.uNoi32 = FX32.noi;
+    sh.uniforms.uVar32 = FX32.vary;
+    if (!pos) {
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vN32;").replace("#include <project_vertex>", `#include <project_vertex>
+  { vec4 q32 = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  q32 = instanceMatrix * q32;
+#endif
+  vN32 = (modelMatrix * q32).xyz; }`);
+    }
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uNoi32; uniform vec2 uVar32;" + (pos ? "" : " varying vec3 vN32;")).replace("#include <normal_fragment_begin>", `{
+    float dn32 = length(vViewPosition), kn32 = uVar32.x * (1.0 - smoothstep(0.55, 1.0, dn32 / uVar32.y)); vec3 ax32 = dFdx(${P9}), ay32 = dFdy(${P9});
+    ${kind === "wall" ? `vec3 nn32 = abs(cross(ax32, ay32)); bool zx32 = nn32.x > nn32.z; vec2 p32 = zx32 ? ${P9}.zy : ${P9}.xy, gx32 = zx32 ? ax32.zy : ax32.xy, gy32 = zx32 ? ay32.zy : ay32.xy;` : `vec2 p32 = ${P9}.xz, gx32 = ax32.xz, gy32 = ay32.xz;`}
+    if (kn32 > 0.004) {
+      vec4 a32 = texture2DGradEXT(uNoi32, p32 / 31.0, gx32 / 31.0, gy32 / 31.0);
+      ${kind === "wall" ? `vec4 b32 = texture2DGradEXT(uNoi32, p32 * vec2(0.071, 0.043) + 0.37, gx32 * vec2(0.071, 0.043), gy32 * vec2(0.071, 0.043));
+      // sun-faded here, damp there, and rain down the front of it
+      float w32 = (a32.r - 0.5) * 0.36 + (b32.a - 0.5) * 0.1 - smoothstep(0.52, 0.9, b32.b) * smoothstep(0.35, 0.65, a32.r) * 0.2;
+      diffuseColor.rgb *= (1.0 + kn32 * w32) * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), kn32 * clamp((0.5 - a32.r) * 3.0, 0.0, 1.0));` : `vec4 b32 = texture2DGradEXT(uNoi32, p32.yx / 5.3 + 0.31, gx32.yx / 5.3, gy32.yx / 5.3);
+      ${kind === "road" ? `// old tarmac and newer, drips of oil, and cracks where it's oldest
+      float w32 = (a32.r - 0.5) * 0.46 + (b32.r - 0.5) * 0.16 + (b32.a - 0.5) * 0.12, o32 = smoothstep(0.66, 0.78, b32.r) * smoothstep(0.45, 0.6, a32.r), h32 = b32.g * smoothstep(0.5, 0.36, a32.r);
+      diffuseColor.rgb *= (1.0 + kn32 * w32) * (1.0 - kn32 * (0.2 * o32 + 0.42 * h32));` : `float w32 = (a32.r - 0.5) * 0.4 + (b32.r - 0.5) * 0.2 + (b32.a - 0.5) * 0.12, o32 = smoothstep(0.62, 0.8, b32.r);
+      diffuseColor.rgb *= (1.0 + kn32 * w32) * mix(vec3(1.0), vec3(0.86, 0.87, 0.82), kn32 * o32);`}`}
+    }
+  }
+  #include <normal_fragment_begin>`);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey.call(m) : "") + (FX32.bad ? "" : "|vary32-" + key2);
+  m.needsUpdate = true;
+  return m;
+}
+/* a tree in the wind: the whole of it leans with each gust as it goes by, more towards the top, and its leaves shake. It's worked out in the tree's
+   own directions, whichever way round it was planted. Its shadow does the same */
+var WIND32_DECL = "\nuniform vec4 uWind32;";
+var WIND32 = `{ vec2 o32 = instanceMatrix[3].xz; float k32 = uWind32.z, t32 = uWind32.w, a32 = dot(o32, uWind32.xy) * 0.05 - t32 * 0.8, j32 = o32.x * 0.21 + o32.y * 0.17;
+    float g32 = 0.5 + 0.32 * sin(a32 + sin(o32.x * 0.013 + o32.y * 0.017) * 2.5) + 0.18 * sin(a32 * 2.7 + j32), h32 = max(position.y, 0.0) * 0.115, b32 = h32 * h32 * k32 * (0.5 + 2.6 * g32) + h32 * k32 * 0.13 * sin(t32 * 2.1 + j32);
+    float f32 = aTree.z * min(k32 * 3.0, 1.0) * (0.024 + 0.11 * k32 * g32), p32 = t32 * (1.3 + k32) + j32;
+    vec3 w32 = vec3(uWind32.x * b32 + (sin(p32) + 0.5 * sin(p32 * 2.3 + position.y * 1.7 + position.z)) * f32, -b32 * b32 * 0.12, uWind32.y * b32 + (cos(p32 * 0.83) + 0.5 * sin(p32 * 2.1 + position.x * 1.9)) * f32);
+    transformed += vec3(dot(w32, instanceMatrix[0].xyz), 0.0, dot(w32, instanceMatrix[2].xyz)) / max(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), 1e-4) + vec3(0.0, w32.y, 0.0); }`;
 /* the name of a square of the map ("12,-7"), without making the same bit of text again thousands of times a second */
 var CK_I = new Float64Array(2048).fill(NaN), CK_J = new Float64Array(2048), CK_S = new Array(2048).fill("");
 function cellKey(i, j) {
@@ -988,6 +1192,7 @@ var fuseKeep = (g) => {
 function fuseMat(env, hide = null) {
   const m = new THREE8.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 1, metalness: 1, emissive: env ? "#ff1f2f" : "#ffffff" });
   const U3 = { value: hide ? hide.clone() : new THREE8.Vector2() };
+  if (!env) mat32(m, "RIM32");
   m.userData.fuse = 1;
   m.userData.envK = 1;
   Object.defineProperty(m, "fuseHide", { value: U3, enumerable: false });
@@ -11455,7 +11660,7 @@ function buildDriver(look, opts = {}) {
       TOWEL9.dm || (TOWEL9.dm = Object.assign(clothMat({ ...TOWEL9, id: "_towelM", type: "tee" }).clone(), { side: THREE12.DoubleSide, roughness: 0.96 }));
     }
   }
-  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62 }), top = UW9 ? skin : look && look.bare && !F3 ? skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = UW9 ? underMat(UW9) : WR.bottom && WR.bottom.id !== "_under" ? clothMat(WR.bottom) : mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
+  const skinC = (SKINS.find((s) => s[0] === L.skin) || SKINS[2])[2], skin = mat3(skinC, { roughness: 0.62, sk32: 1 }), top = UW9 ? skin : look && look.bare && !F3 ? skin : WR.top ? clothMat(WR.top) : mat3(L.top, { roughness: 0.85 }), pants = UW9 ? underMat(UW9) : WR.bottom && WR.bottom.id !== "_under" ? clothMat(WR.bottom) : mat3(WR.bottom ? WR.bottom.col : L.pants, { roughness: 0.9 });
   const topS = WR.top && top !== skin && WR.top.mk ? clothMat({ ...WR.top, id: WR.top.id + "~", mk: "" }) : WR.top && top !== skin && /^(print|num|tux|bolt|ribs)$/.test(WR.top.pat || "") ? mat3(WR.top.col, { roughness: 0.88 }) : top, outerM = WR.outer ? clothMat(WR.outer) : null;
   /* what the jacket's sleeves are made of: a vest has none, a varsity jacket's are another colour */
   const outerS = !WR.outer || WR.outer.type === "vest" ? null : WR.outer.sleeve ? mat3(WR.outer.sleeve, { roughness: 0.45 }) : WR.outer.mk ? clothMat({ ...WR.outer, id: WR.outer.id + "~", mk: "" }) : outerM;
@@ -17539,7 +17744,8 @@ var init_avatar = __esm({
       const k = c + JSON.stringify(o);
       let m = mats5.get(k);
       if (!m) {
-        m = new THREE12.MeshStandardMaterial({ color: c, roughness: 0.75, ...o });
+        const { sk32, ...q32 } = o;
+        m = mat32(new THREE12.MeshStandardMaterial({ color: c, roughness: 0.75, ...q32 }), "RIM32", ...(sk32 ? ["SSS32"] : []));
         mats5.set(k, m);
       }
       return m;
@@ -18413,6 +18619,7 @@ function buildingMaterials() {
   for (const k in MATS3) snowify(MATS3[k], "bld", { up: [0.45, 0.72] });
   for (const k of ["res", "brick", "glass", "house", "shop", "stucco", "modern", "siding", "stone", "ind"]) if (MATS3[k] && MATS3[k].map && MATS3[k].map.userData.win) roomsBehindWindows(MATS3[k], MATS3[k].map.userData.win, k);
   for (const k of ["res", "brick", "house", "stucco", "siding", "stone", "tiles", "metal", "flat","ind","modern","shop"]) relief9(MATS3[k], "w-" + k, { fastWall13: LOW_END()||/^(ind|modern|shop)$/.test(k), bays: /^(res|brick|house|stucco|siding|stone)$/.test(k), k: k === "stone" || k === "brick" ? 0.05 : k === "flat" ? 0.02 : k === "tiles" ? 0.06 : 0.035 });
+  for (const k of ["res", "brick", "house", "stucco", "siding", "stone", "tiles", "metal", "flat", "ind", "modern", "shop"]) vary32(MATS3[k], "w-" + k, k === "flat" || k === "tiles" ? "pave" : "wall", "vSnW");
   return MATS3;
 }
 /* same materials, new pictures: one wall type at a time, a few frames apart, so crossing a border never hitches */
@@ -28600,6 +28807,7 @@ var init_weapons = __esm({
       impact(x, y, z, vx, vy, vz, what = "ground", R5 = Math.random) {
         const G4 = this.glow, S2 = this.smoke, sp2 = hyp3(vx, vy, vz) || 1, bx2 = -vx / sp2, by = -vy / sp2, bz = -vz / sp2, far = this.far9(x, y, z);
         if (far > 350) return;
+        shotMark32(what, x, y, z, vx, vy, vz, far);
         /* a load of shot landing at once shares its dust */
         if (this.t - (this.hitT9 ?? -1) > 0.05) this.hitT9 = this.t, this.hitN9 = 0;
         const more = ++this.hitN9 <= 3 && far < 140;
@@ -28648,6 +28856,7 @@ var init_weapons = __esm({
           return;
         }
         const cr = energy ? [c.r, c.g, c.b] : [1, 0.58, 0.2], gy = this.c.groundAt(p.x, p.z), low = p.y - gy < sz * 1.5;
+        if (low && !energy) scorch32(p, sz);
         G4.add({ x: p.x, y: p.y, z: p.z, life: 0.13, s0: sz * 2.6, s1: sz * 3.4, c0: [1, 0.92, 0.72, 1], c1: [cr[0], cr[1], cr[2], 0], tile: 2, fadeIn: 0 });
         if (low) G4.add({ x: p.x, y: gy + 0.08, z: p.z, life: energy ? 0.25 : 0.7, s0: sz * 5, s1: sz * 4, c0: [cr[0], cr[1], cr[2], 0.7], c1: [cr[0], cr[1] * 0.6, cr[2] * 0.5, 0], rot: 99, fadeIn: 0 });
         const nf = energy ? 4 : Math.round((5 + Math.min(5, sz * 0.6)) * q);
@@ -28733,12 +28942,13 @@ var init_weapons = __esm({
                 break;
               }
             }
-            const ground2 = p.y < this.c.groundAt(p.x, p.z) - 0.1, wall = !hit && this.c.solid(p.x, p.y, p.z, p.own ? p.w : null);
+            const ground2 = p.y < this.c.groundAt(p.x, p.z) - 0.1, wall = !hit && (p.kind === "bullet" && p.own && through32(ox, oy, oz, p) || this.c.solid(p.x, p.y, p.z, p.own ? p.w : null));
             if (hit || ground2 || wall || dead) {
               if (p.kind === "rocket") this.splash(p.x, p.y, p.z, p.w, p.own, hit && (hit.id !== "__me" || p.cop) ? hit : null, p.cop);
               else {
                 if (hit && p.own && hit.id !== "__me") this.c.onHit(hit.id, p.w.dmg, p.w.id, hit, true);
                 if (hit && p.cop && hit.id === "__me" && this.c.onCopHit) this.c.onCopHit(p.w.dmg * p.cop, p.w.id);
+                if (!hit && (ground2 || wall)) front32(ox, oy, oz, p, !wall);
                 if (hit || ground2 || wall) this.impact(p.x, p.y, p.z, p.vx, p.vy, p.vz, hit ? "car" : wall ? "wall" : this.c.water && this.c.water(p.x, p.z) ? "water" : "ground");
               }
               dead = true;
@@ -65309,20 +65519,48 @@ var WK = WAVES.map(([dx, dz, a, L]) => {
   return [dx / l, dz / l, a, k, Math.sqrt(9.8 * k) * 0.8];
 });
 var WV4 = (f) => `vec4(${WK.map((w2) => f(w2).toFixed(5)).join(", ")})`;
+/* ---------- waves that go round, not just up and down (Gerstner's): the water in a crest is carried forward and gathers there, so crests come out narrow
+   and troughs long and flat, as they do at sea. How far it's carried is uGer32; none, and they're the plain rollers they always were ---------- */
+var GER32 = { value: 0 };
+var GER32_MAX = WAVES.reduce((q, [, , a, L]) => q + a * 2 * Math.PI / L, 0);
+var GER32_FN = (() => {
+  const v = (f) => WV4((w2) => f(...w2)), PH = `vec4 ph = p.x * ${v((x, z, a, k) => x * k)} + p.y * ${v((x, z, a, k) => z * k)} - t * ${v((x, z, a, k, w2) => w2)};`;
+  return `uniform float uGer32;
+// how far the water that sits at p has been carried
+vec2 gerPush(vec2 p, float t, float A) { ${PH} vec4 c = cos(ph); return vec2(dot(c, ${v((x, z, a) => a * x)}), dot(c, ${v((x, z, a) => a * z)})) * A * uGer32; }
+// x, y: the slope there. z: how squeezed together it is (1 not at all; low in a sharp crest)
+vec3 gerSlope(vec2 p, float t, float A) { ${PH} vec4 s = sin(ph), c = cos(ph); float q = A * uGer32;
+  vec2 g = vec2(dot(c, ${v((x, z, a, k) => a * k * x)}), dot(c, ${v((x, z, a, k) => a * k * z)})) * A;
+  float a = 1.0 - q * dot(s, ${v((x, z, a, k) => a * k * x * x)}), b = -q * dot(s, ${v((x, z, a, k) => a * k * x * z)}), d = 1.0 - q * dot(s, ${v((x, z, a, k) => a * k * z * z)}), e = max(a * d - b * b, 0.2);
+  return vec3((d * g.x - b * g.y) / e, (a * g.y - b * g.x) / e, a * d - b * b); }`;
+})();
+/* the same sums for boats and swimmers: which bit of water has ended up at x, z, and how high is it */
+function gerAt32(x, z, A) {
+  const Q2 = GER32.value * A, t2 = U.uTime.value;
+  let px = x, pz = z;
+  if (Q2 > 1e-4) for (let i = 0; i < 3; i++) {
+    let u = 0, v = 0;
+    for (const [dx, dz, a, k, w2] of WK) {
+      const c = Math.cos((px * dx + pz * dz) * k - t2 * w2) * a;
+      u += c * dx, v += c * dz;
+    }
+    px = x - u * Q2, pz = z - v * Q2;
+  }
+  let h = 0, gx = 0, gz = 0, a0 = 1, b0 = 0, d0 = 1;
+  for (const [dx, dz, a, k, w2] of WK) {
+    const ph = (px * dx + pz * dz) * k - t2 * w2, s = Math.sin(ph), c = Math.cos(ph) * a * k;
+    h += a * s, gx += c * dx, gz += c * dz;
+    a0 -= Q2 * a * k * s * dx * dx, b0 -= Q2 * a * k * s * dx * dz, d0 -= Q2 * a * k * s * dz * dz;
+  }
+  const e = Math.max(0.2, a0 * d0 - b0 * b0);
+  return { h: h * A, gx: (d0 * gx - b0 * gz) / e * A, gz: (a0 * gz - b0 * gx) / e * A };
+}
 var WAVE_FN = `vec3 swell(vec2 p, float t) {
   vec4 ph = p.x * ${WV4((w2) => w2[0] * w2[3])} + p.y * ${WV4((w2) => w2[1] * w2[3])} - t * ${WV4((w2) => w2[4])}, c = cos(ph);
   return vec3(dot(sin(ph), ${WV4((w2) => w2[2])}), dot(c, ${WV4((w2) => w2[2] * w2[3] * w2[0])}), dot(c, ${WV4((w2) => w2[2] * w2[3] * w2[1])})); }`;
 function waveAt(x, z, amp = 1) {
-  const t2 = U.uTime.value, A = U.uWave.value * amp * (1 - U.uIce.value);
-  let h = 0, gx = 0, gz = 0;
-  if (A <= 1e-3) return { h: 0, gx: 0, gz: 0 };
-  for (const [dx, dz, a, k, w2] of WK) {
-    const ph = (x * dx + z * dz) * k - t2 * w2, c = Math.cos(ph);
-    h += a * Math.sin(ph);
-    gx += a * k * c * dx;
-    gz += a * k * c * dz;
-  }
-  return { h: h * A, gx: gx * A, gz: gz * A };
+  const A = U.uWave.value * amp * (1 - U.uIce.value);
+  return A <= 1e-3 ? { h: 0, gx: 0, gz: 0 } : gerAt32(x, z, A);
 }
 function setWaveScale(v) {
   U.uWave.value = v;
@@ -65333,6 +65571,8 @@ function setWaterWind(chop, white) {
   U.uWhite.value = white;
 }
 var U = {
+  uGer32: GER32,
+  uCau32: FX32.cau,
   uWave: { value: 1 },
   uClear: { value: 1 },
   uWhite: { value: 0 },
@@ -65503,6 +65743,7 @@ attribute float shore;
 uniform float uTime, uWave, uIce;
 varying float vShore, vH; varying vec3 vW;
 ${WAVE_FN}
+${GER32_FN}
 #include <common>
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
@@ -65513,7 +65754,10 @@ void main() {
 #ifdef SHEET9
   vH = 0.0;
 #else
-  vH = swell(wp.xz, uTime).x * uWave * (1.0 - uIce) * smoothstep(1.0, 10.0, shore);
+  float am32 = uWave * (1.0 - uIce) * smoothstep(1.0, 10.0, shore);
+  vH = swell(wp.xz, uTime).x * am32;
+  // and carries it round with it
+  wp.xz += gerPush(wp.xz, uTime, am32);
 #endif
   wp.y += vH;
   vW = wp.xyz;
@@ -65528,11 +65772,12 @@ uniform float uTime, uRough, uIce, uIceSnow, uHoleN, uCabOn, uClear, uWave, uWhi
 uniform sampler2D uCrack; uniform vec4 uHoles[8]; uniform mat4 uCabInv; uniform vec3 uCabMin, uCabMax;
 #endif
 uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol, uAmb, uDeep, uShallow;
-varying float vShore, vH; varying vec3 vW;
+varying float vShore, vH; varying vec3 vW; uniform sampler2D uCau32;
 #include <common>
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 ${WAVE_FN}
+${GER32_FN}
 #ifdef FULL
 // holes cut in the ice: x, z, radius, k (0..1 = the flame still cutting round, >= 1 = open). hole: inside an open hole;
 // rim: the broken edge; glow: the red-hot cut line
@@ -65582,7 +65827,8 @@ void main() {
   vec2 sl = n2 * 0.21 * calm;
 #ifndef FAR
   // the swell's own slope, per pixel, so the big waves read smoothly even where the mesh is coarse
-  sl += swell(p, t).yz * uWave * smoothstep(1.0, 10.0, vShore) * (1.0 - smoothstep(80.0, 340.0, dist));
+  float a32 = uWave * smoothstep(1.0, 10.0, vShore), j32 = 0.0;
+  if (dist < 340.0) { vec3 g32 = gerSlope(p - gerPush(p, t, a32), t, a32); float f32 = 1.0 - smoothstep(80.0, 340.0, dist); sl += g32.xy * f32; j32 = max(1.0 - g32.z, 0.0) * f32; }
 #endif
   vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y));
 #ifdef FULL
@@ -65609,6 +65855,7 @@ void main() {
     return;
   }
 #endif
+  float nv32 = dot(n, V); if (nv32 < 0.0) n = normalize(n - V * nv32 * 1.6);
   float ndv = max(dot(n, V), 0.0);
   // a rough surface never turns into a perfect mirror at the horizon, which is why the sea is darker than the sky above it
   float sg = 0.05 + 0.055 * uRough * gust + 0.05 * clamp(dist / 900.0, 0.0, 1.0);
@@ -65624,7 +65871,7 @@ void main() {
   vec3 body = mix(uDeep * (0.8 + 0.4 * A.w), uShallow * vec3(1.25, 1.06, 0.82), tr) * uAmb;
   // sunlight coming through the backs of the waves when you look towards it
   float back = max(dot(-V, uSunDir), 0.0);
-  body += uShallow * uSunCol * (0.03 + max(vH, 0.0) * 1.2) * (0.15 + back * back) * 0.45 * sunUp;
+  body += uShallow * uSunCol * (0.03 + min(max(vH, 0.0), 0.7) * 1.2) * (0.15 + back * back) * 0.45 * sunUp;
   vec3 col = mix(body, sky, clamp(fres, 0.0, 1.0));
   // sun and moon: a hot sparkle broken up by the ripples in a broad soft path of light
   vec3 glint = uSunCol * (exp2((sd - 1.0) * 620.0) * 5.0 + exp2((sd - 1.0) * 70.0) * 0.28) * sunUp; col += glint;
@@ -65656,7 +65903,7 @@ void main() {
   }
   // whitecaps: in a strong wind the crests of the swell break into foam (streaky, drifting, thinning out far away)
   if (uWhite > 0.01 && uIce < 0.5) {
-    float cap = smoothstep(0.5, 0.86, vH / 0.39 * 0.55 + fn3 * 0.45 + fn2 * 0.75 - (1.0 - uWhite) * 0.6 - 0.12) * smoothstep(2.0, 12.0, vShore) * (0.35 + 0.65 * nearK) * (0.6 + 0.5 * fn2);
+    float cap = smoothstep(0.62, 1.02, vH / (0.39 * max(1.0, uWave)) * 0.62 + fn3 * 0.4 + fn2 * 0.62 + min(j32, 0.6) * 0.35 - (1.0 - uWhite) * 0.6 - 0.12) * smoothstep(2.0, 12.0, vShore) * (0.35 + 0.65 * nearK) * (0.6 + 0.5 * fn2);
     foam = max(foam, clamp(cap * uWhite * 0.85, 0.0, 0.8));
   }
   col = mix(col, vec3(0.94, 0.97, 0.98) * (uAmb * 0.85 + 0.08) + uSunCol * 0.12 * max(uSunDir.y, 0.0) * fn2, clamp(foam, 0.0, 0.94));
@@ -65714,7 +65961,8 @@ void main() {
   float wd = 1.4 * smoothstep(0.0, 10.0, vShore) + max(0.0, vShore - 10.0) * 0.16;
   float clear = exp(-(wd + 0.3) / max(V.y, 0.08) * 0.3) * (1.0 - fres) * (1.0 - smoothstep(35.0, 240.0, dist)) * uClear * (1.0 - uIce) * (1.0 - 0.55 * smoothstep(9.0, 12.0, vShore));
   // the net of light on the bottom
-  float ca = 1.0 - min(1.0, abs(B.w * 0.4 + C.w * 0.6 - 0.5 + n2.x * 0.05) * 9.0); ca = ca * ca * clear * (1.0 - foam) * max(uSunDir.y, 0.0) * smoothstep(0.4, 2.5, vShore) * (1.0 - smoothstep(7.0, 11.0, vShore));
+  float ca = clear * (1.0 - foam) * max(uSunDir.y, 0.0) * smoothstep(0.4, 2.5, vShore) * (1.0 - smoothstep(7.0, 11.0, vShore)); vec2 cx = dFdx(p), cy = dFdy(p);
+  if (ca > 0.01) { vec2 cp = p + n2 * 0.3; float c1 = texture2DGradEXT(uCau32, cp * 0.19 + t * vec2(0.026, 0.016), cx * 0.19, cy * 0.19).r, c2 = texture2DGradEXT(uCau32, vec2(cp.y, -cp.x) * 0.147 + t * vec2(-0.018, 0.023), vec2(cx.y, -cx.x) * 0.147, vec2(cy.y, -cy.x) * 0.147).r; ca *= 1.5 * min(c1, c2) + 0.42 * (c1 + c2); }
   col += uSunCol * vec3(0.75, 1.0, 0.85) * ca * 0.2;
   float a0 = clamp(edge + clamp(foam, 0.0, 0.9) * 0.8, 0.0, 1.0) * lip0;
   float alpha = a0 * (1.0 - clear * 0.82 * (1.0 - clamp(foam * 1.4, 0.0, 1.0)));
@@ -65779,6 +66027,7 @@ var WMATS = {};
 function waterMaterial(kind = "full") {
   if (WMATS[kind]) return WMATS[kind];
   U.uNorm.value = normalTexture();
+  cauBlank32();
   if (!U.uCrack.value) try {
     U.uCrack.value = crackTexture();
   } catch (e) {
@@ -65801,7 +66050,7 @@ function updateWater(dt, { sun: sun2, hemi: hemi2, skyTop, skyBottom, calm = fal
     _d.copy(sun2.position).sub(sun2.target.position).normalize();
     U.uSunDir.value.copy(_d);
     U.uSunCol.value.copy(sun2.color).multiplyScalar(Math.min(2.2, sun2.intensity));
-    _a3.copy(hemi2 ? hemi2.color : sun2.color).multiplyScalar(hemi2 ? hemi2.intensity * 0.75 : 0.6).add(_sky.copy(sun2.color).multiplyScalar(sun2.intensity * 0.32 * Math.max(0, _d.y)));
+    _a3.copy(hemi2 ? hemi2.color : sun2.color).multiplyScalar(hemi2 ? (SKY32.full || hemi2.intensity) * 0.75 : 0.6).add(_sky.copy(sun2.color).multiplyScalar(sun2.intensity * 0.32 * Math.max(0, _d.y)));
     U.uAmb.value.copy(_a3);
   }
 }
@@ -66377,8 +66626,8 @@ vTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatr
 var FRAG_DECL = `#include <common>
 uniform sampler2D uDirt, uRock, uMacro, uVerge, uGndN, uRockN; uniform vec4 uGrC9; uniform vec3 uGrT9; uniform vec3 uChunk; vec3 rlG9 = vec3(0.0); uniform float uSnow, uDormant, uAutumn, uSeaT; varying float vDepth;
 // caustics: the bright, shifting net of light the waves focus onto a shallow seabed
-float cauN(vec2 p, float t) { vec2 q = p + vec2(sin(t * 0.7 + p.y * 0.35), cos(t * 0.6 + p.x * 0.31)) * 0.9; return abs(sin(q.x) * sin(q.y)); }
-float caustics(vec2 p, float t) { float a = cauN(p * 0.9, t), b = cauN(p * 1.31 + 7.1, -t * 1.15); return pow(1.0 - min(a, b), 7.0); }
+uniform sampler2D uCau32;
+float caustics(vec2 p, vec2 gx, vec2 gy, float t) { float a = texture2DGradEXT(uCau32, p * 0.15 + t * vec2(0.021, 0.013), gx * 0.15, gy * 0.15).r, b = texture2DGradEXT(uCau32, vec2(p.y, -p.x) * 0.117 + 0.37 + t * vec2(-0.015, 0.019), vec2(gx.y, -gx.x) * 0.117, vec2(gy.y, -gy.x) * 0.117).r; return min(a, b) * 0.8 + (a + b) * 0.2; }
 varying vec3 vTW; varying vec3 vTN;${REL9_GLSL}`;
 var LAWN_RGB = [0.245, 0.385, 0.105];
 var FRAG_COLOR = `{
@@ -66441,7 +66690,7 @@ var FRAG_COLOR = `{
     col = mix(col, mix(sand, silt, smoothstep(4.0, 18.0, dz + (mc2.g - 0.5) * 6.0)), sh);
     // water soaks up red first: the bed turns blue-green within a few metres and darkens the deeper it lies
     col *= mix(vec3(1.0), vec3(0.5, 0.74, 0.76), smoothstep(0.4, 9.0, dz)) * mix(1.0, 0.45, deepK);
-    col += vec3(0.7, 0.92, 0.95) * caustics(wp * 0.42 + vec2(sin(wp.y * 0.05), cos(wp.x * 0.05)) * 2.0, uSeaT) * 0.3 * smoothstep(0.3, 1.2, dz) * (1.0 - smoothstep(4.0, 26.0, dz));
+    if (dz < 26.0) col += vec3(0.7, 0.92, 0.95) * caustics(wp, gx, gy, uSeaT) * 0.95 * smoothstep(0.3, 1.2, dz) * (1.0 - smoothstep(4.0, 26.0, dz));
   }
   // the light catches tussocks, stones and ledges near you
   { float k9 = relK9(gDist) * (1.0 - 0.75 * uSnow) * (1.0 - smoothstep(0.1, 1.2, vDepth));
@@ -66461,7 +66710,7 @@ var INTERIOR = { uInA: { value: Array.from({ length: 24 }, () => new THREE21.Vec
 var INTERIOR_DECL = "uniform vec4 uInA[24]; uniform vec4 uInB[24]; uniform int uInN;";
 var INTERIOR_CUT = `for (int ii = 0; ii < 24; ii++) { if (ii >= uInN) break; vec4 IA = uInA[ii]; vec2 dd = WPOS.xz - IA.xy; float lx = dd.x * IA.z - dd.y * IA.w, lz = dd.x * IA.w + dd.y * IA.z; if (abs(lx) < uInB[ii].x && abs(lz) < uInB[ii].y) discard; }`;
 function terrainMaterial(opts = {}) {
-  const t2 = tex(), U3 = { uDirt: { value: t2.dirt }, uRock: { value: t2.rock }, uMacro: { value: t2.macro }, uVerge: { value: blank() }, uChunk: { value: new THREE21.Vector3(0, 0, 320) }, uSnow: SEASON.uSnow, uDormant: SEASON.uDormant, uAutumn: SEASON.uAutumn, uSeaT: SEA_T, uGrC9: GRA9.c, uGrT9: GRA9.t, uGndN: { value: groundRel9() }, uRockN: { value: rockRel9() }, uRel9: REL9 };
+  const t2 = tex(), U3 = { uDirt: { value: t2.dirt }, uRock: { value: t2.rock }, uMacro: { value: t2.macro }, uVerge: { value: blank() }, uChunk: { value: new THREE21.Vector3(0, 0, 320) }, uSnow: SEASON.uSnow, uDormant: SEASON.uDormant, uAutumn: SEASON.uAutumn, uSeaT: SEA_T, uCau32: (cauBlank32(), FX32.cau), uGrC9: GRA9.c, uGrT9: GRA9.t, uGndN: { value: groundRel9() }, uRockN: { value: rockRel9() }, uRel9: REL9 };
   const m = new THREE21.MeshLambertMaterial({ vertexColors: true, map: opts.map || t2.grass });
   const frag = opts.plain ? FRAG_COLOR.replace("col *= mix(vec3(1.07, 1.0, 0.78), vec3(0.85, 1.03, 0.86), lush);", "col *= mix(0.93, 1.05, lush);") : FRAG_COLOR;
   m.userData.U = U3;
@@ -66470,7 +66719,7 @@ function terrainMaterial(opts = {}) {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", VERT_DECL).replace("#include <begin_vertex>", VERT_POS);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", FRAG_DECL + "\n" + INTERIOR_DECL).replace("#include <map_fragment>", "").replace("#include <color_fragment>", INTERIOR_CUT.replace(/WPOS/g, "vTW") + "\n" + frag).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  if (dot(rlG9, rlG9) > 0.0) normal = normalize(normal - (viewMatrix * vec4(rlG9, 0.0)).xyz);");
   };
-  m.customProgramCacheKey = () => "overpass-terrain-v11" + (opts.plain ? "-plain" : "");
+  m.customProgramCacheKey = () => "overpass-terrain-v12" + (opts.plain ? "-plain" : "");
   return m;
 }
 var VS2 = 256;
@@ -70432,14 +70681,12 @@ function treeMaterials() {
   const tex4 = treeArt().tex, mk = (kind) => {
     const m = new THREE30.MeshLambertMaterial({ color: "#ffffff", map: tex4, alphaTest: 0.42, side: THREE30.DoubleSide });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uBare: SEASON.uBare, uAutumn: SEASON.uAutumn, uSpring: SEASON.uSpring, uTreeLod: TREE_LOD, uTreeT: TREE_T });
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare, uTreeLod, uTreeT; attribute vec3 aTree; varying float vLr; varying vec2 vTr;" + LEAF_HASH).replace("#include <begin_vertex>", `#include <begin_vertex>
+      Object.assign(sh.uniforms, { uBare: SEASON.uBare, uAutumn: SEASON.uAutumn, uSpring: SEASON.uSpring, uTreeLod: TREE_LOD, uTreeT: TREE_T, uWind32: FX32.wind });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare, uTreeLod, uTreeT; attribute vec3 aTree; varying float vLr; varying vec2 vTr;" + WIND32_DECL + LEAF_HASH).replace("#include <begin_vertex>", `#include <begin_vertex>
   vTr = aTree.xy; vLr = 1.0;
 #ifdef USE_INSTANCING
   vLr = leafHash(instanceMatrix[3].xz);
-  { float sw = aTree.z * 0.045, ph = uTreeT * 1.3 + instanceMatrix[3].x * 0.21 + instanceMatrix[3].z * 0.17;
-    transformed.x += (sin(ph) + 0.45 * sin(ph * 2.3 + position.y * 1.7 + position.z)) * sw;
-    transformed.z += (cos(ph * 0.83) + 0.45 * sin(ph * 2.1 + position.x * 1.9)) * sw; }
+  ${WIND32}
   ${kind === "decid" ? "if (aTree.x > 1.5 ? vLr >= uBare : aTree.x > 0.5 && vLr < uBare) transformed = vec3(0.0);" : ""}
 #endif`).replace("#include <project_vertex>", "#include <project_vertex>" + TREE_CUT(false));
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uBare, uAutumn, uSpring; varying float vLr; varying vec2 vTr;").replace("#include <color_fragment>", `if (vTr.x > 0.5 && vTr.x < 1.5) {
@@ -70447,7 +70694,8 @@ function treeMaterials() {
     ${TREE_SEASON(kind)} }
   diffuseColor.rgb *= vTr.y;`).replace("#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
     };
-    m.customProgramCacheKey = () => "tree4-" + kind;
+    m.customProgramCacheKey = () => "tree5-" + kind;
+    mat32(m, "LEAF32=(step(0.5, vTr.x) * step(vTr.x, 1.5))");
     m.userData.treeLod = true;
     return snowify(m, "leaf3-" + kind, { up: [0.35, 0.9], amt: 0.56 });
   };
@@ -70456,12 +70704,14 @@ function treeMaterials() {
     const d = new THREE30.MeshDepthMaterial({ depthPacking: THREE30.RGBADepthPacking, map: tex4, alphaTest: 0.42 });
     d.onBeforeCompile = (sh) => {
       sh.uniforms.uBare = SEASON.uBare;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare; attribute vec3 aTree;" + LEAF_HASH).replace("#include <begin_vertex>", `#include <begin_vertex>
+      sh.uniforms.uWind32 = FX32.wind;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uBare; attribute vec3 aTree;" + WIND32_DECL + LEAF_HASH).replace("#include <begin_vertex>", `#include <begin_vertex>
 #ifdef USE_INSTANCING
+  ${WIND32}
   ${kind === "decid" ? "if (aTree.x > 1.5 ? leafHash(instanceMatrix[3].xz) >= uBare : aTree.x > 0.5 && leafHash(instanceMatrix[3].xz) < uBare) transformed = vec3(0.0);" : ""}
 #endif`);
     };
-    d.customProgramCacheKey = () => "tree4-depth-" + kind;
+    d.customProgramCacheKey = () => "tree5-depth-" + kind;
     return d;
   };
   return MATS4 = { ever: mk("ever"), decid: mk("decid"), bush: mk("bush"), depth: { ever: depth("ever"), decid: depth("decid") } };
@@ -78870,10 +79120,13 @@ var World = class {
       wet9(am, "area", { pos: "vSnW", dry: "0.585", mask: "1.0 - smoothstep(0.03, 0.12, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)))" });
       relief9(this.roadMat, "road", { tex: tarRel9, rep: 5, size: 9, k: 0.32 });
       wet9(this.roadMat, "road", { pos: "vRW" });
+      vary32(this.roadMat, "road", "road", "vRW");
       relief9(this.pathMat, "path", { tex: paveRel9, size: 4, k: 0.42 });
       wet9(this.pathMat, "path", { pos: "vRW", dry: "0.6" });
+      vary32(this.pathMat, "path", "pave", "vRW");
       relief9(this.shoulderMat, "verge", { ch: "ba", tex: groundRel9, size: 7, k: 0.73 });
       relief9(this.concreteMat, "conc", { tex: concRel9, size: 4, k: 0.35 });
+      vary32(this.concreteMat, "conc", "pave");
     }
     this.treeMat = [worldMat({ color: "#8a6a4c", map: barkTexture(), roughness: 1 }), worldMat({ color: "#4f8c4f", map: foliageTexture(), roughness: 0.95, flatShading: true })];
     this.treeGeo = makeTreeGeo();
@@ -92337,6 +92590,28 @@ var GRADES = {
     o = G9.split(o, [0.012, -6e-3, 0.014], [0.045, 0.02, -0.035]);
     return [0.02 + o[0] * 0.975, 0.014 + o[1] * 0.975, 0.018 + o[2] * 0.96];
   },
+  /* a summer blockbuster: skin and lamps to orange, everything in shadow to teal */
+  blockbuster(c) {
+    const l0 = G9.cl(G9.lum(c)), [h, s] = G9.hue(c), sk = G9.near(h, 0.07, 0.11) * s, gr = G9.near(h, 0.31, 0.18) * s;
+    let o = [c[0] + gr * 0.02, c[1] - gr * 0.03, c[2] - gr * 0.01];
+    o = G9.sat(o, 1.12 + 0.22 * sk - 0.22 * gr).map((v) => G9.cl(v) * 0.35 + G9.film(G9.cl(v), 5.4, 0.43) * 0.65);
+    o = G9.split(o, [-0.045, 0.018, 0.05], [0.06, 0.014, -0.055]);
+    return o.map((v, i) => 6e-3 + v * 0.985 + [0.02, 4e-3, -0.02][i] * sk * l0);
+  },
+  /* overcast, inward: colour turned down, blacks lifted a hair and gone blue-green */
+  moody(c) {
+    const l = G9.cl(G9.lum(c)), [h, s] = G9.hue(c), rd = G9.near(h, 0.02, 0.1) * s;
+    let o = G9.sat(c, 0.72 + 0.35 * rd).map((v) => G9.cl(v) ** 1.12);
+    o = o.map((v) => v * 0.5 + G9.film(G9.cl(v), 4.8, 0.46) * 0.5);
+    o = G9.split(o, [-0.02, 6e-3, 0.02], [-6e-3, 4e-3, 8e-3]);
+    return [0.012 + o[0] * 0.95, 0.02 + o[1] * 0.95, 0.028 + o[2] * 0.95].map((v) => v - 0.01 * l);
+  },
+  /* soft and pale and a bit pink, as if you'd just woken up */
+  dreamy(c) {
+    let o = G9.sat(c, 1.08).map((v) => G9.cl(v) ** 0.86);
+    o = o.map((v) => 0.045 + v * 0.93);
+    return G9.split(o, [0.025, 2e-3, 0.04], [0.03, 8e-3, 0.012]);
+  },
   /* silver on black. Seen through a red glass, so skies go dark and faces glow */
   noir(c) {
     const l = G9.cl(c[0] * 0.56 + c[1] * 0.36 + c[2] * 0.08), v = 0.12 * l + 0.88 * G9.film(l, 7.6, 0.47);
@@ -92401,6 +92676,9 @@ var LOOKS = {
   noir: { bloom: 0.4, thr: 0.7, knee: 0.3, tint: [1, 1, 1], vig: 0.4, grain: 0.07, ca: 0, sharp: 0.6 },
   faded: { bloom: 0.36, thr: 0.7, knee: 0.34, tint: [1.15, 0.95, 0.85], vig: 0.2, grain: 0.055, ca: 22e-4, sharp: 0.25 },
   gritty: { bloom: 0.24, thr: 0.78, knee: 0.3, tint: [1, 1, 1.02], vig: 0.32, grain: 0.05, ca: 0, sharp: 0.75 },
+  blockbuster: { bloom: 0.36, thr: 0.74, knee: 0.3, tint: [1.12, 0.96, 0.84], vig: 0.26, grain: 0.022, ca: 12e-4, sharp: 0.5 },
+  moody: { bloom: 0.26, thr: 0.76, knee: 0.32, tint: [0.92, 1, 1.08], vig: 0.34, grain: 0.035, ca: 8e-4, sharp: 0.45 },
+  dreamy: { bloom: 0.75, thr: 0.55, knee: 0.4, tint: [1.1, 0.95, 1.05], vig: 0.12, grain: 0, ca: 1e-3, sharp: 0.1 },
   cel: { st: 1, bloom: 0.22, thr: 0.8, knee: 0.25, tint: [1, 1, 1], vig: 0.06, grain: 0, ca: 0, sharp: 0, line: 1.25, ink: 0.92, cedge: 0.3, bands: 4 },
   comic: { st: 2, bloom: 0, thr: 0.8, knee: 0.25, tint: [1, 1, 1], vig: 0.05, grain: 0, ca: 0, sharp: 0, line: 1.6, ink: 1, cedge: 0.45, bands: 4 },
   sketch: { st: 3, bloom: 0, thr: 0.85, knee: 0.25, tint: [1, 1, 1], vig: 0.1, grain: 0, ca: 0, sharp: 0, line: 1.1, ink: 0.85, cedge: 0.6, bands: 4 },
@@ -92408,7 +92686,7 @@ var LOOKS = {
   neon: { st: 5, bloom: 0.8, thr: 0.5, knee: 0.3, tint: [1.1, 0.8, 1.2], vig: 0.3, grain: 0.02, ca: 24e-4, sharp: 0, line: 1.2, ink: 1, cedge: 0.2, bands: 0 },
   inknoir: { st: 6, bloom: 0, thr: 0.8, knee: 0.3, tint: [1, 1, 1], vig: 0.25, grain: 0, ca: 0, sharp: 0, line: 1.3, ink: 1, cedge: 0.35, bands: 0 }
 };
-var FX_LIST = [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["warm", "Golden hour"], ["faded", "Faded film"], ["gritty", "Gritty"], ["noir", "Black & white"], ["off", "Off (fastest)"]];
+var FX_LIST = [["cinematic", "Cinematic"], ["vivid", "Vivid"], ["blockbuster", "Teal & orange"], ["warm", "Golden hour"], ["dreamy", "Dreamy"], ["moody", "Moody"], ["faded", "Faded film"], ["gritty", "Gritty"], ["noir", "Black & white"], ["off", "Off (fastest)"]];
 var fxOk = (v) => FX_LIST.some((x) => x[0] === v);
 var STYLES2 = [["normal", "Realistic"], ["cel", "Cel-shaded"], ["comic", "Comic book"], ["sketch", "Pencil sketch"], ["retro", "Retro pixel"], ["neon", "Neon / synthwave"], ["inknoir", "Ink noir"]];
 var VERT2 = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -92450,7 +92728,7 @@ void main() {
 /* the last pass. STYLE is fixed when it's built, so each look only carries its own sums */
 var FINAL = `precision highp sampler3D;
 uniform sampler2D tScene, tBloom, tRays; uniform sampler3D tCube; uniform vec3 uRayCol, uTint; uniform vec2 uTexel, uRes; uniform float uBloom, uVig, uGrain, uCA, uSharp, uTime, uBlur, uUnder, uDrunk; varying vec2 vUv;
-uniform sampler2D tDepth; uniform vec3 uZ; uniform float uLine, uInk, uCEdge, uBands, uHasDepth, uPix;
+uniform sampler2D tDepth; uniform vec3 uZ; uniform float uLine, uInk, uCEdge, uBands, uHasDepth, uPix, uGr32;
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
@@ -92534,7 +92812,11 @@ void main() {
   g += bayer4(vUv * pc) * 0.11;
 #endif
 #define CUBE(x) texture(tCube, clamp(x, 0.0, 1.0) * 0.96875 + 0.015625).rgb
+#if STYLE == 0
+  g = mix(g, CUBE(g), uGr32);
+#else
   g = CUBE(g);
+#endif
 #if STYLE > 0 && STYLE != 4
   vec2 P = vUv * uRes; float sc = max(1.0, uRes.y / 720.0), e = edges(U, uLine * sc, l0, l4), l = lum(g);
 #endif
@@ -92595,7 +92877,7 @@ var Post = class {
     this.mDown = mk(DOWN2, { tSrc: { value: null }, uTexel: { value: new THREE35.Vector2() } });
     this.mUp = mk(UP2, { tSrc: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE35.Vector2() }, uMix: { value: 1 } });
     const V9 = (v = 0) => ({ value: v }), THREE9 = THREE35;
-    this.uF = { tScene: V9(null), tBloom: V9(null), tRays: V9(null), tCube: V9(null), tDepth: V9(null), uRayCol: V9(new THREE9.Color(0, 0, 0)), uTint: V9(new THREE9.Vector3(1, 1, 1)), uTexel: V9(new THREE9.Vector2()), uRes: V9(new THREE9.Vector2()), uZ: V9(new THREE9.Vector3()), uBloom: V9(), uVig: V9(), uGrain: V9(), uCA: V9(), uSharp: V9(), uTime: V9(), uBlur: V9(), uUnder: V9(), uDrunk: V9(), uLine: V9(1), uInk: V9(), uCEdge: V9(), uBands: V9(4), uHasDepth: V9(), uPix: V9(4) };
+    this.uF = { tScene: V9(null), tBloom: V9(null), tRays: V9(null), tCube: V9(null), tDepth: V9(null), uRayCol: V9(new THREE9.Color(0, 0, 0)), uTint: V9(new THREE9.Vector3(1, 1, 1)), uTexel: V9(new THREE9.Vector2()), uRes: V9(new THREE9.Vector2()), uZ: V9(new THREE9.Vector3()), uBloom: V9(), uVig: V9(), uGrain: V9(), uCA: V9(), uSharp: V9(), uTime: V9(), uBlur: V9(), uUnder: V9(), uDrunk: V9(), uLine: V9(1), uInk: V9(), uCEdge: V9(), uBands: V9(4), uHasDepth: V9(), uPix: V9(4), uGr32: V9(1) };
     /* one last pass for each kind of picture, built when it's first wanted */
     this.finals = {};
     this.final = (st) => {
@@ -92670,7 +92952,7 @@ var Post = class {
     r.render(scene2, camera2);
     r.autoClear = true;
     const C2 = this.chain;
-    const glow = L.bloom > 0;
+    const glow = L.bloom * (this.glow32 ?? 1) > 0;
     if (glow) {
     this.mBright.uniforms.tSrc.value = this.rtScene.texture;
     this.mBright.uniforms.uTexel.value.set(1 / w2, 1 / h);
@@ -92721,7 +93003,8 @@ var Post = class {
     F3.uTexel.value.set(1 / w2, 1 / h);
     F3.uRes.value.set(w2, h);
     F3.uTint.value.set(...L.tint);
-    F3.uBloom.value = L.bloom;
+    F3.uBloom.value = L.bloom * (this.glow32 ?? 1);
+    F3.uGr32.value = this.grade32 ?? 1;
     F3.uVig.value = L.vig;
     F3.uGrain.value = L.grain;
     F3.uCA.value = low ? 0 : L.ca;
@@ -111625,761 +111908,10 @@ var COATS = {
   poodle: { body: "#f5f1ea", dark: "#d8d0c3", light: "#ffffff", ear: "#ebe4d8", nose: "#1b1716", curly: true },
   weim: { body: "#8d8a86", dark: "#66625e", light: "#a9a5a0", ear: "#7a7672", nose: "#4a4442", eyes: "#d9b25a" }
 };
-var F2 = 192;
-var U2 = F2 / 128;
-var FRAMES3 = 9;
-var GEARS = 3;
 var mix = (a, b, t2) => {
   const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), A = p(a), B2 = p(b);
   return "#" + A.map((v, i) => Math.round(v + (B2[i] - v) * t2).toString(16).padStart(2, "0")).join("");
 };
-function blob2(x, cx, cy2, rx, ry, col3, rot = 0, fur2 = 1) {
-  const g = x.createRadialGradient(cx - rx * 0.35, cy2 - ry * 0.45, Math.min(rx, ry) * 0.1, cx, cy2, Math.max(rx, ry) * 1.05);
-  g.addColorStop(0, mix(col3, "#ffffff", 0.18));
-  g.addColorStop(0.6, col3);
-  g.addColorStop(1, mix(col3, "#000000", 0.28));
-  x.fillStyle = g;
-  x.beginPath();
-  x.ellipse(cx, cy2, rx, ry, rot, 0, 7);
-  x.fill();
-  if (!fur2) return;
-  x.save();
-  x.beginPath();
-  x.ellipse(cx, cy2, rx * 1.04, ry * 1.04, rot, 0, 7);
-  x.clip();
-  x.strokeStyle = mix(col3, "#000000", 0.16);
-  x.globalAlpha = 0.55;
-  x.lineWidth = 0.8;
-  x.lineCap = "round";
-  const n = Math.round((rx + ry) * 0.7 * fur2);
-  for (let i = 0; i < n; i++) {
-    const a = i / n * Math.PI * 2, ex = cx + Math.cos(a + rot) * rx * 0.9, ey = cy2 + Math.sin(a + rot) * ry * 0.9, l = 1.6 + i * 7 % 5 * 0.35;
-    x.beginPath();
-    x.moveTo(ex, ey);
-    x.lineTo(ex + Math.cos(a + rot) * l * 0.6, ey + Math.sin(a + rot) * l * 0.6 + l * 0.6);
-    x.stroke();
-  }
-  x.restore();
-}
-function spots(x, cx, cy2, rx, ry, n, seed2) {
-  x.save();
-  x.beginPath();
-  x.ellipse(cx, cy2, rx, ry, 0, 0, 7);
-  x.clip();
-  x.fillStyle = "#1b1817";
-  let s = seed2;
-  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < n; i++) {
-    x.beginPath();
-    x.ellipse(cx + (r() - 0.5) * rx * 2, cy2 + (r() - 0.5) * ry * 2, 2 + r() * 3, 1.6 + r() * 2.4, r() * 3, 0, 7);
-    x.fill();
-  }
-  x.restore();
-}
-function curls(x, cx, cy2, rx, ry, col3) {
-  x.strokeStyle = mix(col3, "#000000", 0.12);
-  x.lineWidth = 1;
-  for (let i = 0; i < rx * ry / 10; i++) {
-    const a = i * 2.39996, r = Math.sqrt(i / (rx * ry / 10)), px = cx + Math.cos(a) * rx * r * 0.9, py = cy2 + Math.sin(a) * ry * r * 0.9;
-    x.beginPath();
-    x.arc(px, py, 2.2, 0, 5);
-    x.stroke();
-  }
-}
-function eyeF(x, ex, ey, C2, r = 3.2) {
-  x.fillStyle = "#1a120d";
-  x.beginPath();
-  x.ellipse(ex, ey, r * 1.15, r, 0, 0, 7);
-  x.fill();
-  x.fillStyle = C2.eyes || "#5a3412";
-  x.beginPath();
-  x.arc(ex, ey + 0.2, r * 0.72, 0, 7);
-  x.fill();
-  x.fillStyle = "#0b0807";
-  x.beginPath();
-  x.arc(ex, ey + 0.3, r * 0.4, 0, 7);
-  x.fill();
-  x.fillStyle = "rgba(255,255,255,0.95)";
-  x.beginPath();
-  x.arc(ex + r * 0.35, ey - r * 0.35, r * 0.28, 0, 7);
-  x.fill();
-}
-function noseF(x, nx, ny, C2, w2 = 5) {
-  x.fillStyle = C2.nose;
-  x.beginPath();
-  x.moveTo(nx - w2, ny - 2);
-  x.quadraticCurveTo(nx, ny - 5, nx + w2, ny - 2);
-  x.quadraticCurveTo(nx + w2 * 0.6, ny + 3.5, nx, ny + 3.8);
-  x.quadraticCurveTo(nx - w2 * 0.6, ny + 3.5, nx - w2, ny - 2);
-  x.fill();
-  x.fillStyle = "rgba(255,255,255,0.35)";
-  x.beginPath();
-  x.ellipse(nx - w2 * 0.3, ny - 2, w2 * 0.35, 1.1, -0.2, 0, 7);
-  x.fill();
-}
-function headFront(x, C2, hx, hy, mouth, tilt = 0) {
-  x.save();
-  x.translate(hx, hy);
-  x.rotate(tilt);
-  if (C2.pointy) for (const s of [-1, 1]) {
-    const big = C2.big ? 1.35 : 1;
-    x.fillStyle = C2.ear;
-    x.beginPath();
-    x.moveTo(s * 8, -12);
-    x.lineTo(s * (18 + 4 * big), -30 * big);
-    x.quadraticCurveTo(s * 26 * big, -14, s * 21, -4);
-    x.fill();
-    x.fillStyle = mix(C2.light, "#e8a0a0", 0.35);
-    x.beginPath();
-    x.moveTo(s * 11, -12);
-    x.lineTo(s * (18 + 3 * big), -25 * big);
-    x.lineTo(s * 19, -8);
-    x.fill();
-  }
-  const headCol = C2.saddle && !C2.pointy ? C2.saddle : C2.body;
-  blob2(x, 0, -2, 20, 19, headCol);
-  if (C2.saddle) {
-    x.fillStyle = C2.saddle;
-    x.beginPath();
-    x.ellipse(0, -12, 15, 9, 0, Math.PI, Math.PI * 2);
-    x.fill();
-  }
-  if (C2.tri) {
-    x.fillStyle = C2.tri;
-    x.beginPath();
-    x.ellipse(0, -15, 12, 6, 0, Math.PI, Math.PI * 2);
-    x.fill();
-  }
-  if (C2.mask) {
-    x.fillStyle = C2.light;
-    x.beginPath();
-    x.moveTo(0, -16);
-    x.quadraticCurveTo(-18, -10, -15, 8);
-    x.quadraticCurveTo(0, 22, 15, 8);
-    x.quadraticCurveTo(18, -10, 0, -16);
-    x.fill();
-    x.fillStyle = C2.body;
-    x.beginPath();
-    x.moveTo(0, -18);
-    x.lineTo(-4, -6);
-    x.lineTo(4, -6);
-    x.fill();
-  }
-  if (C2.blaze) {
-    x.fillStyle = C2.light;
-    x.beginPath();
-    x.moveTo(-2.5, -18);
-    x.lineTo(2.5, -18);
-    x.lineTo(6, 2);
-    x.lineTo(-6, 2);
-    x.fill();
-  }
-  if (C2.spots) spots(x, 0, -4, 18, 16, 7, 11);
-  if (C2.curly) {
-    blob2(x, 0, -16, 14, 9, C2.light, 0, 0);
-    curls(x, 0, -14, 14, 9, C2.body);
-  }
-  if (!C2.pointy) for (const s of [-1, 1]) {
-    const r = C2.darkMuzzle ? 0.6 : 1;
-    blob2(x, s * 21, 2 * r, 8 * r, 18 * r, C2.curly ? C2.light : C2.ear, s * 0.22, C2.curly ? 0 : 1);
-    if (C2.curly) curls(x, s * 21, 2, 7, 16, C2.body);
-  }
-  blob2(x, 0, 9, 12, 9, C2.darkMuzzle || C2.light, 0, 0);
-  x.fillStyle = "rgba(0,0,0,0.12)";
-  x.beginPath();
-  x.ellipse(0, 13, 10, 4, 0, 0, Math.PI);
-  x.fill();
-  if (mouth === 2) {
-    x.fillStyle = "#4a1014";
-    x.beginPath();
-    x.ellipse(0, 15, 8, 7, 0, 0, 7);
-    x.fill();
-    x.fillStyle = "#e66d7a";
-    x.beginPath();
-    x.ellipse(0, 19, 5, 3, 0, 0, 7);
-    x.fill();
-    x.fillStyle = "#fff";
-    for (const s of [-1, 1]) {
-      x.beginPath();
-      x.moveTo(s * 5, 9);
-      x.lineTo(s * 4, 13);
-      x.lineTo(s * 3, 9);
-      x.fill();
-    }
-  } else if (mouth === 1) {
-    x.fillStyle = "#4a1014";
-    x.beginPath();
-    x.ellipse(0, 14, 6, 3.4, 0, 0, Math.PI);
-    x.fill();
-    x.fillStyle = "#e66d7a";
-    x.beginPath();
-    x.ellipse(1, 19, 5, 8, 0.1, 0, 7);
-    x.fill();
-    x.strokeStyle = "#c24a59";
-    x.lineWidth = 1;
-    x.beginPath();
-    x.moveTo(1, 14);
-    x.lineTo(1, 24);
-    x.stroke();
-    x.fillStyle = "rgba(255,255,255,0.35)";
-    x.beginPath();
-    x.ellipse(-1, 18, 1.5, 3, 0.1, 0, 7);
-    x.fill();
-  }
-  x.strokeStyle = mix(C2.nose, "#000000", 0.2);
-  x.lineWidth = 1.3;
-  x.beginPath();
-  x.moveTo(0, 7);
-  x.lineTo(0, 11.5);
-  x.moveTo(-7, 12.5);
-  x.quadraticCurveTo(-3, 15.5, 0, 11.5);
-  x.quadraticCurveTo(3, 15.5, 7, 12.5);
-  x.stroke();
-  noseF(x, 0, 5, C2);
-  for (const s of [-1, 1]) {
-    eyeF(x, s * 8, -6, C2);
-    x.strokeStyle = mix(C2.body, "#000000", 0.3);
-    x.lineWidth = 1.2;
-    x.beginPath();
-    x.moveTo(s * 4.5, -11.5);
-    x.quadraticCurveTo(s * 8, -13.5, s * 11.5, -11);
-    x.stroke();
-  }
-  if (C2.darkMuzzle) {
-    x.strokeStyle = "rgba(40,30,25,0.5)";
-    x.lineWidth = 1;
-    for (const yy of [-15, -12]) {
-      x.beginPath();
-      x.moveTo(-8, yy);
-      x.quadraticCurveTo(0, yy - 2, 8, yy);
-      x.stroke();
-    }
-  }
-  x.restore();
-}
-function headSide(x, C2, hx, hy, mouth, flap) {
-  x.save();
-  x.translate(hx, hy);
-  const big = C2.big ? 1.3 : 1;
-  if (C2.pointy) {
-    x.fillStyle = C2.ear;
-    x.beginPath();
-    x.moveTo(-6, -12);
-    x.lineTo(-18 - flap * 6, -26 * big + flap * 6);
-    x.lineTo(-14, -4);
-    x.fill();
-    x.fillStyle = mix(C2.light, "#e8a0a0", 0.35);
-    x.beginPath();
-    x.moveTo(-8, -10);
-    x.lineTo(-16 - flap * 5, -21 * big + flap * 5);
-    x.lineTo(-13, -6);
-    x.fill();
-  }
-  blob2(x, -2, -2, 18, 16, C2.saddle && !C2.pointy ? C2.saddle : C2.body);
-  const sg = x.createLinearGradient(0, -10, 0, 12);
-  sg.addColorStop(0, mix(C2.body, "#ffffff", 0.1));
-  sg.addColorStop(1, mix(C2.body, "#000000", 0.2));
-  x.fillStyle = C2.darkMuzzle || sg;
-  x.beginPath();
-  x.moveTo(6, -10);
-  x.quadraticCurveTo(C2.darkMuzzle ? 22 : 30, -8, C2.darkMuzzle ? 24 : 32, 2);
-  x.quadraticCurveTo(30, 11, 8, 11);
-  x.closePath();
-  x.fill();
-  if (C2.saddle) {
-    x.fillStyle = C2.saddle;
-    x.beginPath();
-    x.ellipse(-6, -10, 13, 7, -0.2, Math.PI * 0.9, Math.PI * 2.05);
-    x.fill();
-  }
-  if (C2.mask || C2.blaze) {
-    x.fillStyle = C2.light;
-    x.beginPath();
-    x.moveTo(4, -2);
-    x.quadraticCurveTo(24, 0, 30, 6);
-    x.quadraticCurveTo(18, 12, 0, 10);
-    x.closePath();
-    x.fill();
-  }
-  if (C2.spots) spots(x, -2, -2, 16, 14, 5, 5);
-  if (C2.curly) {
-    blob2(x, -4, -12, 13, 8, C2.light, 0, 0);
-    curls(x, -4, -11, 13, 8, C2.body);
-  }
-  const nx = C2.darkMuzzle ? 24 : 31;
-  x.fillStyle = C2.nose;
-  x.beginPath();
-  x.ellipse(nx, 0, 4.2, 3.6, 0, 0, 7);
-  x.fill();
-  x.fillStyle = "rgba(255,255,255,0.35)";
-  x.beginPath();
-  x.ellipse(nx - 1, -1.5, 1.6, 0.9, 0, 0, 7);
-  x.fill();
-  if (mouth === 2) {
-    x.fillStyle = "#4a1014";
-    x.beginPath();
-    x.moveTo(10, 8);
-    x.lineTo(30, 5);
-    x.lineTo(26, 19);
-    x.closePath();
-    x.fill();
-    x.fillStyle = "#fff";
-    x.beginPath();
-    x.moveTo(26, 6);
-    x.lineTo(24.5, 10);
-    x.lineTo(23, 6);
-    x.fill();
-    x.fillStyle = C2.darkMuzzle || C2.body;
-    x.beginPath();
-    x.moveTo(8, 12);
-    x.quadraticCurveTo(22, 23, 27, 18);
-    x.lineTo(24, 15);
-    x.closePath();
-    x.fill();
-  } else if (mouth === 1) {
-    x.strokeStyle = "#4a1014";
-    x.lineWidth = 1.4;
-    x.beginPath();
-    x.moveTo(28, 7);
-    x.quadraticCurveTo(18, 11, 8, 9);
-    x.stroke();
-    x.fillStyle = "#e66d7a";
-    x.beginPath();
-    x.moveTo(18, 9);
-    x.quadraticCurveTo(10 - flap * 6, 20 + flap * 4, -2 - flap * 8, 22 + flap * 6);
-    x.quadraticCurveTo(6, 14, 12, 10);
-    x.closePath();
-    x.fill();
-    x.strokeStyle = "#c24a59";
-    x.lineWidth = 0.8;
-    x.beginPath();
-    x.moveTo(14, 11);
-    x.quadraticCurveTo(7 - flap * 4, 17, 0 - flap * 6, 20 + flap * 4);
-    x.stroke();
-  }
-  if (!C2.pointy) {
-    x.save();
-    x.translate(-10, -9);
-    x.rotate(-1.25 - flap * 0.5);
-    blob2(x, 0, 14, 7.5, 16, C2.curly ? C2.light : C2.ear, 0, C2.curly ? 0 : 1);
-    if (C2.curly) curls(x, 0, 14, 7, 15, C2.body);
-    x.restore();
-  }
-  eyeF(x, 12, -6, C2, 2.8);
-  x.strokeStyle = mix(C2.body, "#000000", 0.3);
-  x.lineWidth = 1.1;
-  x.beginPath();
-  x.moveTo(8, -10.5);
-  x.quadraticCurveTo(12, -12.5, 16, -10);
-  x.stroke();
-  x.restore();
-}
-function gear(x, g, view, hx, hy) {
-  if (!g) return;
-  x.save();
-  x.translate(hx, hy);
-  if (g === 1) {
-    x.strokeStyle = "#1b1d20";
-    x.lineWidth = 3;
-    if (view === "front") {
-      x.beginPath();
-      x.moveTo(-20, -6);
-      x.lineTo(20, -6);
-      x.stroke();
-      x.fillStyle = "rgba(150,220,255,0.55)";
-      x.strokeStyle = "#f2b705";
-      x.lineWidth = 3;
-      x.beginPath();
-      x.ellipse(0, -6, 15, 8, 0, 0, 7);
-      x.fill();
-      x.stroke();
-      x.strokeStyle = "#f2b705";
-      x.lineWidth = 4;
-      x.beginPath();
-      x.moveTo(20, 2);
-      x.lineTo(24, -6);
-      x.lineTo(24, -36);
-      x.stroke();
-      x.fillStyle = "#e8432f";
-      x.fillRect(21, -40, 6, 6);
-    } else if (view === "side") {
-      x.beginPath();
-      x.moveTo(-16, -6);
-      x.lineTo(10, -6);
-      x.stroke();
-      x.fillStyle = "rgba(150,220,255,0.55)";
-      x.strokeStyle = "#f2b705";
-      x.lineWidth = 3;
-      x.beginPath();
-      x.ellipse(14, -6, 6, 8, 0, 0, 7);
-      x.fill();
-      x.stroke();
-      x.strokeStyle = "#f2b705";
-      x.lineWidth = 4;
-      x.beginPath();
-      x.moveTo(-4, 6);
-      x.lineTo(-8, -8);
-      x.lineTo(-8, -36);
-      x.stroke();
-      x.fillStyle = "#e8432f";
-      x.fillRect(-11, -40, 6, 6);
-    } else {
-      x.beginPath();
-      x.moveTo(-20, -4);
-      x.lineTo(20, -4);
-      x.stroke();
-      x.strokeStyle = "#f2b705";
-      x.lineWidth = 4;
-      x.beginPath();
-      x.moveTo(18, 2);
-      x.lineTo(18, -36);
-      x.stroke();
-      x.fillStyle = "#e8432f";
-      x.fillRect(15, -40, 6, 6);
-    }
-  } else {
-    x.fillStyle = "#6b4325";
-    if (view === "side") {
-      x.beginPath();
-      x.ellipse(-3, -8, 19, 13, -0.1, Math.PI, Math.PI * 2.1);
-      x.fill();
-      x.beginPath();
-      x.ellipse(-6, 2, 7, 10, 0, 0, 7);
-      x.fill();
-    } else {
-      x.beginPath();
-      x.ellipse(0, -8, 21, 15, 0, Math.PI, Math.PI * 2);
-      x.fill();
-      x.fillRect(-21, -9, 42, 4);
-      for (const s of [-1, 1]) {
-        x.beginPath();
-        x.ellipse(s * 19, 2, 6, 11, 0, 0, 7);
-        x.fill();
-      }
-    }
-    x.strokeStyle = "#4a2c16";
-    x.lineWidth = 1;
-    x.beginPath();
-    x.moveTo(0, -22);
-    x.lineTo(0, -8);
-    x.stroke();
-    if (view !== "back") {
-      x.fillStyle = "rgba(180,230,255,0.7)";
-      x.strokeStyle = "#a8a8a8";
-      x.lineWidth = 2.5;
-      const gl2 = view === "side" ? [[10, -14]] : [[-8, -15], [8, -15]];
-      for (const [gx, gy] of gl2) {
-        x.beginPath();
-        x.arc(gx, gy, 6, 0, 7);
-        x.fill();
-        x.stroke();
-      }
-    }
-  }
-  x.restore();
-}
-function drawDog(x, f, C2, g) {
-  x.clearRect(0, 0, 128, 128);
-  const legH = C2.small ? 18 : 32, sy = C2.small ? 10 : 0;
-  if (f <= 1 || f === 6) {
-    x.fillStyle = "rgba(0,0,0,0.22)";
-    x.beginPath();
-    x.ellipse(64, 124, 44, 5, 0, 0, 7);
-    x.fill();
-    x.strokeStyle = C2.tri ? C2.light : C2.dark;
-    x.lineWidth = 7;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(94, 118);
-    x.quadraticCurveTo(118, 112, 113, 94);
-    x.stroke();
-    if (C2.feather) {
-      x.strokeStyle = C2.light;
-      x.lineWidth = 2;
-      x.beginPath();
-      x.moveTo(98, 120);
-      x.quadraticCurveTo(120, 116, 116, 96);
-      x.stroke();
-    }
-    blob2(x, 36, 112, 18, 12, C2.body);
-    blob2(x, 92, 112, 18, 12, C2.body);
-    blob2(x, 64, 92 + sy * 0.6, 30, 32 - sy * 0.4, C2.saddle ? C2.body : C2.body);
-    if (C2.tri) {
-      x.fillStyle = C2.tri;
-      x.beginPath();
-      x.ellipse(64, 78 + sy * 0.5, 26, 14, 0, Math.PI * 1.05, Math.PI * 1.95);
-      x.fill();
-    }
-    if (C2.spots) spots(x, 64, 92, 28, 30, 14, 3);
-    if (C2.curly) curls(x, 64, 92, 28, 30, C2.body);
-    const cg = x.createLinearGradient(0, 64, 0, 116);
-    cg.addColorStop(0, C2.light);
-    cg.addColorStop(1, mix(C2.light, "#000000", 0.12));
-    x.fillStyle = cg;
-    x.beginPath();
-    x.ellipse(64, 86 + sy * 0.5, 15, 22 - sy * 0.3, 0, 0, 7);
-    x.fill();
-    if (C2.feather) {
-      x.strokeStyle = mix(C2.light, "#000000", 0.08);
-      x.lineWidth = 1;
-      for (let i = 0; i < 9; i++) {
-        x.beginPath();
-        x.moveTo(52 + i * 3, 96 + sy * 0.5);
-        x.lineTo(51 + i * 3, 104 + sy * 0.5 + i % 2 * 2);
-        x.stroke();
-      }
-    }
-    for (const s of [-1, 1]) {
-      const lx = 64 + s * 12, top = 124 - legH, lg = x.createLinearGradient(lx - 6, 0, lx + 6, 0);
-      lg.addColorStop(0, mix(C2.body, "#000000", 0.15));
-      lg.addColorStop(0.5, mix(C2.body, "#ffffff", 0.08));
-      lg.addColorStop(1, mix(C2.body, "#000000", 0.2));
-      x.fillStyle = C2.blaze ? C2.light : lg;
-      x.beginPath();
-      x.roundRect(lx - 6, top, 12, legH, 6);
-      x.fill();
-      x.fillStyle = C2.blaze || C2.mask ? C2.light : mix(C2.body, "#ffffff", 0.1);
-      x.beginPath();
-      x.ellipse(lx, 123, 8, 4, 0, 0, 7);
-      x.fill();
-      x.strokeStyle = "rgba(0,0,0,0.3)";
-      x.lineWidth = 0.8;
-      for (const t2 of [-2.5, 0, 2.5]) {
-        x.beginPath();
-        x.moveTo(lx + t2, 121);
-        x.lineTo(lx + t2, 125);
-        x.stroke();
-      }
-    }
-    x.strokeStyle = "#b72e24";
-    x.lineWidth = 4.5;
-    x.beginPath();
-    x.ellipse(64, 66 + sy * 0.6, 17, 5, 0, 0, Math.PI);
-    x.stroke();
-    x.strokeStyle = "#e04a3c";
-    x.lineWidth = 1.2;
-    x.beginPath();
-    x.ellipse(64, 65 + sy * 0.6, 17, 5, 0, 0.3, Math.PI - 0.3);
-    x.stroke();
-    x.fillStyle = "#f2c230";
-    x.beginPath();
-    x.arc(64, 72 + sy * 0.6, 3.4, 0, 7);
-    x.fill();
-    x.fillStyle = "rgba(255,255,255,0.6)";
-    x.beginPath();
-    x.arc(63, 71 + sy * 0.6, 1, 0, 7);
-    x.fill();
-    headFront(x, C2, 64, 44 + sy * 0.8, f === 6 ? 2 : f, f === 1 ? -0.12 : 0);
-    gear(x, g, "front", 64, 44 + sy * 0.8);
-    return;
-  }
-  if (f === 2) {
-    x.fillStyle = "rgba(0,0,0,0.22)";
-    x.beginPath();
-    x.ellipse(64, 124, 44, 5, 0, 0, 7);
-    x.fill();
-    blob2(x, 64, 116, 40, 10, C2.body);
-    blob2(x, 64, 96 + sy * 0.6, 33, 30 - sy * 0.4, C2.body);
-    if (C2.saddle || C2.tri) {
-      x.fillStyle = C2.saddle || C2.tri;
-      x.beginPath();
-      x.ellipse(64, 88 + sy * 0.5, 26, 20, 0, 0, 7);
-      x.fill();
-    }
-    if (C2.spots) spots(x, 64, 94, 30, 28, 14, 9);
-    if (C2.curly) curls(x, 64, 96, 30, 28, C2.body);
-    x.strokeStyle = mix(C2.body, "#000000", 0.25);
-    x.lineWidth = 1;
-    x.beginPath();
-    x.moveTo(64, 70);
-    x.lineTo(64, 114);
-    x.stroke();
-    if (C2.pointy) for (const s of [-1, 1]) {
-      x.fillStyle = C2.ear;
-      x.beginPath();
-      x.moveTo(64 + s * 8, 30 + sy);
-      x.lineTo(64 + s * (C2.big ? 26 : 20), (C2.big ? 4 : 12) + sy);
-      x.lineTo(64 + s * 24, 36 + sy);
-      x.fill();
-    }
-    blob2(x, 64, 48 + sy * 0.8, 20, 19, C2.saddle || C2.body);
-    if (C2.spots) spots(x, 64, 48, 18, 17, 5, 21);
-    if (!C2.pointy) for (const s of [-1, 1]) blob2(x, 64 + s * 20, 50 + sy * 0.8, 7, 16, C2.curly ? C2.light : C2.ear, s * 0.2);
-    x.strokeStyle = "#b72e24";
-    x.lineWidth = 4.5;
-    x.beginPath();
-    x.ellipse(64, 68 + sy * 0.6, 17, 5, 0, 0, Math.PI);
-    x.stroke();
-    x.strokeStyle = C2.tri ? C2.light : C2.dark;
-    x.lineWidth = 7;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(64, 120);
-    x.quadraticCurveTo(96, 126, 107, 108);
-    x.stroke();
-    gear(x, g, "back", 64, 46 + sy * 0.8);
-    return;
-  }
-  const SILL = 92;
-  const paw = (px, py, len, ang) => {
-    x.save();
-    x.translate(px, py);
-    x.rotate(ang);
-    const lg = x.createLinearGradient(-6, 0, 6, 0);
-    lg.addColorStop(0, mix(C2.body, "#000000", 0.18));
-    lg.addColorStop(0.5, mix(C2.body, "#ffffff", 0.06));
-    lg.addColorStop(1, mix(C2.body, "#000000", 0.22));
-    x.fillStyle = C2.blaze ? C2.light : lg;
-    x.beginPath();
-    x.roundRect(-5.5, -4, 11, len, 5.5);
-    x.fill();
-    x.fillStyle = C2.blaze || C2.mask ? C2.light : mix(C2.body, "#ffffff", 0.1);
-    x.beginPath();
-    x.ellipse(0, len - 2, 7, 5, 0, 0, 7);
-    x.fill();
-    x.strokeStyle = "rgba(0,0,0,0.3)";
-    x.lineWidth = 0.8;
-    for (const t2 of [-2.5, 0, 2.5]) {
-      x.beginPath();
-      x.moveTo(t2, len);
-      x.lineTo(t2, len + 3);
-      x.stroke();
-    }
-    x.restore();
-  };
-  const sillShadow = (a, b) => {
-    const g2 = x.createLinearGradient(0, SILL, 0, SILL + 8);
-    g2.addColorStop(0, "rgba(0,0,0,0.35)");
-    g2.addColorStop(1, "rgba(0,0,0,0)");
-    x.fillStyle = g2;
-    x.fillRect(a, SILL, b - a, 8);
-  };
-  if (f >= 7) {
-    const flap2 = f === 8 ? 1 : 0;
-    sillShadow(34, 94);
-    paw(46, SILL - 4, 22, 0.12);
-    paw(82, SILL - 4, 22, -0.12);
-    const ng2 = x.createLinearGradient(0, 66, 0, SILL);
-    ng2.addColorStop(0, mix(C2.body, "#ffffff", 0.08));
-    ng2.addColorStop(1, mix(C2.body, "#000000", 0.25));
-    x.fillStyle = ng2;
-    x.beginPath();
-    x.moveTo(30, SILL);
-    x.quadraticCurveTo(34, 74, 64, 70);
-    x.quadraticCurveTo(94, 74, 98, SILL);
-    x.closePath();
-    x.fill();
-    if (C2.saddle || C2.tri) {
-      x.fillStyle = C2.saddle || C2.tri;
-      x.beginPath();
-      x.moveTo(40, SILL);
-      x.quadraticCurveTo(44, 80, 64, 76);
-      x.quadraticCurveTo(84, 80, 88, SILL);
-      x.closePath();
-      x.fill();
-    }
-    if (C2.spots) spots(x, 64, 84, 26, 10, 6, 31);
-    if (C2.curly) curls(x, 64, 84, 26, 9, C2.body);
-    x.strokeStyle = "#b72e24";
-    x.lineWidth = 4.5;
-    x.beginPath();
-    x.ellipse(64, 74, 17, 5, 0, 0, Math.PI);
-    x.stroke();
-    x.fillStyle = "#e66d7a";
-    x.beginPath();
-    x.moveTo(76, 64);
-    x.quadraticCurveTo(92, 66 + flap2 * 4, 106 + flap2 * 4, 58 - flap2 * 6);
-    x.quadraticCurveTo(92, 74, 78, 70);
-    x.closePath();
-    x.fill();
-    if (C2.pointy) for (const s2 of [-1, 1]) {
-      x.fillStyle = C2.ear;
-      x.beginPath();
-      x.moveTo(64 + s2 * 8, 40);
-      x.lineTo(64 + s2 * ((C2.big ? 26 : 20) + flap2 * 3), (C2.big ? 14 : 22) + flap2 * 4);
-      x.lineTo(64 + s2 * 22, 48);
-      x.fill();
-    }
-    blob2(x, 64, 54, 20, 18, C2.saddle || C2.body);
-    if (C2.spots) spots(x, 64, 54, 18, 16, 5, 41);
-    if (C2.curly) {
-      blob2(x, 64, 44, 14, 9, C2.light, 0, 0);
-      curls(x, 64, 46, 14, 9, C2.body);
-    }
-    if (!C2.pointy) for (const s2 of [-1, 1]) {
-      x.save();
-      x.translate(64 + s2 * 15, 46);
-      x.rotate(s2 * (1.9 + flap2 * 0.35));
-      blob2(x, 0, 12, 7.5, 15, C2.curly ? C2.light : C2.ear, 0, C2.curly ? 0 : 1);
-      x.restore();
-    }
-    x.strokeStyle = mix(C2.body, "#000000", 0.2);
-    x.lineWidth = 1;
-    for (let i = 0; i < 7; i++) {
-      x.beginPath();
-      x.moveTo(50 + i * 4.5, 76);
-      x.lineTo(49 + i * 4.5 + (flap2 ? 1 : -1), 83);
-      x.stroke();
-    }
-    gear(x, g, "back", 64, 52);
-    return;
-  }
-  const flap = f === 4 ? 1 : 0;
-  sillShadow(22, 96);
-  paw(74, SILL - 5, 24, -0.18);
-  paw(62, SILL - 4, 22, -0.05);
-  const ng = x.createLinearGradient(20, 60, 60, SILL);
-  ng.addColorStop(0, mix(C2.body, "#ffffff", 0.12));
-  ng.addColorStop(1, mix(C2.body, "#000000", 0.22));
-  x.fillStyle = ng;
-  x.beginPath();
-  x.moveTo(18, SILL);
-  x.quadraticCurveTo(22, 70, 46, 62);
-  x.lineTo(58, 56);
-  x.quadraticCurveTo(80, 66, 84, SILL);
-  x.closePath();
-  x.fill();
-  if (C2.saddle || C2.tri) {
-    x.fillStyle = C2.saddle || C2.tri;
-    x.beginPath();
-    x.moveTo(18, SILL);
-    x.quadraticCurveTo(22, 72, 46, 64);
-    x.lineTo(40, SILL);
-    x.closePath();
-    x.fill();
-  }
-  if (C2.blaze || C2.mask) {
-    x.fillStyle = C2.light;
-    x.beginPath();
-    x.moveTo(70, 66);
-    x.quadraticCurveTo(80, 76, 82, SILL);
-    x.lineTo(68, SILL);
-    x.quadraticCurveTo(66, 78, 62, 68);
-    x.fill();
-  }
-  if (C2.spots) spots(x, 46, 80, 24, 12, 7, 17);
-  if (C2.curly) curls(x, 48, 80, 24, 11, C2.body);
-  x.strokeStyle = mix(C2.body, "#000000", 0.22);
-  x.lineWidth = 1;
-  for (let i = 0; i < 7; i++) {
-    x.beginPath();
-    x.moveTo(30 + i * 5, 76 - i * 2.4);
-    x.lineTo(22 + i * 5 - flap * 3, 78 - i * 2.4);
-    x.stroke();
-  }
-  x.strokeStyle = "#b72e24";
-  x.lineWidth = 4.5;
-  x.beginPath();
-  x.moveTo(44, 66);
-  x.quadraticCurveTo(56, 76, 68, 68);
-  x.stroke();
-  x.save();
-  x.translate(68, 50);
-  x.rotate(-0.12);
-  headSide(x, C2, 0, 0, f === 5 ? 2 : 1, flap);
-  gear(x, g, "side", 0, 0);
-  x.restore();
-}
 var CAT_COATS = [
   ["orange", "Orange tabby", "#e08a3c"],
   ["grey", "Grey tabby", "#8a8d93"],
@@ -112402,416 +111934,546 @@ var CATS = {
   tortie: { body: "#3a2a22", light: "#5a3e2e", eyes: "#e0a422", nose: "#4a3430", patches: ["#c9702e", "#8a4a22"] },
   cream: { body: "#ead1a8", light: "#f8ead2", stripe: "#cfae7e", eyes: "#d9a82a", nose: "#e8a0a0" }
 };
-var CAT_FRAMES = 8;
-function patches(x, cx, cy2, rx, ry, C2, seed2) {
-  if (!C2.patches) return;
-  x.save();
-  x.beginPath();
-  x.ellipse(cx, cy2, rx, ry, 0, 0, 7);
-  x.clip();
-  let s = seed2;
-  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 4; i++) {
-    x.fillStyle = C2.patches[i % 2];
-    x.beginPath();
-    x.ellipse(cx + (r() - 0.5) * rx * 1.6, cy2 + (r() - 0.5) * ry * 1.6, rx * (0.3 + r() * 0.35), ry * (0.25 + r() * 0.3), r() * 3, 0, 7);
-    x.fill();
-  }
-  x.restore();
+/* ---------- the animals in the passenger seat, in 3D. Each is one mesh with a small skeleton and its colours painted on the corners, so it is one draw, the same
+   as the flat picture it used to be, and it borrows the paint that people a few metres away already use: no picture to paint, nothing new to get ready.
+   The shape is worked out once for each coat and shared. Nothing moves unless it is on screen ---------- */
+var PT9 = { geo: new Map(), far: 14, gone: 120 };
+var PT9_PAR = [-1, 0, 1, 2, 3, 4, 3, 3, 1, 1, 8, 9, 0, 0, 12, 13, 0, 16, 17, 3, 3, 3, -1];
+var pt9Hash = (a, b, c) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+var pt9Sm = (a, b, x) => { const t2 = Math.max(0, Math.min(1, (x - a) / (b - a))); return t2 * t2 * (3 - 2 * t2); };
+function pt9Noise(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = pt9Sm(0, 1, x - i), v = pt9Sm(0, 1, y - j), w2 = pt9Sm(0, 1, z - k), L = (a, b, t2) => a + (b - a) * t2;
+  const h = (a, b, c) => pt9Hash(i + a, j + b, k + c);
+  return L(L(L(h(0, 0, 0), h(1, 0, 0), u), L(h(0, 1, 0), h(1, 1, 0), u), v), L(L(h(0, 0, 1), h(1, 0, 1), u), L(h(0, 1, 1), h(1, 1, 1), u), v), w2);
 }
-function tabby(x, cx, cy2, rx, ry, C2, n = 4, vertical = false) {
-  if (!C2.stripe) return;
-  x.save();
-  x.beginPath();
-  x.ellipse(cx, cy2, rx, ry, 0, 0, 7);
-  x.clip();
-  x.strokeStyle = C2.stripe;
-  x.lineWidth = 2.6;
-  x.lineCap = "round";
-  for (let i = 0; i < n; i++) {
-    const t2 = (i + 0.5) / n;
-    x.beginPath();
-    if (vertical) {
-      const yy = cy2 - ry + t2 * ry * 2;
-      x.moveTo(cx - rx, yy - 3);
-      x.quadraticCurveTo(cx - rx * 0.4, yy + 4, cx - rx * 0.15, yy);
-      x.moveTo(cx + rx, yy - 3);
-      x.quadraticCurveTo(cx + rx * 0.4, yy + 4, cx + rx * 0.15, yy);
-    } else {
-      const xx = cx - rx + t2 * rx * 2;
-      x.moveTo(xx - 2, cy2 - ry);
-      x.quadraticCurveTo(xx + 3, cy2, xx - 1, cy2 + ry);
-    }
-    x.stroke();
+/* dots a few centimetres apart, never in rows */
+function pt9Spot(x, y, z, g, r0, r1) {
+  let m = 0;
+  const i = Math.floor(x / g), j = Math.floor(y / g), k = Math.floor(z / g);
+  for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) {
+    const X = i + a, Y = j + b, Z = k + c, d = Math.hypot((X + pt9Hash(X, Y, Z)) * g - x, (Y + pt9Hash(Y, Z, X)) * g - y, (Z + pt9Hash(Z, X, Y)) * g - z);
+    const q = r0 + (r1 - r0) * pt9Hash(X + 3, Y, Z);
+    m = Math.max(m, pt9Sm(q + 0.005, q - 0.004, d));
   }
-  x.restore();
+  return m;
 }
-function catEars(x, C2, hx, hy, s = 1) {
-  for (const k of [-1, 1]) {
-    x.fillStyle = C2.points || C2.body;
-    x.beginPath();
-    x.moveTo(hx + k * 6 * s, hy - 12 * s);
-    x.lineTo(hx + k * 17 * s, hy - 27 * s);
-    x.lineTo(hx + k * 19 * s, hy - 6 * s);
-    x.closePath();
-    x.fill();
-    x.fillStyle = C2.earIn || mix(C2.body, "#f0a0a8", 0.55);
-    x.beginPath();
-    x.moveTo(hx + k * 9 * s, hy - 11 * s);
-    x.lineTo(hx + k * 16 * s, hy - 22 * s);
-    x.lineTo(hx + k * 16.5 * s, hy - 8 * s);
-    x.closePath();
-    x.fill();
+/* how far a point is from a lump. A lump is [bone, x, y, z, r, x2, y2, z2, r2] (a rounded rod) or [bone, x, y, z, [rx, ry, rz]] (an egg) */
+function pt9Dist(q, x, y, z) {
+  if (q.length === 5) {
+    const r = q[4], a = (x - q[1]) / r[0], b = (y - q[2]) / r[1], c = (z - q[3]) / r[2], k0 = Math.sqrt(a * a + b * b + c * c), k1 = Math.sqrt(a * a / (r[0] * r[0]) + b * b / (r[1] * r[1]) + c * c / (r[2] * r[2]));
+    return k1 > 1e-6 ? k0 * (k0 - 1) / k1 : -Math.min(r[0], r[1], r[2]);
   }
+  const dx = q[5] - q[1], dy = q[6] - q[2], dz = q[7] - q[3], px = x - q[1], py = y - q[2], pz = z - q[3], t2 = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz || 1)));
+  return Math.sqrt((px - dx * t2) ** 2 + (py - dy * t2) ** 2 + (pz - dz * t2) ** 2) - q[4] - (q[8] - q[4]) * t2;
 }
-function catHead(x, C2, hx, hy, eyes = "open", mouth = 0, tilt = 0) {
-  x.save();
-  x.translate(hx, hy);
-  x.rotate(tilt);
-  catEars(x, C2, 0, 0);
-  blob2(x, 0, 0, 20, 17, C2.body);
-  if (C2.patches) patches(x, 0, 0, 19, 16, C2, 7);
-  if (C2.points) {
-    const g = x.createRadialGradient(0, 6, 2, 0, 6, 15);
-    g.addColorStop(0, C2.points);
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    x.fillStyle = g;
-    x.beginPath();
-    x.ellipse(0, 5, 14, 12, 0, 0, 7);
-    x.fill();
-  }
-  if (C2.stripe) {
-    x.strokeStyle = C2.stripe;
-    x.lineWidth = 2;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(-7, -14);
-    x.lineTo(-4, -8);
-    x.lineTo(0, -12);
-    x.lineTo(4, -8);
-    x.lineTo(7, -14);
-    x.stroke();
-    for (const k of [-1, 1]) {
-      x.beginPath();
-      x.moveTo(k * 19, 0);
-      x.lineTo(k * 13, 2);
-      x.moveTo(k * 18, 5);
-      x.lineTo(k * 13, 6);
-      x.stroke();
-    }
-  }
-  x.fillStyle = C2.tux || C2.patches && !C2.points ? C2.light : mix(C2.light, C2.body, 0.4);
-  if (C2.points) x.fillStyle = mix(C2.points, "#000000", 0.1);
-  for (const k of [-1, 1]) {
-    x.beginPath();
-    x.ellipse(k * 4.5, 7, 6, 4.6, 0, 0, 7);
-    x.fill();
-  }
-  if (C2.tux) {
-    x.beginPath();
-    x.moveTo(0, -6);
-    x.lineTo(-5, 4);
-    x.lineTo(5, 4);
-    x.fill();
-  }
-  for (const k of [-1, 1]) {
-    const ex = k * 8, ey = -2;
-    if (eyes === "closed") {
-      x.strokeStyle = "#1a1416";
-      x.lineWidth = 1.6;
-      x.beginPath();
-      x.moveTo(ex - 4.5, ey);
-      x.quadraticCurveTo(ex, ey + 3.5, ex + 4.5, ey);
-      x.stroke();
-      continue;
-    }
-    x.fillStyle = "#1a1416";
-    x.beginPath();
-    x.ellipse(ex, ey, 5.2, eyes === "wide" ? 5 : 4.1, k * 0.12, 0, 7);
-    x.fill();
-    x.fillStyle = C2.eyes;
-    x.beginPath();
-    x.ellipse(ex, ey, 4.4, eyes === "wide" ? 4.3 : 3.4, k * 0.12, 0, 7);
-    x.fill();
-    x.fillStyle = "#0b0809";
-    x.beginPath();
-    x.ellipse(ex + (eyes === "wide" ? 1 : 0), ey, eyes === "wide" ? 3 : 1.2, eyes === "wide" ? 3.6 : 3.3, 0, 0, 7);
-    x.fill();
-    x.fillStyle = "rgba(255,255,255,.9)";
-    x.beginPath();
-    x.arc(ex + 1.6, ey - 1.6, 1, 0, 7);
-    x.fill();
-  }
-  x.fillStyle = C2.nose;
-  x.beginPath();
-  x.moveTo(-2.6, 3.4);
-  x.lineTo(2.6, 3.4);
-  x.lineTo(0, 6.2);
-  x.closePath();
-  x.fill();
-  x.strokeStyle = mix(C2.nose, "#000000", 0.4);
-  x.lineWidth = 1.1;
-  x.beginPath();
-  x.moveTo(0, 6.2);
-  x.lineTo(0, 8);
-  x.moveTo(-4, 9.5);
-  x.quadraticCurveTo(-2, 10.5, 0, 8);
-  x.quadraticCurveTo(2, 10.5, 4, 9.5);
-  x.stroke();
-  if (mouth) {
-    x.fillStyle = "#5a1420";
-    x.beginPath();
-    x.ellipse(0, 11, 3.6, 3.6, 0, 0, 7);
-    x.fill();
-    x.fillStyle = "#e88a96";
-    x.beginPath();
-    x.ellipse(0, 12.6, 2.2, 1.4, 0, 0, 7);
-    x.fill();
-    x.fillStyle = "#fff";
-    for (const k of [-1, 1]) {
-      x.beginPath();
-      x.moveTo(k * 2.6, 8.4);
-      x.lineTo(k * 1.8, 10.6);
-      x.lineTo(k * 1.1, 8.4);
-      x.fill();
-    }
-  }
-  x.strokeStyle = "rgba(255,255,255,0.75)";
-  x.lineWidth = 0.7;
-  for (const k of [-1, 1]) for (const a of [-0.12, 0.05, 0.2]) {
-    x.beginPath();
-    x.moveTo(k * 6, 7);
-    x.lineTo(k * 26, 7 + a * 40);
-    x.stroke();
-  }
-  x.restore();
-}
-function catBody(x, C2, cx, by, rx, ry) {
-  blob2(x, cx, by, rx, ry, C2.body);
-  if (C2.patches) patches(x, cx, by, rx, ry, C2, 3);
-  tabby(x, cx, by, rx, ry, C2, 4, true);
-  const cg = x.createLinearGradient(0, by - ry, 0, by + ry);
-  cg.addColorStop(0, C2.light);
-  cg.addColorStop(1, mix(C2.light, "#000000", 0.1));
-  if (!C2.points) {
-    x.fillStyle = cg;
-    x.beginPath();
-    x.ellipse(cx, by - ry * 0.15, rx * 0.45, ry * 0.7, 0, 0, 7);
-    x.fill();
-  }
-}
-function catLeg(x, C2, lx, top, bottom, light) {
-  const g = x.createLinearGradient(lx - 5, 0, lx + 5, 0);
-  const col3 = light ? C2.light : C2.points || C2.body;
-  g.addColorStop(0, mix(col3, "#000000", 0.15));
-  g.addColorStop(0.5, mix(col3, "#ffffff", 0.08));
-  g.addColorStop(1, mix(col3, "#000000", 0.2));
-  x.fillStyle = g;
-  x.beginPath();
-  x.roundRect(lx - 4.5, top, 9, bottom - top, 4.5);
-  x.fill();
-  x.fillStyle = light ? C2.light : mix(col3, "#ffffff", 0.1);
-  x.beginPath();
-  x.ellipse(lx, bottom - 1, 6, 3.4, 0, 0, 7);
-  x.fill();
-}
-function collar(x, cx, cy2, w2) {
-  x.strokeStyle = "#2b7bd6";
-  x.lineWidth = 3.4;
-  x.beginPath();
-  x.ellipse(cx, cy2, w2, 4, 0, 0, Math.PI);
-  x.stroke();
-  x.fillStyle = "#f2c230";
-  x.beginPath();
-  x.arc(cx, cy2 + 5.5, 3, 0, 7);
-  x.fill();
-  x.fillStyle = "#7a5a10";
-  x.fillRect(cx - 0.6, cy2 + 6, 1.2, 2);
-}
-function yarn(x, yx, yy, r = 8) {
-  x.strokeStyle = "#c23a5a";
-  x.lineWidth = 1.6;
-  x.beginPath();
-  x.moveTo(yx - r, yy + 2);
-  x.bezierCurveTo(yx - r - 20, yy + 10, yx - r - 30, yy + 2, yx - r - 44, yy + 8);
-  x.stroke();
-  const g = x.createRadialGradient(yx - r * 0.35, yy - r * 0.4, 1, yx, yy, r);
-  g.addColorStop(0, "#ff8aa8");
-  g.addColorStop(1, "#b2284a");
-  x.fillStyle = g;
-  x.beginPath();
-  x.arc(yx, yy, r, 0, 7);
-  x.fill();
-  x.strokeStyle = "rgba(120,10,40,0.55)";
-  x.lineWidth = 1;
-  for (const a of [-0.6, 0, 0.6, 1.2]) {
-    x.beginPath();
-    x.ellipse(yx, yy, r * 0.95, r * 0.4, a, 0, 7);
-    x.stroke();
-  }
-}
-function drawCat(x, f, C2, g) {
-  x.clearRect(0, 0, 128, 128);
-  const shadow = (w2 = 36) => {
-    x.fillStyle = "rgba(0,0,0,0.22)";
-    x.beginPath();
-    x.ellipse(64, 124, w2, 4.5, 0, 0, 7);
-    x.fill();
+/* everything collects here: corner positions, directions, colours, shine, glow, bones */
+function pt9Acc() {
+  const A = { P: [], N: [], C: [], S: [], E: [], J: [], W: [], I: [] }, cols = new Map();
+  const lin = (h) => { let c = cols.get(h); if (!c) { const q = new THREE55.Color(h); cols.set(h, c = [q.r, q.g, q.b]); } return c; };
+  A.lin = lin;
+  A.v = (p, n, c, sh, b, w2) => {
+    A.P.push(p[0], p[1], p[2]);
+    A.N.push(n[0], n[1], n[2]);
+    A.C.push(c[0], c[1], c[2]);
+    A.S.push(sh || 0.85);
+    A.E.push(sh === 0.05 ? 0.16 : 0);
+    if (w2) A.J.push(b[0], b[1], b[2], b[3]), A.W.push(w2[0], w2[1], w2[2], w2[3]);
+    else A.J.push(b, 0, 0, 0), A.W.push(1, 0, 0, 0);
+    return A.P.length / 3 - 1;
   };
-  const tailCol = C2.points || C2.body;
-  if (f === 3 || f === 4) {
-    const br = f === 4 ? 1.04 : 1;
-    shadow(46);
-    blob2(x, 66, 108, 42 * br, 17 * br, C2.body);
-    if (C2.patches) patches(x, 66, 108, 42, 17, C2, 5);
-    tabby(x, 66, 108, 42, 17, C2, 6);
-    x.strokeStyle = tailCol;
-    x.lineWidth = 8;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(104, 112);
-    x.quadraticCurveTo(96, 126, 60, 123);
-    x.quadraticCurveTo(40, 122, 34, 116);
-    x.stroke();
-    if (C2.stripe) {
-      x.strokeStyle = C2.stripe;
-      x.lineWidth = 2.4;
-      for (const t2 of [0.3, 0.5, 0.7]) {
-        const px = 104 - t2 * 70;
-        x.beginPath();
-        x.moveTo(px, 119);
-        x.lineTo(px + 2, 127);
-        x.stroke();
+  /* soft lumps run together into one skin, cut into little patches of `cell` */
+  A.skin = (Q2, k, cell, paint, tf, bump) => {
+    const lo = [9, 9, 9], hi = [-9, -9, -9], n9 = Q2.length;
+    for (const q of Q2) for (const e of q.length === 5 ? [0] : [0, 4]) for (let a = 0; a < 3; a++) {
+      const r = q.length === 5 ? q[4][a] : q[4 + e];
+      lo[a] = Math.min(lo[a], q[1 + e + a] - r - cell * 1.5), hi[a] = Math.max(hi[a], q[1 + e + a] + r + cell * 1.5);
+    }
+    const sdf = (x, y, z) => {
+      let d = 9;
+      for (let i = 0; i < n9; i++) {
+        const e = pt9Dist(Q2[i], x, y, z), h = k - Math.abs(d - e);
+        d = Math.min(d, e) - (h > 0 ? h * h / (4 * k) : 0);
+      }
+      return bump ? d + bump(x, y, z) : d;
+    };
+    const nx = Math.ceil((hi[0] - lo[0]) / cell) + 1, ny = Math.ceil((hi[1] - lo[1]) / cell) + 1, nz = Math.ceil((hi[2] - lo[2]) / cell) + 1, D = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), at = (i, j, l) => i + nx * (j + ny * l);
+    /* each lump only reaches the squares near it */
+    D.fill(9);
+    for (const q of Q2) {
+      const a0 = [], a1 = [], N3 = [nx, ny, nz];
+      for (let a = 0; a < 3; a++) {
+        const c = q.length === 5 ? [q[1 + a] - q[4][a], q[1 + a] + q[4][a]] : [Math.min(q[1 + a] - q[4], q[5 + a] - q[8]), Math.max(q[1 + a] + q[4], q[5 + a] + q[8])];
+        a0[a] = Math.max(0, Math.floor((c[0] - k - cell * 2 - lo[a]) / cell)), a1[a] = Math.min(N3[a] - 1, Math.ceil((c[1] + k + cell * 2 - lo[a]) / cell));
+      }
+      for (let l = a0[2]; l <= a1[2]; l++) for (let j = a0[1]; j <= a1[1]; j++) for (let i = a0[0]; i <= a1[0]; i++) {
+        const o = at(i, j, l), d = D[o], e = pt9Dist(q, lo[0] + i * cell, lo[1] + j * cell, lo[2] + l * cell), h = k - Math.abs(d - e);
+        D[o] = Math.min(d, e) - (h > 0 ? h * h / (4 * k) : 0);
       }
     }
-    catLeg(x, C2, 46, 112, 121, !!C2.tux);
-    x.save();
-    x.translate(38, 100);
-    x.rotate(-0.35);
-    x.scale(0.9, 0.9);
-    catHead(x, C2, 0, 0, "closed", 0);
-    x.restore();
-    gear(x, g, "front", 38, 98);
-    x.fillStyle = "rgba(70,90,140,0.85)";
-    x.font = "700 11px system-ui, sans-serif";
-    x.fillText("z", 52 + (f - 3) * 3, 72 - (f - 3) * 5);
-    x.font = "700 15px system-ui, sans-serif";
-    x.fillText("Z", 60 + (f - 3) * 4, 58 - (f - 3) * 6);
-    return;
+    if (bump) for (let l = 0, o = 0; l < nz; l++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, o++) if (Math.abs(D[o]) < cell * 2.5) D[o] += bump(lo[0] + i * cell, lo[1] + j * cell, lo[2] + l * cell);
+    const E9 = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], c = new Float32Array(8), wb = new Float32Array(23);
+    for (let l = 0; l < nz - 1; l++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      let m = 0;
+      for (let q = 0; q < 8; q++) if ((c[q] = D[at(i + (q & 1), j + (q >> 1 & 1), l + (q >> 2))]) < 0) m |= 1 << q;
+      if (m === 0 || m === 255) continue;
+      let sx = 0, sy = 0, sz = 0, s = 0;
+      for (const [a, b] of E9) if ((c[a] < 0) !== (c[b] < 0)) {
+        const f = c[a] / (c[a] - c[b]);
+        sx += (a & 1) + ((b & 1) - (a & 1)) * f, sy += (a >> 1 & 1) + ((b >> 1 & 1) - (a >> 1 & 1)) * f, sz += (a >> 2) + ((b >> 2) - (a >> 2)) * f, s++;
+      }
+      let x = lo[0] + (i + sx / s) * cell, y = lo[1] + (j + sy / s) * cell, z = lo[2] + (l + sz / s) * cell;
+      const h = cell * 0.35, d0 = sdf(x, y, z);
+      let gx = sdf(x + h, y, z) - d0, gy = sdf(x, y + h, z) - d0, gz = sdf(x, y, z + h) - d0;
+      const gl = Math.hypot(gx, gy, gz) || 1;
+      gx /= gl, gy /= gl, gz /= gl;
+      x -= gx * d0, y -= gy * d0, z -= gz * d0;
+      /* which bones pull on it: the lumps it's nearest to */
+      wb.fill(0);
+      let dm = 9;
+      const ds = Q2.map((q) => { const e = pt9Dist(q, x, y, z); dm = Math.min(dm, e); return e; });
+      Q2.forEach((q, a) => { const w2 = 1 - (ds[a] - dm) / 0.06; if (w2 > 0) wb[q[0]] = Math.max(wb[q[0]], w2 * w2); });
+      const b4 = [0, 0, 0, 0], w4 = [0, 0, 0, 0];
+      let tot = 0;
+      for (let q = 0; q < 4; q++) {
+        let bi = 0;
+        for (let a = 1; a < 23; a++) if (wb[a] > wb[bi]) bi = a;
+        b4[q] = bi, w4[q] = wb[bi], tot += wb[bi], wb[bi] = 0;
+      }
+      for (let q = 0; q < 4; q++) w4[q] /= tot;
+      const p = [x, y, z], n = [gx, gy, gz], col3 = paint(p, n);
+      id[at(i, j, l)] = A.v(tf ? tf(p) : p, tf ? tf(n, 1) : n, col3, 0.88, b4, w4);
+    }
+    const st = [1, nx, nx * ny];
+    for (let l = 1; l < nz - 1; l++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const o = at(i, j, l), s0 = D[o] < 0;
+      for (let a = 0; a < 3; a++) if (s0 !== D[o + st[a]] < 0) {
+        const u = st[(a + 1) % 3], v = st[(a + 2) % 3], q = [id[o], id[o - u], id[o - u - v], id[o - v]];
+        if (q.some((e) => e < 0)) continue;
+        s0 ? A.I.push(q[0], q[1], q[2], q[0], q[2], q[3]) : A.I.push(q[0], q[2], q[1], q[0], q[3], q[2]);
+      }
+    }
+  };
+  /* an egg of its own: eyes, noses, floppy ears, yarn. col3 may be a colour or (p, n) => colour */
+  A.egg = (b, x, y, z, r, col3, o = {}) => {
+    const m = o.m || 6, n = o.n || 9, st = A.P.length / 3, rz = o.rz || 0, rx = o.rx || 0, co = Math.cos(rz), si = Math.sin(rz), cx = Math.cos(rx), sx = Math.sin(rx), fn = typeof col3 === "function", c0 = fn ? null : lin(col3);
+    const T4 = (q) => { const a = q[1] * cx - q[2] * sx, c = q[1] * sx + q[2] * cx; return [q[0] * co - a * si, q[0] * si + a * co, c]; };
+    for (let i = 0; i <= m; i++) for (let j = 0; j < n; j++) {
+      const a = i / m * Math.PI, f = j / n * Math.PI * 2, e = [Math.sin(a) * Math.cos(f), Math.cos(a), Math.sin(a) * Math.sin(f)], w2 = o.pear ? 1 + o.pear * e[1] : 1;
+      let p = T4([e[0] * r[0] * w2, e[1] * r[1], e[2] * r[2] * w2]);
+      const nn = T4([e[0] / r[0], e[1] / r[1], e[2] / r[2]]), nl = Math.hypot(...nn), N3 = nn.map((q) => q / nl);
+      p = [p[0] + x, p[1] + y, p[2] + z];
+      A.v(o.tf ? o.tf(p) : p, o.tf ? o.tf(N3, 1) : N3, fn ? col3(p, N3, e) : c0, o.sh || 0.8, b);
+    }
+    for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
+      const a = st + i * n + j, d = st + i * n + (j + 1) % n;
+      i && A.I.push(a, d, a + n);
+      i < m - 1 && A.I.push(d, d + n, a + n);
+    }
+  };
+  /* a tube through [x, y, z, r] points */
+  A.tube = (b, L, col3, n = 6, o = {}) => {
+    const st = A.P.length / 3, c0 = lin(col3), c1 = o.tip ? lin(o.tip) : c0;
+    L.forEach((p, i) => {
+      const a = L[Math.max(0, i - 1)], e = L[Math.min(L.length - 1, i + 1)], d = new THREE55.Vector3(e[0] - a[0], e[1] - a[1], e[2] - a[2]).normalize(), u = new THREE55.Vector3(0.31, 0.12, 0.94).cross(d).normalize(), w2 = d.clone().cross(u);
+      for (let k = 0; k < n; k++) {
+        const t2 = k / n * Math.PI * 2, x = Math.cos(t2), y = Math.sin(t2), N3 = [u.x * x + w2.x * y, u.y * x + w2.y * y, u.z * x + w2.z * y], P = [p[0] + N3[0] * p[3], p[1] + N3[1] * p[3] * (o.flat || 1), p[2] + N3[2] * p[3]];
+        A.v(o.tf ? o.tf(P) : P, o.tf ? o.tf(N3, 1) : N3, i > L.length * 0.7 ? c1 : c0, o.sh || 0.7, Array.isArray(b) ? b[i] : b);
+      }
+    });
+    for (let i = 0; i < L.length - 1; i++) for (let k = 0; k < n; k++) {
+      const a = st + i * n + k, d = st + i * n + (k + 1) % n;
+      A.I.push(a, d, a + n, d, d + n, a + n);
+    }
+  };
+  /* a pricked ear: a hollow-looking wedge, pink-ish inside */
+  A.prick = (b, x, y, z, w2, h, lean, col3, inn, o = {}) => {
+    const st = A.P.length / 3, n = 8, m = 4, c0 = lin(col3), c1 = lin(inn), s = x < 0 ? -1 : 1;
+    for (let i = 0; i <= m; i++) for (let k = 0; k < n; k++) {
+      const t2 = i / m, a = k / n * Math.PI * 2, r = w2 * (1 - t2 * t2 * 0.92) * (1 - t2 * 0.1), front = Math.sin(a) > 0.1, X = Math.cos(a) * r, Z = Math.sin(a) * r * (front ? 0.22 - 0.3 * (1 - t2) : 0.85), p = [x + X + s * lean * t2 * h + s * 0.2 * Math.max(0, Z), y + t2 * h, z + Z - t2 * h * 0.12], N3 = front ? [s * 0.25, 0.1, 0.95] : [Math.cos(a), 0.25, Math.sin(a) - 0.1], l = Math.hypot(...N3), q = N3.map((e) => e / l);
+      A.v(o.tf ? o.tf(p) : p, o.tf ? o.tf(q, 1) : q, front && i < m && Math.abs(Math.cos(a)) < 0.9 ? c1 : c0, 0.85, b);
+    }
+    for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) {
+      const a = st + i * n + k, d = st + i * n + (k + 1) % n;
+      A.I.push(a, a + n, d, d, a + n, d + n);
+    }
+  };
+  A.ring = (b, x, y, z, R5, r, col3, o = {}) => {
+    const st = A.P.length / 3, n = o.n || 12, m = 5, c0 = lin(col3), arc = o.arc, tx = o.rx || 0, ct = Math.cos(tx), sn = Math.sin(tx), w9 = o.w || 1;
+    for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) {
+      const a = arc ? arc[0] + (arc[1] - arc[0]) * i / (n - 1) : i / n * Math.PI * 2, f = k / m * Math.PI * 2, N3 = [Math.cos(a) * Math.cos(f), Math.sin(a) * Math.cos(f), Math.sin(f)], q = [Math.cos(a) * R5 * w9 + N3[0] * r, Math.sin(a) * R5 + N3[1] * r, N3[2] * r * (o.deep || 1)], T4 = (e) => [e[0], e[1] * ct - e[2] * sn, e[1] * sn + e[2] * ct], p = T4(q), g = T4(N3);
+      p[0] += x, p[1] += y, p[2] += z;
+      A.v(o.tf ? o.tf(p) : p, o.tf ? o.tf(g, 1) : g, c0, o.sh || 0.5, b);
+    }
+    for (let i = 0; i < (arc ? n - 1 : n); i++) for (let k = 0; k < m; k++) {
+      const a = st + i * m + k, d = st + i * m + (k + 1) % m, e = st + (i + 1) % n * m + k, f = st + (i + 1) % n * m + (k + 1) % m;
+      A.I.push(a, e, d, d, e, f);
+    }
+  };
+  A.done = (piv, s) => {
+    const nv = A.P.length / 3, g = new THREE55.BufferGeometry(), C2 = new Uint16Array(nv * 4), S2 = new Uint8Array(nv * 4), E = new Uint16Array(nv * 4), W3 = new Uint8Array(nv * 4), P = new Float32Array(A.P);
+    for (let i = 0; i < P.length; i++) P[i] *= s;
+    for (let i = 0; i < nv; i++) {
+      for (let k = 0; k < 3; k++) C2[i * 4 + k] = Math.max(0, Math.min(1, A.C[i * 3 + k])) * 65535, E[i * 4 + k] = A.E[i] * 65535;
+      C2[i * 4 + 3] = 65535;
+      S2[i * 4] = A.S[i] * 255;
+      for (let k = 0; k < 4; k++) W3[i * 4 + k] = Math.round(A.W[i * 4 + k] * 255);
+    }
+    g.setAttribute("position", new THREE55.BufferAttribute(P, 3));
+    g.setAttribute("normal", new THREE55.BufferAttribute(new Float32Array(A.N), 3));
+    g.setAttribute("color", new THREE55.BufferAttribute(C2, 4, true));
+    g.setAttribute("aS", new THREE55.BufferAttribute(S2, 4, true));
+    g.setAttribute("aEm", new THREE55.BufferAttribute(E, 4, true));
+    g.setAttribute("skinIndex", new THREE55.BufferAttribute(new Uint8Array(A.J), 4));
+    g.setAttribute("skinWeight", new THREE55.BufferAttribute(W3, 4, true));
+    g.setIndex(new THREE55.BufferAttribute(new Uint16Array(A.I), 1));
+    g.boundingSphere = new THREE55.Sphere(new THREE55.Vector3(0, 0.4, 0), 0.95);
+    g.boundingBox = new THREE55.Box3(new THREE55.Vector3(-0.8, -0.2, -0.8), new THREE55.Vector3(0.8, 1.1, 0.8));
+    g.userData.piv = piv.map((p) => [p[0] * s, p[1] * s, p[2] * s]);
+    g.userData.s = s;
+    return g;
+  };
+  return A;
+}
+/* every breed's build. mz: how long the muzzle is, ear: how they sit, el: how long, nk: neck, tail, ruff: a big furry chest */
+var PT9_DOG = {
+  golden: { mz: 1, ear: "flop", el: 1, ruff: 1, tail: "plume" }, black: { mz: 1, ear: "flop", el: 0.95, tail: "rod" }, choc: { mz: 1, ear: "flop", el: 0.95, tail: "rod" }, cream: { mz: 1, ear: "flop", el: 1, ruff: 1, tail: "plume" },
+  dalmatian: { mz: 1.05, ear: "flop", el: 0.95, slim: 1, tail: "rod" }, husky: { mz: 0.98, ear: "up", el: 0.9, ruff: 1, tail: "plume" }, shepherd: { mz: 1.15, ear: "up", el: 1.2, ruff: 0.6, tail: "plume" }, beagle: { mz: 0.92, ear: "flop", el: 1.3, s: 0.88, tail: "rod" },
+  corgi: { mz: 0.88, ear: "up", el: 1.35, s: 0.84, ruff: 0.8, tail: "stub" }, collie: { mz: 1.05, ear: "tip", el: 0.95, ruff: 1, s: 0.95, tail: "plume" }, pug: { mz: 0.3, ear: "tiny", el: 0.62, s: 0.8, tail: "curl" }, poodle: { mz: 1.05, ear: "poof", el: 1.25, s: 0.95, tail: "pom" }, weim: { mz: 1.12, ear: "flop", el: 1.15, slim: 1, tail: "rod" }
+};
+function* pt9Dog(coat, lo) {
+  const C2 = COATS[coat] || COATS.golden, B2 = PT9_DOG[coat] || PT9_DOG.golden, A = pt9Acc(), L = A.lin, slim = B2.slim ? 0.92 : 1, F3 = B2.ruff || 0, mz = B2.mz, pug = mz < 0.5, cur = !!C2.curly;
+  const mixL = (a, b, t2) => [a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2, a[2] + (b[2] - a[2]) * t2], body = L(C2.body), dark = L(C2.dark), light = L(C2.light), white = !!(C2.mask || C2.blaze), back = C2.saddle || C2.tri, bk = back ? L(back) : dark;
+  const shade = (c, x, y, z, f = 1) => { const n = (pt9Noise(x * 60, y * 26, z * 60) - 0.5) * 0.3 * f + 1; return [c[0] * n, c[1] * n, c[2] * n]; };
+  const HS = 1.2 * (pug ? 1.12 : 1), H = [0, 0.668, 0.085], tf = (p, d) => d ? p : [p[0] * HS, p[1] * HS + H[1], p[2] * HS + H[2]];
+  /* the coat, from the neck down */
+  const paint = (p, n) => {
+    const [x, y, z] = p, ax = Math.abs(x);
+    let c = mixL(body, dark, 0.35 * pt9Sm(0, -0.9, n[2]) * pt9Sm(0.1, 0.3, y));
+    if (back) c = mixL(c, bk, pt9Sm(0.3, -0.05, n[2]) * pt9Sm(0.16, 0.24, y - z * 0.4) * pt9Sm(0.62, 0.52, y));
+    const bib = pt9Sm(0.15, 0.6, n[2]) * pt9Sm(0.085, 0.05, ax) * pt9Sm(0.16, 0.24, y);
+    c = mixL(c, light, bib * (white ? 1 : C2.tri ? 1 : 0.55));
+    if (white || C2.tri) {
+      c = mixL(c, light, pt9Sm(0.13, 0.08, y) * pt9Sm(-0.06, 0, z));
+      if (coat === "collie") c = mixL(c, light, pt9Sm(0.4, 0.45, y) * pt9Sm(0.58, 0.54, y));
+    }
+    if (C2.spots) c = mixL(c, L("#1b1817"), pt9Spot(x, y, z, 0.068, 0.011, 0.028));
+    return shade(c, x, y, z);
+  };
+  const face = (p, n) => {
+    const [x, y, z] = p, ax = Math.abs(x), muz = pt9Sm(0.06, 0.085, z) * pt9Sm(0.035, 0.0, y);
+    let c = mixL(body, dark, 0.25 * pt9Sm(0.2, -0.6, n[2]));
+    if (C2.saddle) c = mixL(c, bk, pt9Sm(0.03, 0.06, y) * 0.85), c = mixL(c, bk, muz * 0.8);
+    if (C2.tri) c = mixL(c, bk, pt9Sm(0.05, 0.068, y) * pt9Sm(0.04, 0, z) * 0.6);
+    if (C2.mask) c = mixL(c, light, pt9Sm(0.045, 0.02, y + ax * 0.35 - pt9Sm(0.03, 0.012, ax) * -0.0) * pt9Sm(0, 0.035, z)), c = mixL(c, body, pt9Sm(0.012, 0.004, ax) * pt9Sm(0.0, 0.03, y) * pt9Sm(0.1, 0.08, z));
+    if (C2.blaze) c = mixL(c, light, Math.max(pt9Sm(0.02, 0.01, ax) * pt9Sm(0.02, 0.05, z), muz, pt9Sm(-0.045, -0.06, y)));
+    if (!white && !C2.darkMuzzle && !C2.saddle) c = mixL(c, light, muz * 0.45);
+    if (C2.darkMuzzle) c = mixL(c, L(C2.darkMuzzle), Math.max(pt9Sm(0.045, 0.07, z) * pt9Sm(0.018, 0.0, y), pt9Sm(0.026, 0.018, Math.hypot(ax - 0.042, y - 0.01)) * pt9Sm(0.03, 0.05, z) * 0.8));
+    if (C2.spots && z < 0.12) c = mixL(c, L("#1b1817"), pt9Spot(x + 5, y, z, 0.048, 0.006, 0.014));
+    /* a dark lip line under the muzzle, and shade round the eyes */
+    c = mixL(c, L("#1d1512"), pt9Sm(-0.052, -0.062, y) * pt9Sm(0.07, 0.09, z) * (pug ? 0.3 : 0.75));
+    c = mixL(c, L("#1a1310"), pt9Sm(0.024, 0.017, Math.hypot(ax - (pug ? 0.044 : 0.0365), y - 0.014)) * pt9Sm(0.03, 0.05, z) * 0.4);
+    return shade(c, x, y, z, 0.7);
+  };
+  const cell = lo ? 0.04 : C2.spots ? 0.0195 : 0.0235, S4 = slim, curl = cur ? (x, y, z) => -0.022 * pt9Noise(x * 24, y * 24, z * 24) : F3 && !lo ? (x, y, z) => -0.004 * F3 * Math.sin(x * 95 + y * 30) * Math.sin(y * 60 - z * 40) : null;
+  const Q2 = [[0, 0, 0.13, -0.13, [0.125 * S4, 0.125, 0.12]], [0, 0, 0.17, -0.12, 0.11 * S4, 0, 0.27, -0.05, 0.112 * S4], [1, 0, 0.3, -0.03, 0.112 * S4, 0, 0.42, 0.03, 0.105 * S4], [1, 0, 0.35, 0.07, [0.085, 0.1, 0.07]], [2, 0, 0.47, 0.045, 0.08 * S4, 0, 0.57, 0.07, 0.066], [3, 0, 0.62, 0.07, [0.055, 0.05, 0.05]]];
+  if (F3) Q2.push([1, 0, 0.41, 0.075, [0.1 * F3 + 0.01, 0.1, 0.075]], [2, 0, 0.52, 0.03, [0.1 * F3 + 0.005, 0.075, 0.095]]);
+  for (const s of [-1, 1]) {
+    Q2.push([s < 0 ? 12 : 13, s * 0.095, 0.115, -0.07, [0.06, 0.1, 0.115]], [s < 0 ? 14 : 15, s * 0.125, 0.032, -0.04, 0.034, s * 0.135, 0.028, 0.085, 0.034]);
+    Q2.push([s < 0 ? 8 : 9, s * 0.07, 0.36, 0.05, 0.05, s * 0.078, 0.2, 0.075, 0.037], [s < 0 ? 10 : 11, s * 0.078, 0.2, 0.075, cur ? 0.034 : 0.035, s * 0.08, 0.05, 0.1, cur ? 0.04 : 0.029], [s < 0 ? 10 : 11, s * 0.08, 0.03, 0.118, [0.035, 0.03, 0.044]]);
   }
-  if (f === 2) {
-    shadow();
-    x.strokeStyle = tailCol;
-    x.lineWidth = 7;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(70, 120);
-    x.quadraticCurveTo(104, 118, 98, 84);
-    x.quadraticCurveTo(96, 74, 102, 70);
-    x.stroke();
-    blob2(x, 64, 100, 27, 24, C2.body);
-    if (C2.patches) patches(x, 64, 100, 26, 23, C2, 9);
-    tabby(x, 64, 100, 26, 23, C2, 4, true);
-    catEars(x, C2, 64, 60);
-    blob2(x, 64, 60, 19, 16, C2.body);
-    if (C2.stripe) tabby(x, 64, 58, 18, 14, C2, 3, true);
-    if (C2.patches) patches(x, 64, 60, 18, 15, C2, 13);
-    collar(x, 64, 74, 13);
-    gear(x, g, "back", 64, 58);
-    return;
+  /* the tail lies round to one side on the seat */
+  const t9 = B2.tail, tr = t9 === "plume" ? [0.036, 0.05, 0.028] : t9 === "rod" ? [0.03, 0.022, 0.012] : [0.028, 0.022, 0.02];
+  if (t9 === "stub") Q2.push([16, 0, 0.1, -0.22, [0.035, 0.03, 0.035]]);
+  else if (t9 === "curl") Q2.push([16, 0, 0.17, -0.22, 0.026, 0.02, 0.22, -0.235, 0.024], [17, 0.02, 0.22, -0.235, 0.024, 0.05, 0.2, -0.22, 0.02], [18, 0.05, 0.2, -0.22, 0.02, 0.045, 0.17, -0.215, 0.016]);
+  else {
+    Q2.push([16, 0, 0.08, -0.2, tr[0], 0.12, 0.05, -0.2, tr[1]], [17, 0.12, 0.05, -0.2, tr[1], 0.2, 0.05, -0.12, tr[1]], [18, 0.2, 0.05, -0.12, tr[1], 0.215, 0.05, -0.02, tr[2]]);
+    if (t9 === "pom") Q2.push([18, 0.215, 0.06, 0, [0.05, 0.05, 0.05]]);
   }
-  if (f === 5 || f === 6) {
-    const up = f === 5;
-    shadow(48);
-    yarn(x, up ? 104 : 98, up ? 106 : 116, 8);
-    x.strokeStyle = tailCol;
-    x.lineWidth = 7;
-    x.lineCap = "round";
-    x.beginPath();
-    x.moveTo(34, 118);
-    x.quadraticCurveTo(14, 112, 18, 92 + (up ? -4 : 2));
-    x.stroke();
-    catBody(x, C2, 54, 100, 24, 22);
-    catLeg(x, C2, 46, 104, 124, !!(C2.tux || C2.patches));
-    x.save();
-    x.translate(64, 96);
-    x.rotate(up ? -1.15 : -0.6);
-    catLeg(x, C2, 0, 0, up ? 30 : 26, !!(C2.tux || C2.patches));
-    x.restore();
-    collar(x, 54, 76, 13);
-    catHead(x, C2, 58, 60, "wide", 0, 0.22);
-    gear(x, g, "front", 58, 60);
-    return;
-  }
-  shadow();
-  const flick = f === 1;
-  x.strokeStyle = tailCol;
-  x.lineWidth = 7;
-  x.lineCap = "round";
-  x.beginPath();
-  x.moveTo(84, 118);
-  x.quadraticCurveTo(110, 116, 104, 96 + (flick ? -2 : 6));
-  x.quadraticCurveTo(102, 88, flick ? 110 : 98, flick ? 82 : 92);
-  x.stroke();
-  if (C2.stripe) {
-    x.strokeStyle = C2.stripe;
-    x.lineWidth = 2.4;
-    for (const t2 of [0.35, 0.6, 0.85]) {
-      x.beginPath();
-      x.moveTo(84 + t2 * 22, 118 - t2 * 6);
-      x.lineTo(86 + t2 * 22, 112 - t2 * 6);
-      x.stroke();
+  A.skin(Q2, 0.045, cell, paint, null, curl);
+  yield;
+  const me = pug ? 0.075 : 0.06 + 0.088 * mz, mr = pug ? 0.045 : 0.034, HQ = [[3, 0, 0, 0, [0.078, 0.072, 0.083]], [3, 0, -0.028, 0.055, pug ? 0.05 : 0.043, 0, -0.036, me, mr]];
+  for (const s of [-1, 1]) HQ.push([3, s * 0.036, -0.03, 0.028, [0.044, 0.04, 0.046]], [3, s * 0.034, 0.04, 0.048, [0.026, 0.013, 0.02]]);
+  if (cur) HQ.push([3, 0, 0.055, -0.01, [0.085, 0.062, 0.08]]);
+  if (F3) for (const s of [-1, 1]) HQ.push([3, s * 0.055, -0.04, 0, [0.035, 0.05, 0.045]]);
+  A.skin(HQ, 0.03, lo ? 0.026 : 0.0142, face, tf, cur ? (x, y, z) => z > 0.05 && y < 0.03 ? 0 : -0.02 * pt9Noise(x * 34, y * 34, z * 34) : null);
+  yield;
+  const n = lo ? 6 : 10, m = lo ? 4 : 6, O2 = { tf, m, n }, ex = pug ? 0.044 : 0.0365, ey = pug ? 0.012 : 0.014, ez = pug ? 0.07 : 0.0705, er = pug ? 0.0195 : 0.0168, eye = C2.eyes || "#4a2a12", nz9 = pug ? 0.107 : me + mr * 0.92;
+  A.egg(3, 0, pug ? -0.016 : -0.016, nz9 - 0.006, [0.0195, 0.0145, 0.0135], C2.nose, { ...O2, sh: 0.3 });
+  if (!lo) for (const s of [-1, 1]) A.egg(3, s * 0.008, -0.017, nz9 + 0.005, [0.0042, 0.0036, 0.003], "#050404", { tf, m: 3, n: 5, sh: 0.6 });
+  for (const s of [-1, 1]) {
+    A.egg(3, s * ex, ey, ez, [er, er, er * 0.8], C2.eyes ? eye : "#3a2110", { ...O2, sh: 0.12 });
+    if (!lo) A.egg(3, s * ex * 1.03, ey, ez + er * 0.5, [er * 0.56, er * 0.6, er * 0.42], "#060404", { tf, m: 4, n: 8, sh: 0.1 }), A.egg(3, s * ex * 1.03 + 0.004, ey + 0.005, ez + er * 0.83, [0.0026, 0.0026, 0.0016], "#ffffff", { tf, m: 3, n: 5, sh: 0.05 });
+    if (!lo) A.egg(19, s * ex, ey, ez, [er * 1.16, er * 1.16, er], C2.darkMuzzle || C2.body, { tf, m: 5, n: 8 });
+    const E = B2.ear, b = s < 0 ? 6 : 7, el = B2.el, inn = mix(C2.light, "#e8a0a0", 0.45);
+    if (E === "up") A.prick(b, s * 0.047, 0.042, -0.012, 0.033 * (0.75 + el * 0.25), 0.078 * el, 0.18, C2.ear, inn, { tf });
+    else if (E === "tip") A.prick(b, s * 0.05, 0.04, -0.008, 0.034, 0.06, 0.62, C2.ear, inn, { tf });
+    else {
+      const poof = E === "poof", w2 = poof ? 0.026 : 0.0125, l9 = 0.05 * el, dz = E === "tiny" ? 0.012 : -0.008;
+      A.egg(b, s * (0.078 + (poof ? 0.012 : 0)), 0.036 - l9 * 0.86, dz, [w2, l9, (poof ? 0.042 : 0.033) * (E === "tiny" ? 0.85 : 1)], (p, N3) => shade(mixL(L(C2.ear), dark, N3[0] * s < 0 ? 0.5 : 0), p[0], p[1], p[2]), { tf, m: m + 2, n, rz: s * 0.2, rx: E === "tiny" ? -0.35 : 0, pear: poof ? -0.25 : -0.22 });
     }
   }
-  catBody(x, C2, 64, 100, 25, 23);
-  for (const k of [-1, 1]) catLeg(x, C2, 64 + k * 8, 98, 124, !!(C2.tux || C2.patches));
-  collar(x, 64, 76, 13);
-  catHead(x, C2, 64, 60, "open", f === 7 ? 1 : 0, f === 7 ? -0.08 : 0);
-  gear(x, g, "front", 64, 60);
+  /* the jaw, with the tongue in it */
+  const jl = pug ? 0.07 : me - 0.004;
+  A.tube(4, [[0, -0.058, 0.02, 0.012], [0, -0.066, 0.04, 0.031], [0, -0.07, (0.04 + jl) / 2, 0.027], [0, -0.07, jl, 0.021], [0, -0.066, jl + 0.015, 0.01], [0, -0.064, jl + 0.019, 0.001]], C2.darkMuzzle || (white || C2.tri ? C2.light : C2.saddle ? C2.saddle : mix(C2.body, C2.light, 0.3)), lo ? 6 : 9, { tf, flat: 0.62, sh: 0.85 });
+  A.egg(5, 0, -0.056, jl * 0.72, [0.019, 0.006, 0.046], "#e8727f", { ...O2, sh: 0.4, rx: 0.06 });
+  /* the collar and its tag */
+  const col9 = { golden: "#c0392b", black: "#d64541", choc: "#2f7fd1", cream: "#c0392b", dalmatian: "#c0392b", husky: "#2f7fd1", shepherd: "#c0392b", beagle: "#2e9a57", corgi: "#2f7fd1", collie: "#c0392b", pug: "#7b4fd0", poodle: "#e06aa0", weim: "#e08a2c" }[coat] || "#c0392b", cr = (F3 ? 0.094 : 0.079) * S4 + (cur ? 0.01 : 0);
+  A.ring(2, 0, 0.527, 0.055, cr, 0.0115, col9, { rx: Math.PI / 2 - 0.28, n: lo ? 8 : 16, deep: 1.25, sh: 0.6 });
+  if (!lo) A.egg(2, 0, 0.482, 0.062 + cr, [0.013, 0.014, 0.0035], "#e6c04a", { m: 4, n: 8, sh: 0.25 });
+  pt9Gear(A, tf, lo, { ex, ey, ez: ez + 0.006, r: 0.074, hy: 0.0, hz: -0.004 });
+  const s = B2.s || 1, h = (x, y, z) => tf([x, y, z]);
+  return A.done([[0, 0.12, -0.12], [0, 0.29, -0.05], [0, 0.46, 0.035], h(0, -0.045, -0.02), h(0, -0.052, 0.03), h(0, -0.056, 0.035), h(-0.062, 0.036, -0.008), h(0.062, 0.036, -0.008), [-0.07, 0.37, 0.04], [0.07, 0.37, 0.04], [-0.078, 0.2, 0.072], [0.078, 0.2, 0.072], [-0.09, 0.14, -0.1], [0.09, 0.14, -0.1], [-0.12, 0.05, -0.05], [0.12, 0.05, -0.05], [0, 0.09, -0.19], [0.12, 0.05, -0.2], [0.2, 0.05, -0.12], h(0, 0.01, 0.01), h(0, 0, 0), h(0, 0, 0), [0, 0, 0]], s);
 }
-var atlases = /* @__PURE__ */ new Map();
-function atlas(coat) {
-  let t2 = atlases.get(coat);
-  if (t2) return t2;
-  const C2 = COATS[coat] || COATS.golden, c = document.createElement("canvas");
-  c.width = F2 * FRAMES3;
-  c.height = F2 * GEARS;
-  const x = c.getContext("2d");
-  for (let g = 0; g < GEARS; g++) for (let f = 0; f < FRAMES3; f++) {
-    const q = fnCanvas(F2, F2), y = q.getContext("2d");
-    y.scale(U2, U2);
-    drawDog(y, f, C2, g);
-    fnFur(y, 420, [0, 0, F2 / U2, F2 / U2], "#fff6e4", "#140d08", 5, 5, 1.8);
-    fnFinish(q, { u: F2 * 0.8, k: 0.75, edge: 0 });
-    x.drawImage(q, f * F2, g * F2);
-  }
-  t2 = new THREE55.CanvasTexture(c);
-  t2.colorSpace = THREE55.SRGBColorSpace;
-  t2.anisotropy = 4;
-  atlases.set(coat, t2);
-  return t2;
+/* a diving mask and snorkel (bone 20), a leather cap and goggles (bone 21): there all along, folded away to nothing until they're wanted */
+function pt9Gear(A, tf, lo, q) {
+  const n = lo ? 8 : 14, Y = "#f2b705", K4 = "#1b1d20";
+  A.ring(20, 0, q.ey, q.ez + 0.004, 0.034, 0.0065, Y, { tf, n, w: (q.ex + 0.031) / 0.034, deep: 2.2, sh: 0.35 });
+  A.ring(20, 0, q.ey + 0.004, q.hz, q.r + 0.012, 0.005, K4, { tf, n, rx: Math.PI / 2, deep: 1.8, arc: [Math.PI - 0.75, Math.PI * 2 + 0.75] });
+  A.tube(20, [[q.r + 0.016, -0.045, 0.04, 8e-3], [q.r + 0.022, -0.03, 0.018, 8e-3], [q.r + 0.022, 0.06, 2e-3, 8e-3], [q.r + 0.02, 0.17, -0.006, 8e-3]], Y, 6, { tf, sh: 0.35 });
+  A.tube(20, [[q.r + 0.02, 0.16, -0.006, 0.0115], [q.r + 0.02, 0.195, -0.008, 0.0115], [q.r + 0.02, 0.197, -0.008, 1e-3]], "#e8432f", 6, { tf, sh: 0.4 });
+  A.egg(21, 0, q.hy + 0.012, q.hz - 0.006, [q.r + 0.012, q.r + 0.004, q.r + 0.014], "#6b4325", { tf, m: lo ? 5 : 8, n, sh: 0.55, rx: -0.35, pear: 0.02 });
+  for (const s of [-1, 1]) A.ring(21, s * q.ex, q.ey, q.ez + 3e-3, 0.0235, 0.0062, "#c9a24a", { tf, n: lo ? 7 : 11, deep: 1.7, sh: 0.25 });
+  A.ring(21, 0, q.ey + 0.002, q.hz, q.r + 0.017, 0.0045, K4, { tf, n, rx: Math.PI / 2, deep: 1.8, arc: [Math.PI - 0.75, Math.PI * 2 + 0.75] });
 }
-function catAtlas(coat) {
-  const key2 = "cat:" + coat;
-  let t2 = atlases.get(key2);
-  if (t2) return t2;
-  const C2 = CATS[coat] || CATS.orange, c = document.createElement("canvas");
-  c.width = F2 * CAT_FRAMES;
-  c.height = F2 * GEARS;
-  const x = c.getContext("2d");
-  for (let g = 0; g < GEARS; g++) for (let f = 0; f < CAT_FRAMES; f++) {
-    const q = fnCanvas(F2, F2), y = q.getContext("2d");
-    y.scale(U2, U2);
-    drawCat(y, f, C2, g);
-    fnFur(y, 420, [0, 0, F2 / U2, F2 / U2], "#fff6e4", "#140d08", 5, 5, 1.8);
-    fnFinish(q, { u: F2 * 0.8, k: 0.75, edge: 0 });
-    x.drawImage(q, f * F2, g * F2);
+/* a cat, sat up on a little cushion so it can see out; or curled up asleep on it */
+function* pt9Cat(coat, lo, nap) {
+  const C2 = CATS[coat] || CATS.orange, A = pt9Acc(), L = A.lin, body = L(C2.body), light = L(C2.light), st = C2.stripe && L(C2.stripe), cu9 = 0.07;
+  const mixL = (a, b, t2) => [a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2, a[2] + (b[2] - a[2]) * t2], shade = (c, x, y, z) => { const n = (pt9Noise(x * 70, y * 34, z * 70) - 0.5) * 0.26 + 1; return [c[0] * n, c[1] * n, c[2] * n]; };
+  const pat = (c, x, y, z, m = 1) => {
+    if (!C2.patches) return c;
+    const a = pt9Noise(x * 13 * m + 7, y * 11 * m, z * 13 * m), b = pt9Noise(x * 14 * m, y * 12 * m + 9, z * 13 * m + 4);
+    return a > 0.57 ? L(C2.patches[0]) : b > 0.59 ? L(C2.patches[1]) : c;
+  };
+  const paint = (p, n) => {
+    let [x, y, z] = p;
+    y -= cu9;
+    const ax = Math.abs(x);
+    let c = pat(body, x, y, z);
+    if (st) c = mixL(c, st, pt9Sm(0.15, 0.55, Math.sin((nap ? Math.atan2(z + 0.02, x) * 9 : y * 88 + ax * 30) + pt9Noise(x * 20, y * 20, z * 20) * 2.2)) * pt9Sm(0.55, 0.05, n[2]) * 0.85);
+    const bib = nap ? 0 : pt9Sm(0.2, 0.65, n[2]) * pt9Sm(0.055, 0.03, ax) * pt9Sm(0.1, 0.15, y);
+    c = mixL(c, light, bib * (C2.tux ? 1 : C2.patches ? 0.6 : 0.7));
+    if ((C2.tux || C2.patches) && !nap) c = mixL(c, light, pt9Sm(0.075, 0.05, y) * pt9Sm(-0.02, 0.03, z));
+    if (C2.points) c = mixL(c, L(C2.points), nap ? 0 : pt9Sm(0.13, 0.05, y) * 0.9);
+    return shade(c, x, y, z);
+  };
+  /* the tail is its own colour: rings on a tabby, dark on a siamese */
+  const tailC = C2.points || (C2.patches ? C2.patches[1] : C2.body);
+  const face = (p, n) => {
+    const [x, y, z] = p, ax = Math.abs(x);
+    let c = pat(body, x + 3, y, z, 1.7);
+    if (st) c = mixL(c, st, Math.max(pt9Sm(0.2, 0.7, Math.sin(ax * 300 + 1.4)) * pt9Sm(0.018, 0.03, y), pt9Sm(0.2, 0.7, Math.sin(y * 210 + ax * 60)) * pt9Sm(0.04, 0.05, ax)) * 0.85);
+    if (C2.points) c = mixL(c, L(C2.points), pt9Sm(0.056, 0.03, Math.hypot(ax * 0.9, y + 0.01)) * pt9Sm(0, 0.03, z) * 0.9);
+    c = mixL(c, light, pt9Sm(0.004, -0.012, y + ax * 0.15) * pt9Sm(0.035, 0.05, z) * (C2.points ? 0 : C2.tux ? 1 : 0.8));
+    if (C2.tux) c = mixL(c, light, pt9Sm(0.007, 0.003, ax - 0.004) * pt9Sm(0.02, 0.03, z) * pt9Sm(0.03, 0.01, y));
+    return shade(c, x, y, z);
+  };
+  const cy = Math.cos(nap ? 0.9 : 0), sy = Math.sin(nap ? 0.9 : 0), H = nap ? [-0.035, 0.072 + cu9, 0.075] : [0, 0.375 + cu9, 0.045], tl = nap ? -0.12 : 0;
+  /* asleep, its head's turned to the side and laid down */
+  const tf = (p, d) => { const a = p[1] * Math.cos(tl) + p[0] * Math.sin(tl), x = p[0] * Math.cos(tl) - p[1] * Math.sin(tl), X = x * cy + p[2] * sy, Z = p[2] * cy - x * sy; return d ? [X, a, Z] : [X + H[0], a + H[1], Z + H[2]]; };
+  const U = (q) => { q[2] += cu9; if (q.length > 5) q[6] += cu9; return q; };
+  let Q2;
+  if (nap) Q2 = [[0, 0.085, 0.07, -0.05, [0.082, 0.075, 0.085]], [0, 0.05, 0.075, -0.09, 0.075, -0.03, 0.075, -0.1, 0.074], [1, -0.03, 0.075, -0.1, 0.074, -0.1, 0.065, -0.045, 0.064], [1, -0.1, 0.062, -0.04, 0.06, -0.08, 0.058, 0.03, 0.05], [12, 0.08, 0.04, 0.03, [0.05, 0.04, 0.05]], [8, -0.03, 0.028, 0.04, 0.026, 0.04, 0.024, 0.06, 0.024], [16, 0.14, 0.035, -0.06, 0.026, 0.15, 0.03, 0.03, 0.025], [17, 0.15, 0.03, 0.03, 0.025, 0.09, 0.026, 0.115, 0.024], [18, 0.09, 0.026, 0.115, 0.024, 0, 0.024, 0.145, 0.018]].map(U);
+  else {
+    Q2 = [[0, 0, 0.09, -0.085, [0.082, 0.088, 0.085]], [0, 0, 0.12, -0.07, 0.074, 0, 0.18, -0.03, 0.07], [1, 0, 0.2, -0.015, 0.066, 0, 0.26, 0.015, 0.058], [1, 0, 0.225, 0.03, [0.046, 0.055, 0.035]], [2, 0, 0.28, 0.02, 0.052, 0, 0.33, 0.035, 0.045], [3, 0, 0.35, 0.035, [0.04, 0.03, 0.035]]];
+    for (const s of [-1, 1]) Q2.push([s < 0 ? 12 : 13, s * 0.06, 0.07, -0.04, [0.038, 0.062, 0.07]], [s < 0 ? 14 : 15, s * 0.075, 0.018, -0.02, 0.02, s * 0.078, 0.017, 0.045, 0.02], [s < 0 ? 8 : 9, s * 0.038, 0.22, 0.03, 0.03, s * 0.038, 0.12, 0.05, 0.023], [s < 0 ? 10 : 11, s * 0.038, 0.12, 0.05, 0.023, s * 0.036, 0.03, 0.062, 0.0195], [s < 0 ? 10 : 11, s * 0.036, 0.018, 0.072, [0.021, 0.017, 0.026]]);
+    Q2.push([16, 0.02, 0.035, -0.14, 0.024, 0.11, 0.024, -0.1, 0.0215], [17, 0.11, 0.024, -0.1, 0.0215, 0.14, 0.022, -0.01, 0.021], [18, 0.14, 0.022, -0.01, 0.021, 0.11, 0.022, 0.085, 0.019]);
+    Q2 = Q2.map(U);
   }
-  t2 = new THREE55.CanvasTexture(c);
-  t2.colorSpace = THREE55.SRGBColorSpace;
-  t2.anisotropy = 4;
-  atlases.set(key2, t2);
-  return t2;
+  const tl9 = L(tailC), isT = nap ? (p) => p[0] > 0.115 && p[1] < cu9 + 0.062 && p[2] > -0.05 || p[2] > 0.098 && p[1] < cu9 + 0.05 : (p) => p[0] > 0.098 && p[1] < cu9 + 0.05 || p[2] < -0.135 && p[1] < cu9 + 0.055 && p[0] > 0.04;
+  A.skin(Q2, 0.03, lo ? 0.03 : 0.0165, (p, n) => {
+    if (!isT(p)) return paint(p, n);
+    let c = tl9;
+    if (st) c = mixL(body, st, pt9Sm(0.1, 0.5, Math.sin(Math.atan2(p[2] - 0.02, p[0] - 0.02) * 13)) * 0.85);
+    return shade(c, p[0], p[1], p[2]);
+  });
+  yield;
+  const HQ = [[3, 0, 0, 0, [0.0655, 0.056, 0.057]]];
+  for (const s of [-1, 1]) HQ.push([3, s * 0.03, -0.018, 0.018, [0.036, 0.031, 0.034]], [3, s * 0.0125, -0.021, 0.05, [0.0185, 0.0145, 0.0165]]);
+  A.skin(HQ, 0.018, lo ? 0.021 : 0.0112, face, tf);
+  yield;
+  const n = lo ? 6 : 10, m = lo ? 4 : 6, O2 = { tf, m, n }, ex = 0.0265, ey = 0.0065, ez = 0.0455, er = 0.0158;
+  A.egg(3, 0, -0.0105, 0.0655, [0.0072, 0.005, 0.005], C2.nose, { tf, m: 4, n: 6, sh: 0.4, pear: 0.35 });
+  A.egg(4, 0, -0.037, 0.043, [0.0165, 0.0095, 0.018], C2.points || C2.light, O2);
+  A.egg(5, 0, -0.0315, 0.048, [0.008, 0.0035, 0.012], "#e8808c", { tf, m: 4, n: 6, sh: 0.4 });
+  for (const s of [-1, 1]) {
+    const b = s < 0 ? 6 : 7;
+    A.prick(b, s * 0.036, 0.03, -0.004, 0.0265, 0.054, 0.22, C2.points || (C2.patches ? C2.patches[s < 0 ? 0 : 1] : C2.body), C2.earIn || (C2.points ? "#8a6a60" : mix(C2.light, "#f09aa8", 0.5)), { tf });
+    if (nap) {
+      if (!lo) A.tube(3, [-1, -0.5, 0, 0.5, 1].map((q) => [s * ex + q * 0.0135, ey - 0.004 - (1 - q * q) * 0.005, 0.0555 - Math.abs(s * ex + q * 0.0135) * 0.16, 0.0014]), "#1a1213", 4, { tf });
+      continue;
+    }
+    A.egg(3, s * ex, ey, ez, [er, er * 0.95, er * 0.72], C2.eyes, { ...O2, sh: 0.1 });
+    A.egg(3, s * ex * 1.03, ey, ez + er * 0.5, [er * 0.3, er * 0.68, er * 0.32], "#070506", { tf, m: 4, n: lo ? 5 : 8, sh: 0.1 });
+    if (!lo) A.egg(3, s * ex * 1.03 + 0.005, ey + 0.0055, ez + er * 0.68, [0.0028, 0.0028, 0.0016], "#ffffff", { tf, m: 3, n: 5, sh: 0.05 }), A.egg(19, s * ex, ey, ez, [er * 1.14, er * 1.1, er * 0.92], C2.points || C2.body, { tf, m: 5, n: 8 });
+  }
+  if (!lo) for (const s of [-1, 1]) for (const k of [-1, 0, 1]) A.tube(3, [[s * 0.02, -0.021 + k * 0.004, 0.058, 0.0008], [s * 0.052, -0.02 + k * 0.009, 0.06, 0.0007], [s * 0.084, -0.027 + k * 0.014, 0.052, 0.0004]], C2.body === "#f3f0ea" ? "#c9c4bc" : "#f4f0e8", 3, { tf });
+  if (!nap) {
+    const cc = { orange: "#2f7fd1", grey: "#c0392b", black: "#e06aa0", white: "#e06aa0", tux: "#c0392b", calico: "#2e9a57", siamese: "#7b4fd0", tortie: "#2ea3a0", cream: "#2f7fd1" }[coat] || "#c0392b";
+    A.ring(2, 0, 0.312 + cu9, 0.027, 0.051, 0.0068, cc, { rx: Math.PI / 2 - 0.2, n: lo ? 8 : 14, deep: 1.2 });
+    A.egg(2, 0, 0.293 + cu9, 0.08, [0.0085, 0.0085, 0.0085], "#e6c04a", { m: 4, n: 7, sh: 0.22 });
+    pt9Gear(A, tf, lo, { ex, ey, ez: ez + 0.002, r: 0.056, hy: 0.002, hz: -0.004 });
+    /* the ball of yarn, wound round and round */
+    A.egg(22, 0, 0.034 + cu9, 0.15, [0.034, 0.034, 0.034], (p, q, e) => L(Math.sin(e[0] * 11 + e[1] * 7) * Math.sin(e[2] * 9 - e[1] * 6) > 0 ? "#e0527a" : "#b93a60"), { m: lo ? 4 : 8, n: lo ? 6 : 12 });
+  }
+  /* what it sits on */
+  const cq = { orange: "#3d6f9e", grey: "#8c4a5a", black: "#c98a3a", white: "#5a7fa0", tux: "#8c3a3a", calico: "#4a7a5c", siamese: "#5a5a8c", tortie: "#3f7a78", cream: "#6a5a8c" }[coat] || "#3d6f9e";
+  A.egg(0, 0, cu9 * 0.36, 0, [0.16, cu9 * 0.78, 0.16], (p, q, e) => { const k = Math.abs(e[1]) < 0.22 ? 0.7 : 1, c = L(cq); return [c[0] * k, c[1] * k, c[2] * k]; }, { m: lo ? 5 : 8, n: lo ? 8 : 16, sh: 0.9 });
+  for (let i = A.J.length / 4 - (lo ? 6 * 8 : 9 * 16), e = A.J.length / 4; i < e; i++) A.J[i * 4] = 23;
+  const h = (x, y, z) => tf([x, y, z]), y = (a, b, c) => [a, b + cu9, c];
+  return A.done(nap ? [y(0.05, 0.03, -0.06), y(-0.05, 0.03, -0.06), y(-0.08, 0.05, 0), h(0, -0.03, -0.02), h(0, -0.03, 0.02), h(0, -0.03, 0.02), h(-0.036, 0.03, 0), h(0.036, 0.03, 0), y(0, 0.03, 0.03), y(0, 0.03, 0.03), y(0, 0, 0), y(0, 0, 0), y(0.08, 0.03, 0), y(0.08, 0.03, 0), y(0, 0, 0), y(0, 0, 0), y(0.14, 0.03, -0.06), y(0.15, 0.03, 0.03), y(0.09, 0.026, 0.115), h(0, 0, 0), h(0, 0, 0), h(0, 0, 0), y(0, 0, 0)] : [y(0, 0.08, -0.08), y(0, 0.19, -0.02), y(0, 0.275, 0.02), h(0, -0.035, -0.01), h(0, -0.03, 0.02), h(0, -0.03, 0.025), h(-0.036, 0.03, -0.004), h(0.036, 0.03, -0.004), y(-0.038, 0.225, 0.025), y(0.038, 0.225, 0.025), y(-0.038, 0.12, 0.048), y(0.038, 0.12, 0.048), y(-0.055, 0.08, -0.05), y(0.055, 0.08, -0.05), y(-0.07, 0.03, -0.02), y(0.07, 0.03, -0.02), y(0.02, 0.035, -0.13), y(0.11, 0.024, -0.1), y(0.14, 0.022, -0.01), h(0, 0.004, 0), h(0, 0, 0), h(0, 0, 0), y(0, 0.034, 0.15)], 1.28);
+}
+/* a shape, or the nearest thing there is to it so far (null: nothing yet). Shapes are made a bit at a time, one bit a frame at the most, the light one first */
+function pt9Geo(cat2, coat, lo, nap) {
+  const key2 = (l) => (cat2 ? "c" : "d") + coat + (l ? 1 : 0) + (nap ? 1 : 0), k = key2(lo), G4 = PT9.geo, g = G4.get(k), g2 = g || G4.get(key2(!lo)) || null;
+  if (g) return g;
+  if (!PT9.job) {
+    const l = lo || !g2;
+    PT9.job = { k: key2(l), it: cat2 ? pt9Cat(coat, l, nap) : pt9Dog(coat, l) };
+  }
+  const now = performance.now();
+  if (now - (PT9.at || 0) < 7) return g2;
+  PT9.at = now;
+  const J3 = PT9.job, q = J3.it.next();
+  if (q.done) G4.set(J3.k, q.value), PT9.job = null;
+  return G4.get(k) || g2;
+}
+/* one animal: its mesh, and where each bone is now and where it's heading. Each bone has a turn (x, y, z), a shift (x, y, z) and a size */
+var Pet9 = class {
+  constructor(cat2, coat, g) {
+    this.now = new Float32Array(24 * 7);
+    this.to = new Float32Array(24 * 7);
+    this.key = "";
+    this.t = Math.random() * 9;
+    this.dt = 0;
+    this.W = new Float32Array(24 * 12);
+    const B2 = [], I3 = [];
+    for (let i = 0; i < 24; i++) B2.push(new THREE55.Bone()), I3.push(new THREE55.Matrix4());
+    const sk = this.sk = new THREE55.Skeleton(B2, I3), m = this.m = new THREE55.SkinnedMesh(g, fuseSkinMat());
+    m.name = "pet3d";
+    m.bindMode = "detached";
+    m.bind(sk, new THREE55.Matrix4());
+    m.boundingSphere = g.boundingSphere;
+    m.boundingBox = g.boundingBox;
+    m.castShadow = false;
+    m.receiveShadow = false;
+    m.raycast = () => {
+    };
+    /* only asked for when it's about to be drawn */
+    sk.update = () => {
+      if (this.dt <= 0) return;
+      const far = this.dist > 30;
+      if (far && (this.sk9 = (this.sk9 || 0) + 1) % 3) return;
+      this.pose(Math.min(0.1, this.dt));
+      this.dt = 0;
+      if (sk.boneTexture) sk.boneTexture.needsUpdate = true;
+    };
+    for (let i = 0; i < 24; i++) this.now[i * 7 + 6] = 1;
+  }
+  set(cat2, coat, lo, nap) {
+    const k = (cat2 ? "c" : "d") + coat + lo + nap;
+    if (k === this.key) return;
+    const g = pt9Geo(cat2, coat, lo, nap);
+    /* still being made: stay as it is a moment longer */
+    if (!g) return;
+    this.m.geometry = g;
+    if (g === PT9.geo.get((cat2 ? "c" : "d") + coat + (lo ? 1 : 0) + (nap ? 1 : 0))) this.key = k;
+    this.cat = cat2, this.napped = nap, this.up = !cat2 && /husky|shepherd|corgi|collie/.test(coat), this.curl = coat === "pug";
+  }
+  /* the settings for a bone: turns, then (if given) shifts and size */
+  b(i, rx, ry = 0, rz = 0, s = 1, x = 0, y = 0, z = 0) {
+    const T4 = this.to, o = i * 7;
+    T4[o] = rx, T4[o + 1] = ry, T4[o + 2] = rz, T4[o + 3] = x, T4[o + 4] = y, T4[o + 5] = z, T4[o + 6] = s;
+  }
+  pose(dt) {
+    const N3 = this.now, T4 = this.to, P = this.m.geometry.userData.piv, W3 = this.W, M2 = this.sk.boneMatrices, q = this.quick || 9;
+    if (this.act) this.act(this.t);
+    for (let i = 0; i < 23; i++) {
+      const k = 1 - Math.exp(-dt * (i === 4 || i === 5 || i === 19 ? 22 : i === 6 || i === 7 || i > 15 && i < 19 ? 14 : q)), o = i * 7;
+      for (let j = 0; j < 7; j++) N3[o + j] += (T4[o + j] - N3[o + j]) * k;
+    }
+    for (let i = 0; i < 24; i++) {
+      const o = i * 7, w2 = i * 12, a = i * 16, par = i < 23 ? PT9_PAR[i] : -1, s = i < 23 ? N3[o + 6] : 1;
+      const cx = Math.cos(N3[o]), sx = Math.sin(N3[o]), cy = Math.cos(N3[o + 1]), sy = Math.sin(N3[o + 1]), cz = Math.cos(N3[o + 2]), sz = Math.sin(N3[o + 2]);
+      /* Ry * Rx * Rz */
+      const r = PT9_R;
+      r[0] = (cy * cz + sy * sx * sz) * s, r[1] = (-cy * sz + sy * sx * cz) * s, r[2] = sy * cx * s, r[3] = cx * sz * s, r[4] = cx * cz * s, r[5] = -sx * s, r[6] = (-sy * cz + cy * sx * sz) * s, r[7] = (sy * sz + cy * sx * cz) * s, r[8] = cy * cx * s;
+      const p = i < 23 ? P[i] : PT9_0, pp = par < 0 ? PT9_0 : P[par], tx = p[0] - pp[0] + N3[o + 3], ty = p[1] - pp[1] + N3[o + 4], tz = p[2] - pp[2] + N3[o + 5];
+      if (par < 0) for (let k = 0; k < 3; k++) W3[w2 + k * 4] = r[k * 3], W3[w2 + k * 4 + 1] = r[k * 3 + 1], W3[w2 + k * 4 + 2] = r[k * 3 + 2], W3[w2 + k * 4 + 3] = k === 0 ? tx : k === 1 ? ty : tz;
+      else {
+        const u = par * 12;
+        for (let k = 0; k < 3; k++) {
+          const A = W3[u + k * 4], B2 = W3[u + k * 4 + 1], C2 = W3[u + k * 4 + 2];
+          for (let j = 0; j < 3; j++) W3[w2 + k * 4 + j] = A * r[j] + B2 * r[3 + j] + C2 * r[6 + j];
+          W3[w2 + k * 4 + 3] = A * tx + B2 * ty + C2 * tz + W3[u + k * 4 + 3];
+        }
+      }
+      for (let k = 0; k < 3; k++) {
+        const A = W3[w2 + k * 4], B2 = W3[w2 + k * 4 + 1], C2 = W3[w2 + k * 4 + 2];
+        M2[a + k] = A, M2[a + 4 + k] = B2, M2[a + 8 + k] = C2, M2[a + 12 + k] = W3[w2 + k * 4 + 3] - A * p[0] - B2 * p[1] - C2 * p[2];
+      }
+      M2[a + 3] = M2[a + 7] = M2[a + 11] = 0;
+      M2[a + 15] = 1;
+    }
+  }
+  free() {
+    this.sk.dispose();
+  }
+};
+var PT9_R = new Float32Array(9);
+var PT9_0 = [0, 0, 0];
+/* how a dog sits, looks about, pants, barks and hangs out of the window. s: { side, out, speed, bark, gear, lean, nod, idle } */
+function pt9DogAct(P, s, t2) {
+  const S4 = Math.sin, sd = s.side, o = s.out, sp2 = s.speed, still = sp2 < 0.8, br = S4(t2 * (still ? 9 : 5)), wind = Math.min(1, sp2 / 24) * o, fl = S4(t2 * (17 + sp2 * 0.35)), fl2 = S4(t2 * (21 + sp2 * 0.4) + 1.3), bk = s.bark > 0 ? Math.max(0, S4(t2 * 15)) : 0;
+  /* every few seconds it finds something new to look at */
+  if (t2 > (P.lookT || 0)) P.lookT = t2 + 1.6 + Math.random() * 3.6, P.lk = still && Math.random() < 0.62 ? -sd * 0.85 : (Math.random() - 0.5) * 1.5, P.lp = (Math.random() - 0.4) * 0.3, P.tl = still && Math.random() < 0.35 ? (Math.random() < 0.5 ? -0.38 : 0.38) : 0;
+  const lk = s.bark > 0 ? 0 : P.lk || 0, pant = still || o > 0.5 ? 1 : 0.35, ln = s.lean, nod = s.nod, i = 1 - o;
+  P.b(0, 0.04 + nod * 0.1 + o * 0.1, sd * 0.25 * o, -ln * 0.16 - sd * 0.32 * o, 1 + br * 0.006);
+  P.b(1, nod * 0.14 + 0.02 * br * i + o * 0.16, lk * 0.12 * i + sd * 0.1 * o, -ln * 0.14 - sd * 0.3 * o, 1 + br * 0.012);
+  P.b(2, nod * 0.2 - bk * 0.16 + o * 0.3, lk * 0.3 * i, -ln * 0.05 - sd * 0.42 * o);
+  P.b(3, (P.lp || 0) * i - bk * 0.3 - nod * 0.2 - o * 0.78 + S4(t2 * 1.7) * 0.03, lk * 0.62 * i + o * (sd * 0.12 + S4(t2 * 0.7) * 0.16), ln * 0.24 + (P.tl || 0) * i + sd * 0.72 * o + S4(t2 * 1.1) * 0.03);
+  P.b(4, s.bark > 0 ? 0.12 + bk * 0.55 : pant * (0.2 + 0.05 * br) + o * 0.12);
+  P.b(5, s.bark > 0 ? 0.1 : 0.16 * pant + o * 0.3 + br * 0.08, o * (-sd * 0.35 + fl * 0.3 * wind), o * fl2 * 0.3 * wind, s.bark > 0 ? 0.85 : 0.8 + 0.3 * pant + 0.3 * o, 0, -0.004 * pant - 0.01 * o, 0.022 * pant * i + 0.036 * o);
+  for (const [k, e] of [[6, -1], [7, 1]]) P.up ? P.b(k, -0.55 * wind + fl * 0.08 * wind - bk * 0.2 + (still ? 0 : -0.06), e * 0.1 * wind, -e * (0.05 + 0.12 * wind) + (e < 0 ? S4(t2 * 0.9) > 0.93 : S4(t2 * 0.9 + 2) > 0.93) * 0.25) : P.b(k, wind * (1.15 + fl * 0.35 * (e < 0 ? 1 : 0.8)) + bk * 0.25, 0, e * (0.1 * i + wind * (0.45 + fl2 * 0.3) + bk * 0.35) + ln * 0.12);
+  P.b(8, -0.1 * nod - o * 0.5, 0, ln * 0.12 + sd * 0.45 * o), P.b(9, -0.1 * nod - o * 0.5, 0, ln * 0.12 + sd * 0.45 * o);
+  P.b(10, o * 0.35), P.b(11, o * 0.35);
+  for (let k = 12; k < 16; k++) P.b(k, 0);
+  const wag = still || s.bark > 0 ? S4(t2 * 13) * 0.5 : S4(t2 * 5) * 0.14 + o * S4(t2 * 15) * 0.4;
+  P.curl ? (P.b(16, wag * 0.4, wag * 0.5), P.b(17, 0), P.b(18, 0)) : (P.b(16, -0.12 - Math.abs(wag) * 0.2, wag * 0.55), P.b(17, -0.05, wag * 0.6), P.b(18, -0.05, wag * 0.7));
+  /* a blink */
+  P.b(19, 0, 0, 0, t2 % 3.7 < 0.13 || t2 % 9.1 < 0.12 ? 1 : 0.76);
+  P.b(20, 0, 0, 0, s.gear === 1 ? 1 : 0), P.b(21, 0, 0, 0, s.gear === 2 ? 1 : 0), P.b(22, 0, 0, 0, 0);
+}
+/* s: { mood, side, speed, bark, gear, lean, nod } */
+function pt9CatAct(P, s, t2) {
+  const S4 = Math.sin, ln = s.lean, nod = s.nod, sd = s.side, me = s.bark > 0 ? 1 : 0;
+  if (P.napped) {
+    const b = 1 + S4(t2 * 1.5) * 0.022, tw = t2 % 7 < 0.5 ? S4(t2 * 24) * 0.25 : 0;
+    P.b(0, 0, 0, -ln * 0.04, b), P.b(1, 0, 0, 0, b), P.b(2, 0), P.b(3, 0, 0, 0, 1 / b), P.b(4, 0), P.b(5, 0, 0, 0, 0);
+    P.b(6, 0, 0, tw), P.b(7, 0, 0, t2 % 11 < 0.4 ? S4(t2 * 26) * 0.22 : 0);
+    for (let k = 8; k < 19; k++) P.b(k, 0);
+    P.b(18, 0, S4(t2 * 0.8) * 0.12 + (t2 % 9 < 0.6 ? 0.3 : 0)), P.b(17, 0, S4(t2 * 0.8) * 0.05);
+    for (let k = 19; k < 23; k++) P.b(k, 0, 0, 0, 0);
+    return;
+  }
+  const play = s.mood === "play";
+  if (t2 > (P.lookT || 0)) P.lookT = t2 + 2 + Math.random() * 4.5, P.lk = Math.random() < 0.4 ? sd * 0.95 : Math.random() < 0.4 ? -sd * 0.75 : (Math.random() - 0.5) * 1.2, P.lp = (Math.random() - 0.45) * 0.3;
+  const bat = play ? S4(t2 * 7) : 0, lk = play ? bat * 0.18 : me ? 0 : P.lk || 0, br = S4(t2 * 2.4), fk = Math.pow(Math.max(0, S4(t2 * 1.3)), 6);
+  P.b(0, nod * 0.08 + (play ? 0.12 : 0), 0, -ln * 0.1, 1 + br * 0.006);
+  P.b(1, nod * 0.12 + (play ? 0.2 : 0), lk * 0.12, -ln * 0.1, 1 + br * 0.01);
+  P.b(2, nod * 0.12 + (play ? 0.1 : 0) - me * 0.12, lk * 0.35, -ln * 0.05);
+  P.b(3, play ? 0.42 : (P.lp || 0) - me * 0.28 - nod * 0.15, lk * 0.62, ln * 0.18 + (play ? bat * 0.12 : 0));
+  P.b(4, me ? 0.2 + 0.4 * Math.max(0, S4(s.bark * Math.PI)) : 0);
+  P.b(5, 0, 0, 0, me ? 1 : 0.5);
+  const back = me ? -0.12 : play ? 0.12 : 0;
+  P.b(6, back, 0, 0.05 + (t2 % 6.3 < 0.25 ? 0.3 : 0)), P.b(7, back, 0, -0.05 - (t2 % 8.7 < 0.25 ? 0.3 : 0));
+  /* batting the yarn, one paw then the other */
+  P.b(8, play ? -0.55 * Math.max(0, bat) - 0.15 : 0, play ? 0.2 : 0, 0), P.b(9, play ? -0.55 * Math.max(0, -bat) - 0.15 : 0, play ? -0.2 : 0, 0);
+  P.b(10, play ? -0.45 * Math.max(0, bat) : 0), P.b(11, play ? -0.45 * Math.max(0, -bat) : 0);
+  for (let k = 12; k < 16; k++) P.b(k, 0);
+  P.b(16, 0, S4(t2 * 1.1) * 0.08), P.b(17, 0, S4(t2 * 1.3) * 0.16 + fk * 0.2), P.b(18, -0.5 * fk, S4(t2 * 1.7) * 0.3 + fk * 0.5 + (play ? S4(t2 * 9) * 0.3 : 0));
+  P.b(19, 0, 0, 0, t2 % 5.3 < 0.14 || !play && t2 % 17 < 1.1 ? 1 : 0.76);
+  P.b(20, 0, 0, 0, s.gear === 1 ? 1 : 0), P.b(21, 0, 0, 0, s.gear === 2 ? 1 : 0);
+  P.b(22, bat * 0.9, 0, -bat * 1.2, play ? 1 : 0, bat * 0.045, 0, Math.abs(bat) * 0.012);
 }
 var MEOW = null;
 function meowTex() {
@@ -112879,15 +112541,8 @@ var Companion = class {
   constructor() {
     this.g = new THREE55.Group();
     this.g.name = "companion";
-    this.mat = new THREE55.SpriteMaterial({ map: atlas("golden").clone(), alphaTest: 0.3, transparent: true, depthWrite: true, fog: true });
-    this.mat.map.repeat.set(1 / FRAMES3, 1 / GEARS);
-    this.mat.map.needsUpdate = true;
-    this.coat = "golden";
-    this.coatKey = "golden";
-    this.nf = FRAMES3;
-    this.dog = new THREE55.Sprite(this.mat);
-    this.dog.center.set(0.5, 0);
-    this.g.add(this.dog);
+    this.g.userData.cockpit = true;
+    this.pet = null;
     this.woof = new THREE55.Sprite(new THREE55.SpriteMaterial({ map: woofTex(), transparent: true, depthTest: false, depthWrite: false }));
     this.woof.scale.set(0.6, 0.3, 1);
     this.woof.visible = false;
@@ -112902,10 +112557,9 @@ var Companion = class {
     this.barkCd = 0;
     this.blockT = 0;
     this.out = 0;
-    this.flip = false;
+    this.st = { side: -1, out: 0, speed: 0, bark: 0, gear: 0, lean: 0, nod: 0, mood: "sit", nap: false };
     this._v = new THREE55.Vector3();
     this._f = new THREE55.Vector3();
-    this._r = new THREE55.Vector3();
     this._q = new THREE55.Quaternion();
   }
   // the car's half-width and window line (the top of the doors), measured once per car body
@@ -112948,20 +112602,8 @@ var Companion = class {
   }
   dispose() {
     if (this.g.parent) this.g.parent.remove(this.g);
-    this.mat.map.dispose();
-    this.mat.dispose();
-  }
-  setCoat(coat, cat2 = false) {
-    const key2 = (cat2 ? "cat:" : "") + coat;
-    if (key2 === this.coatKey) return;
-    if (cat2 ? !CATS[coat] : !COATS[coat]) return;
-    this.coatKey = key2;
-    this.coat = coat;
-    this.nf = cat2 ? CAT_FRAMES : FRAMES3;
-    this.mat.map.dispose();
-    this.mat.map = (cat2 ? catAtlas(coat) : atlas(coat)).clone();
-    this.mat.map.needsUpdate = true;
-    this.mat.needsUpdate = true;
+    if (this.pet) this.pet.free();
+    this.woof.material.dispose();
   }
   _model(a) {
     const key2 = a && a.data ? a.h : "";
@@ -113000,14 +112642,10 @@ var Companion = class {
     let ev = null;
     const [ex, ey, ez] = ctx.eye, side = ex >= 0 ? 1 : -1, sp2 = Math.abs(ctx.speed || 0);
     if (ctx.kind === "cat") return this.catUpdate(dt, ctx);
-    if (this.woof.material.map !== woofTex()) {
-      this.woof.material.map = woofTex();
-      this.woof.material.needsUpdate = true;
-    }
     const isDog = ctx.kind === "dog";
-    this.dog.visible = isDog;
     this.modelG.visible = !isDog;
     if (!isDog) {
+      if (this.pet) this.pet.m.visible = false;
       this._model(ctx.model);
       this.woof.visible = false;
       const m = ctx.model && ctx.model.m || {};
@@ -113016,33 +112654,10 @@ var Companion = class {
       this.modelG.scale.setScalar(m.s || 1);
       return null;
     }
-    this.setCoat(ctx.coat || "golden", false);
-    mesh.getWorldQuaternion(this._q);
-    this._f.set(0, 0, 1).applyQuaternion(this._q);
-    mesh.getWorldPosition(this._v);
-    const cam = ctx.cam;
-    if (cam) {
-      const dx = cam.position.x - this._v.x, dz = cam.position.z - this._v.z, dl = hyp2(dx, dz) || 1, b = (dx * this._f.x + dz * this._f.z) / dl;
-      if (b < -0.25) this.behind = true;
-      else if (b > 0.25) this.behind = false;
-      this._r.set(1, 0, 0).applyQuaternion(cam.quaternion);
-      const r = this._f.x * this._r.x + this._f.z * this._r.z;
-      if (r > 0.35) this.faceRight = true;
-      else if (r < -0.35) this.faceRight = false;
-      {
-        const ox = this._q ? new THREE55.Vector3(side, 0, 0).applyQuaternion(this._q) : null;
-        if (ox) this.outRight = ox.x * this._r.x + ox.z * this._r.z >= 0;
-      }
-      const rear = b < -0.55 && Math.abs(r) < 0.55;
-      if (rear !== !!this.rear) {
-        this.rearT = (this.rearT || 0) + dt;
-        if (this.rearT > 0.3) {
-          this.rear = rear;
-          this.rearT = 0;
-        }
-      } else this.rearT = 0;
+    if (this.woof.material.map !== woofTex()) {
+      this.woof.material.map = woofTex();
+      this.woof.material.needsUpdate = true;
     }
-    const behind = !!this.behind, faceRight = this.faceRight !== false;
     this.barkCd -= dt;
     this.barkT -= dt;
     if (ctx.blocked > 1 && this.barkCd <= 0) {
@@ -113050,7 +112665,7 @@ var Companion = class {
       this.barkT = 0.9;
       ev = "bark";
     }
-    const barking = this.barkT > 0, gearRow = ctx.under ? 1 : ctx.air ? 2 : 0;
+    const barking = this.barkT > 0;
     this.holdT = Math.max(0, (this.holdT || 0) - dt);
     if (this.holdT <= 0) {
       const fast = this.fast ? sp2 > 9.5 : sp2 > 14;
@@ -113059,65 +112674,68 @@ var Companion = class {
         this.holdT = 1.5;
       }
     }
-    const wantOut = !ctx.under && !ctx.ckpt && (this.fast || barking && sp2 > 0.5 && !behind);
-    this.out += ((wantOut ? 1 : 0) - this.out) * Math.min(1, dt * 5);
-    let f, h;
-    if (this.out > 0.5) {
-      const flapF = Math.floor(this.t * (4 + sp2 * 0.15)) % 2;
-      if (this.rear) {
-        f = flapF ? 8 : 7;
-        this.flip = !this.outRight;
-      } else {
-        f = barking ? 5 : flapF ? 4 : 3;
-        this.flip = !faceRight;
-      }
-      h = 0.66;
-    } else if (barking) {
-      f = behind ? 2 : 6;
-      h = 0.86;
-      this.flip = false;
-    } else if (sp2 < 0.8) {
-      f = behind ? 2 : 1;
-      h = 0.86;
-      this.flip = false;
-    } else {
-      f = behind ? 2 : 0;
-      h = 0.86;
-      this.flip = false;
-    }
-    const o = this.out > 0.5 ? 1 : 0, bob = o ? Math.sin(this.t * 9) * 0.01 : sp2 < 0.8 ? Math.sin(this.t * 6) * 6e-3 : 0;
-    if (o) {
-      const D = this._dims(mesh, ey), sway = Math.sin(this.t * 2.3) * 0.015;
-      this.dog.position.set(side * Math.min(D.hw, Math.abs(ex) + 0.4), D.belt - h * (128 - 92) / 128 + bob, ez + 0.12 + sway);
-    } else this.dog.position.set(ex, ey - 0.52 + bob, ez + 0.05);
-    this.dog.scale.set(h, h, 1);
-    const fw = 1 / this.nf, fr2 = 1 / GEARS;
-    this.mat.map.repeat.set(this.flip ? -fw : fw, fr2);
-    this.mat.map.offset.set(this.flip ? (f + 1) * fw : f * fw, 1 - (gearRow + 1) * fr2);
-    this.woof.visible = barking;
-    if (barking) this.woof.position.set(this.dog.position.x + side * 0.25, this.dog.position.y + h + 0.12, this.dog.position.z);
+    this.out += ((!ctx.under && (this.fast || barking && sp2 > 0.5) ? 1 : 0) - this.out) * Math.min(1, dt * 4);
+    const P = this.body(dt, ctx, false, ctx.coat || "golden", sp2, side);
+    if (P) {
+      const D = this._dims(mesh, ey), s = P.m.geometry.userData.s, o = this.out * this.out * (3 - 2 * this.out), S2 = this.st;
+      S2.out = o;
+      /* sat on the seat; out of the window, up against the door with its chin over the sill */
+      const Y = Math.max(ey - 0.72, ey - 0.13 - 0.668 * s), X = Math.max(Math.abs(ex), Math.min(D.hw, Math.abs(ex) + 0.4) + 0.05 - 0.325 * s);
+      P.m.position.set(side * (Math.abs(ex) + (X - Math.abs(ex)) * o), Y + Math.max(0, D.belt - 0.4 * s - Y) * o, ez + 0.05 + 0.06 * o);
+      if (this.woof.visible = barking) this.woof.position.set(P.m.position.x + side * (0.12 + 0.3 * o), P.m.position.y + 0.98 * s, P.m.position.z + 0.1);
+    } else this.woof.visible = false;
     return ev;
+  }
+  /* the animal itself: made the first time it's wanted, put away when it's too far off to see */
+  body(dt, ctx, cat2, coat, sp2, side) {
+    const mesh = ctx.mesh, cam = ctx.cam, S2 = this.st;
+    if (cat2 ? !CATS[coat] : !COATS[coat]) coat = cat2 ? "orange" : "golden";
+    mesh.getWorldQuaternion(this._q);
+    this._f.set(0, 0, 1).applyQuaternion(this._q);
+    let d = 5;
+    if (cam) {
+      mesh.getWorldPosition(this._v);
+      d = hyp3(cam.position.x - this._v.x, cam.position.y - this._v.y, cam.position.z - this._v.z);
+    }
+    /* how hard the car's turning and braking, so it sways with it */
+    const yaw = Math.atan2(this._f.x, this._f.z), dy = this.yaw === undefined || dt <= 0 ? 0 : Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) / dt, dv = this.spd === undefined || dt <= 0 ? 0 : (sp2 - this.spd) / dt, lim = (v) => Math.max(-1, Math.min(1, v)), k = Math.min(1, dt * 4);
+    this.yaw = yaw;
+    this.spd = sp2;
+    S2.lean += (lim(-dy * sp2 / 9) - S2.lean) * k;
+    S2.nod += (lim(-dv / 9) - S2.nod) * k;
+    S2.side = side;
+    S2.speed = sp2;
+    S2.bark = Math.max(0, this.barkT);
+    S2.gear = ctx.under ? 1 : ctx.air ? 2 : 0;
+    let P = this.pet;
+    if (d > PT9.gone * (P && P.m.visible ? 1.05 : 1)) {
+      if (P) P.m.visible = false;
+      return null;
+    }
+    if (!P) {
+      const g = pt9Geo(cat2, coat, true, false);
+      if (!g) return null;
+      P = this.pet = new Pet9(cat2, coat, g);
+      P.act = (t2) => P.cat ? pt9CatAct(P, S2, t2) : pt9DogAct(P, S2, t2);
+      this.g.add(P.m);
+    }
+    this.lo = d > PT9.far * (this.lo ? 1 : 1.15);
+    P.set(cat2, coat, this.lo, S2.nap && cat2);
+    P.m.visible = true;
+    P.t += dt;
+    P.dt += dt;
+    P.dist = d;
+    return P;
   }
   // the cat: sits, flicks its tail, naps, plays with its yarn, meows at people in the way. Never leans out of the window.
   catUpdate(dt, ctx) {
-    const mesh = ctx.mesh, [ex, ey, ez] = ctx.eye, side = ex >= 0 ? 1 : -1, sp2 = Math.abs(ctx.speed || 0);
+    const [ex, ey, ez] = ctx.eye, side = ex >= 0 ? 1 : -1, sp2 = Math.abs(ctx.speed || 0), S2 = this.st;
     let ev = null;
-    this.dog.visible = true;
     this.modelG.visible = false;
     this.out = 0;
-    this.setCoat(ctx.coat || "orange", true);
     if (this.woof.material.map !== meowTex()) {
       this.woof.material.map = meowTex();
       this.woof.material.needsUpdate = true;
-    }
-    const cam = ctx.cam;
-    if (cam) {
-      mesh.getWorldQuaternion(this._q);
-      this._f.set(0, 0, 1).applyQuaternion(this._q);
-      mesh.getWorldPosition(this._v);
-      const dx = cam.position.x - this._v.x, dz = cam.position.z - this._v.z, dl = hyp2(dx, dz) || 1, b = (dx * this._f.x + dz * this._f.z) / dl;
-      if (b < -0.25) this.behind = true;
-      else if (b > 0.25) this.behind = false;
     }
     this.mood = this.mood || "sit";
     this.moodT = (this.moodT ?? 4 + Math.random() * 8) - dt;
@@ -113151,21 +112769,19 @@ var Companion = class {
         this.moodT = 6;
       }
     }
-    const meowing = this.barkT > 0, gearRow = ctx.under ? 1 : ctx.air ? 2 : 0;
-    let f;
-    if (meowing) f = this.behind ? 2 : 7;
-    else if (this.mood === "sleep") f = 3 + (Math.sin(this.t * 1.6) > 0 ? 1 : 0);
-    else if (this.mood === "play") f = Math.floor(this.t * 3.2) % 2 ? 5 : 6;
-    else f = this.behind ? 2 : this.t % 5 < 0.45 ? 1 : 0;
-    const h = 0.7, bob = this.mood === "play" ? Math.abs(Math.sin(this.t * 6.4)) * 0.01 : 0;
-    this.flip = this.mood === "play" && side < 0;
-    this.dog.position.set(ex, ey - 0.52 + bob, ez + 0.05);
-    this.dog.scale.set(h, h, 1);
-    const fw = 1 / CAT_FRAMES, fr2 = 1 / GEARS;
-    this.mat.map.repeat.set(this.flip ? -fw : fw, fr2);
-    this.mat.map.offset.set(this.flip ? (f + 1) * fw : f * fw, 1 - (gearRow + 1) * fr2);
-    this.woof.visible = meowing;
-    if (meowing) this.woof.position.set(this.dog.position.x + side * 0.22, this.dog.position.y + h + 0.06, this.dog.position.z);
+    const meowing = this.barkT > 0, nap = this.mood === "sleep" && !ctx.under && !ctx.air;
+    /* settling down, or getting up: a quick crouch, and the change is made at the bottom of it */
+    this.sq = Math.max(0, (this.sq || 0) - dt * 4);
+    if (nap !== !!this.napTo) this.napTo = nap, this.sq = 1;
+    if (this.sq < 0.5) S2.nap = !!this.napTo;
+    S2.mood = this.mood;
+    S2.out = 0;
+    const P = this.body(dt, ctx, true, ctx.coat || "orange", sp2, side);
+    if (P) {
+      P.m.position.set(ex, ey - 0.71, ez + 0.05);
+      P.m.scale.set(1, 1 - 0.38 * Math.sin(this.sq * Math.PI), 1);
+      if (this.woof.visible = meowing) this.woof.position.set(ex + side * 0.12, P.m.position.y + 0.78, ez + 0.1);
+    } else this.woof.visible = false;
     return ev;
   }
 };
@@ -113932,7 +113548,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.31e";
+var GAME_VER = "2026.12.31g";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -113954,7 +113570,7 @@ var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev || LITE9 > 0;
 BS("1 settings & progress");
-var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, relief9: true, wetRoads: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, relief9: true, hdri: true, noise32: true, sss: true, rim: true, decals: true, treeWind: true, gerst: true, tone: "aces", expo: 1, grade: 1, glow: 1, wetRoads: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -114364,6 +113980,427 @@ scene.add(hemi);
 var sun = new THREE76.DirectionalLight("#fff", 1.6);
 sun.castShadow = true;
 scene.add(sun, sun.target);
+/* ---------- sky light. The sky's own colours, all the way round, light everything under it: warm on the side the sun's setting, blue on the other, and the
+   ground's colour coming back up. It's what an HDRI does, except this one is the real sky over your head and changes with it. The picture of the sky is
+   boiled down to nine colours (spherical harmonics), so every dot on the screen gets it for next to nothing ---------- */
+var SKY32 = { sh: null, key: "", full: 0, dirs: null, on: false };
+try {
+  if (!FX32.bad) {
+    FX32.probe = new THREE76.LightProbe(new THREE76.SphericalHarmonics3(), 1);
+    scene.add(FX32.probe);
+  }
+} catch (e) {
+  console.warn("[light] no sky light:", e);
+}
+/* the colour of the sky in one direction: the main strokes of what SKY_BAKE paints */
+function skyRad32(x, y, z, o, q) {
+  const { T: T4, B: B2, C: C2, s, sy, dark, clear } = o, h = Math.max(y, 0), day = 1 - dark, hl = hyp2(x, z) || 1, sl = hyp2(s.x, s.z) || 1, ca = (x * s.x + z * s.z) / (hl * sl), mu = Math.max(0, x * s.x + y * s.y + z * s.z);
+  const sm = (a, b, v) => {
+    const t2 = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t2 * t2 * (3 - 2 * t2);
+  };
+  const sunUp = sm(-0.22, 0.04, sy), set = Math.exp(-(((sy - 0.03) / 0.17) ** 2)) * clear, tw = ca * 0.5 + 0.5, k = (1 - h) ** 2.6, a = Math.sqrt(h), side = 0.1 + 0.9 * tw ** 2.4, e = set * side * (1 - sm(0.4, 0.86, a)) * 0.72 * (0.38 + 0.62 * sm(-0.2, 0.06, sy));
+  const glow = (mu ** 5 * 0.15 + mu ** 2 * 0.04 * (1 - h)) * sunUp * clear * (1 - 0.7 * dark), ember = [1, 0.5, 0.2];
+  for (let i = 0; i < 3; i++) {
+    let c = T4[i] + (B2[i] - T4[i]) * k;
+    c += (B2[i] * 0.16 + 0.02) * (1 - h) ** 9 * day + C2[i] * glow;
+    q[i] = c + (ember[i] - c) * e;
+  }
+  return q;
+}
+function skyLight32() {
+  const P = FX32.probe, H3 = SKY32;
+  H3.full = hemi.intensity;
+  if (!P) return;
+  const on = S.hdri !== false && !FX32.bad;
+  if (!on) {
+    if (H3.on) {
+      H3.on = false;
+      H3.key = "";
+      for (const c of P.sh.coefficients) c.set(0, 0, 0);
+    }
+    return;
+  }
+  H3.on = true;
+  const U3 = skyMat.uniforms, a = U3.top.value, b = U3.bottom.value, c = U3.sunCol.value, d = U3.sunDir.value, l = d.length() || 1, G4 = hemi.groundColor, K4 = hemi.color, I3 = hemi.intensity;
+  const key2 = [a.r, a.g, a.b, b.r, b.g, b.b, c.r, c.g, c.b, d.x / l, d.y / l, d.z / l, G4.r, G4.g, G4.b, K4.r, K4.g, K4.b, I3, U3.dark.value, U3.clear.value].map((v) => Math.round(v * 60)).join();
+  /* the rest of the light still comes the old way: it's the even part */
+  hemi.intensity = I3 * 0.45;
+  if (key2 === H3.key) return;
+  H3.key = key2;
+  if (!H3.dirs) {
+    H3.dirs = [];
+    for (let i = 0; i < 128; i++) {
+      const y = 1 - (i + 0.5) / 64, r = Math.sqrt(1 - y * y), t2 = i * 2.39996;
+      H3.dirs.push([Math.cos(t2) * r, y, Math.sin(t2) * r]);
+    }
+  }
+  const o = { T: [a.r, a.g, a.b], B: [b.r, b.g, b.b], C: [c.r, c.g, c.b], s: { x: d.x / l, y: d.y / l, z: d.z / l }, sy: d.y / l, dark: U3.dark.value, clear: U3.clear.value }, q = [0, 0, 0], R5 = [], lum = (v) => v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722;
+  let up = 0;
+  for (const [x, y, z] of H3.dirs) {
+    if (y <= 0) continue;
+    skyRad32(x, y, z, o, q);
+    R5.push([q[0], q[1], q[2]]);
+    up += lum(q) * y;
+  }
+  /* as bright overall as it ever was: only where it comes from, and its colour, are different */
+  up *= 4 * Math.PI / 128;
+  const want = lum([K4.r, K4.g, K4.b]) * I3 * 0.55, k = want / Math.max(1e-4, up), g = 0.55 * I3 / Math.PI, sh = P.sh.coefficients, w2 = 4 * Math.PI / 128, B3 = [];
+  for (const e of sh) e.set(0, 0, 0);
+  let n = 0;
+  for (const [x, y, z] of H3.dirs) {
+    if (y > 0) {
+      const e = R5[n++], L4 = lum(e) * k, kl = lum([K4.r, K4.g, K4.b]) || 1;
+      /* half the sky's own colour, half what the game's hour of day asks for */
+      q[0] = e[0] * k * 0.5 + L4 * K4.r / kl * 0.5, q[1] = e[1] * k * 0.5 + L4 * K4.g / kl * 0.5, q[2] = e[2] * k * 0.5 + L4 * K4.b / kl * 0.5;
+    } else q[0] = G4.r * g, q[1] = G4.g * g, q[2] = G4.b * g;
+    THREE76.SphericalHarmonics3.getBasisAt({ x, y, z }, B3);
+    for (let i = 0; i < 9; i++) sh[i].x += q[0] * B3[i] * w2, sh[i].y += q[1] * B3[i] * w2, sh[i].z += q[2] * B3[i] * w2;
+  }
+}
+/* ---------- marks: bullet holes in walls and in the ground, scorched earth, footprints. All of them are one draw, however many. The oldest makes way for the
+   newest, and each fades when its time's up ---------- */
+var MARK32 = { m: null, n: 0, at: 0, max: 0, t: { value: 0 }, lat: null, last: 0 };
+var _mk32 = { M: new THREE76.Matrix4(), x: new THREE76.Vector3(), y: new THREE76.Vector3(), z: new THREE76.Vector3() };
+function markArt32() {
+  const c = document.createElement("canvas"), D3 = 128, r = rng(3220);
+  c.width = D3 * 4;
+  c.height = D3 * 2;
+  const x = c.getContext("2d"), blob = (R5, j, n = 18) => {
+    x.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 6.283, q = R5 * (1 - j / 2 + r() * j);
+      x.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+    }
+    x.closePath();
+    x.fill();
+  }, cell = (i, f) => {
+    x.save();
+    x.beginPath();
+    x.rect(i % 4 * D3, (i >> 2) * D3, D3, D3);
+    x.clip();
+    x.translate((i % 4 + 0.5) * D3, ((i >> 2) + 0.5) * D3);
+    f();
+    x.restore();
+  }, rad = (R5, L) => {
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, R5);
+    for (const [p, q] of L) g.addColorStop(p, q);
+    return g;
+  };
+  /* a hole in a wall: a smudge, chipped plaster, a couple of cracks, the hole */
+  for (let i = 0; i < 3; i++) cell(i, () => {
+    x.fillStyle = rad(60, [[0, "rgba(20,18,16,0.5)"], [0.5, "rgba(24,22,20,0.22)"], [1, "rgba(24,22,20,0)"]]);
+    x.fillRect(-64, -64, 128, 128);
+    x.fillStyle = "rgba(176,168,154,0.95)";
+    blob(30 + i * 3, 0.55, 13);
+    x.fillStyle = "rgba(126,117,104,1)";
+    blob(21, 0.45, 12);
+    x.strokeStyle = "rgba(30,26,22,0.8)";
+    x.lineWidth = 1.6;
+    for (let k = 0; k < 3 + i; k++) {
+      let a = r() * 6.283, R5 = 14;
+      x.beginPath();
+      x.moveTo(Math.cos(a) * R5, Math.sin(a) * R5);
+      for (let q = 0; q < 4; q++) x.lineTo(Math.cos(a += (r() - 0.5) * 0.5) * (R5 += 5 + r() * 6), Math.sin(a) * R5);
+      x.stroke();
+    }
+    x.fillStyle = rad(14, [[0, "rgba(4,3,3,1)"], [0.72, "rgba(10,8,7,1)"], [1, "rgba(40,34,28,0.9)"]]);
+    blob(12.5, 0.25, 14);
+  });
+  /* a round that went into the ground */
+  cell(3, () => {
+    x.fillStyle = rad(58, [[0, "rgba(26,20,14,0.85)"], [0.3, "rgba(40,31,22,0.7)"], [0.62, "rgba(70,56,40,0.35)"], [1, "rgba(70,56,40,0)"]]);
+    blob(58, 0.3, 22);
+    for (let i = 0; i < 26; i++) {
+      const a = r() * 6.283, q = 16 + r() * 36, s = 1 + r() * 3;
+      x.fillStyle = r() < 0.5 ? "rgba(30,23,16,0.7)" : "rgba(120,100,76,0.6)";
+      x.fillRect(Math.cos(a) * q, Math.sin(a) * q, s, s);
+    }
+    x.fillStyle = "rgba(8,6,4,0.95)";
+    blob(9, 0.4, 12);
+  });
+  /* the sole of a shoe, toe up */
+  const sole = (g) => {
+    x.beginPath();
+    x.moveTo(-15, 8);
+    x.bezierCurveTo(-24, -18, -21, -52, 0, -54);
+    x.bezierCurveTo(21, -52, 24, -20, 15, 8);
+    x.closePath();
+    x.fill();
+    x.beginPath();
+    x.ellipse(0, 36, 14.5, 19, 0, 0, 7);
+    x.fill();
+    if (!g) return;
+    x.globalCompositeOperation = "destination-out";
+    x.fillStyle = "rgba(0,0,0,0.55)";
+    for (let y = -46; y < 54; y += 8) if (y < 4 || y > 20) x.fillRect(-22, y, 44, 3);
+    x.globalCompositeOperation = "source-over";
+  };
+  cell(4, () => {
+    x.fillStyle = "rgba(24,18,10,0.55)";
+    sole(true);
+  });
+  /* in snow: pressed in, shaded blue, with a lip the light catches */
+  cell(5, () => {
+    x.save();
+    x.translate(2.5, 3);
+    x.scale(1.12, 1.07);
+    x.fillStyle = "rgba(255,255,255,0.75)";
+    sole(false);
+    x.restore();
+    x.fillStyle = "rgba(112,130,160,0.85)";
+    sole(false);
+    x.save();
+    x.translate(1.5, 2.5);
+    x.scale(0.86, 0.9);
+    x.fillStyle = "rgba(150,168,196,0.8)";
+    sole(true);
+    x.restore();
+  });
+  /* wet feet on a dry floor */
+  cell(6, () => {
+    x.fillStyle = "rgba(10,12,16,0.42)";
+    sole(false);
+  });
+  /* burnt ground */
+  cell(7, () => {
+    x.fillStyle = rad(62, [[0, "rgba(8,7,6,0.92)"], [0.4, "rgba(14,12,10,0.8)"], [0.75, "rgba(24,20,16,0.35)"], [1, "rgba(24,20,16,0)"]]);
+    blob(62, 0.35, 30);
+    x.strokeStyle = "rgba(10,8,7,0.4)";
+    for (let i = 0; i < 22; i++) {
+      const a = r() * 6.283, q = 40 + r() * 22;
+      x.lineWidth = 2 + r() * 4;
+      x.beginPath();
+      x.moveTo(Math.cos(a) * 16, Math.sin(a) * 16);
+      x.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+      x.stroke();
+    }
+  });
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.anisotropy = 4;
+  return t2;
+}
+function markMake32() {
+  const K4 = MARK32, n = K4.max = LOW_END() ? 220 : 420, g = new THREE76.PlaneGeometry(1, 1), A = new THREE76.InstancedBufferAttribute(new Float32Array(n * 4), 4), m = new THREE76.MeshLambertMaterial({ color: "#ffffff", transparent: true, depthWrite: false, side: THREE76.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }), U3 = { uAt32: { value: markArt32() }, uTm32: K4.t };
+  A.setUsage(THREE76.DynamicDrawUsage);
+  g.setAttribute("aMk", A);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U3);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aMk; uniform float uTm32; varying vec2 vMk; varying float vMa;").replace("#include <begin_vertex>", `#include <begin_vertex>
+  vMk = (vec2(mod(aMk.x, 4.0), 1.0 - floor(aMk.x / 4.0)) + 0.012 + uv * 0.976) / vec2(4.0, 2.0);
+  // aMk: which picture, when it was made, how long it lasts, how strong
+  { float a = uTm32 - aMk.y; vMa = aMk.w * smoothstep(0.0, 0.06, a + 0.03) * (1.0 - smoothstep(aMk.z * 0.7, aMk.z, a)); if (vMa <= 0.003) transformed = vec3(0.0); }`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uAt32; varying vec2 vMk; varying float vMa;").replace("#include <map_fragment>", "diffuseColor = texture2D(uAt32, vMk); diffuseColor.a *= vMa; if (diffuseColor.a < 0.01) discard;");
+  };
+  m.customProgramCacheKey = () => "marks32";
+  const q = K4.m = new THREE76.InstancedMesh(g, m, n);
+  q.instanceMatrix.setUsage(THREE76.DynamicDrawUsage);
+  q.name = "marks";
+  q.count = 0;
+  q.frustumCulled = false;
+  q.receiveShadow = true;
+  q.renderOrder = 1;
+  q.raycast = () => {
+  };
+  K4.a = A;
+  scene.add(q);
+}
+/* kind: which picture. nx, ny, nz: which way the surface faces. fx, fz: which way is "up" on it (a print's toe), or nothing for any old way round */
+function mark32(kind, x, y, z, nx, ny, nz, w2, h, life, k = 1, fx = null, fz = 0, flip = false) {
+  const K4 = MARK32;
+  if (S.decals === false || FX32.bad || LITE9 > 1 || !Number.isFinite(x + y + z)) return false;
+  if (!K4.m) markMake32(), K4.lat = world.lat0;
+  const { M: M4, x: X, y: Y2, z: Z } = _mk32, l = hyp3(nx, ny, nz) || 1, i = K4.at;
+  Z.set(nx / l, ny / l, nz / l);
+  if (fx == null) {
+    const a = Math.random() * 6.283;
+    Y2.set(Math.cos(a), Math.sin(a), Math.sin(a * 1.7 + 1));
+  } else Y2.set(fx, 0, fz);
+  X.crossVectors(Y2, Z);
+  if (X.lengthSq() < 1e-6) X.set(1, 0, 0).cross(Z);
+  X.normalize();
+  Y2.crossVectors(Z, X);
+  const c = flip ? -w2 : w2, off = 0.012;
+  M4.set(X.x * c, Y2.x * h, Z.x, x + Z.x * off, X.y * c, Y2.y * h, Z.y, y + Z.y * off, X.z * c, Y2.z * h, Z.z, z + Z.z * off, 0, 0, 0, 1);
+  K4.m.setMatrixAt(i, M4);
+  K4.a.setXYZW(i, kind, K4.t.value, life, k);
+  K4.m.instanceMatrix.needsUpdate = true;
+  K4.a.needsUpdate = true;
+  K4.at = (i + 1) % K4.max;
+  K4.n = Math.max(K4.n, i + 1);
+  K4.m.count = K4.n;
+  K4.last = Math.max(K4.last, K4.t.value + life);
+  return true;
+}
+function markStep32(dt) {
+  const K4 = MARK32;
+  if (!K4.m) return;
+  K4.t.value += dt;
+  /* somewhere else entirely, or nothing left to see: start again from nothing */
+  if (K4.lat !== world.lat0 || K4.n && K4.t.value > K4.last) K4.lat = world.lat0, K4.n = K4.at = 0, K4.t.value = 0, K4.last = 0;
+  K4.m.count = S.decals === false || FX32.bad ? 0 : K4.n;
+  K4.m.visible = K4.m.count > 0;
+}
+/* is there wall just here? Only asks: the one the bullets use knocks over letterboxes */
+function hard32(x, y, z) {
+  const R5 = foot && foot.room;
+  if (R5 && R5.shop && y < R5.shop.y + (R5.shop.h || 5) + 1 && y > R5.shop.y - 1 && Math.abs((R5.y ?? 1e9) - R5.shop.y) > 12) return roomShotWall(R5, x, y, z);
+  return !!world.collide(x, z, 0.02, y);
+}
+/* a fast round on a slow phone can start a frame on one side of a house and end it on the other: was there a wall on the way? */
+function through32(ox, oy, oz, p) {
+  const dx = p.x - ox, dy = p.y - oy, dz = p.z - oz, l = hyp3(dx, dy, dz);
+  if (!(l > 5)) return false;
+  try {
+    const n = Math.min(40, Math.ceil(l / 1.2));
+    if (hard32(ox, oy, oz)) return false;
+    for (let i = 1; i < n; i++) if (hard32(ox + dx * i / n, oy + dy * i / n, oz + dz * i / n)) return true;
+  } catch {
+  }
+  return false;
+}
+/* a bullet covers metres between one frame and the next, so it "lands" well inside a building or under the road. Follow the last bit of its way from the start
+   and put it where it really went in: the hole, the sparks and the dust all go there */
+function front32(ox, oy, oz, p, ground) {
+  try {
+    const dx = p.x - ox, dy = p.y - oy, dz = p.z - oz, l = hyp3(dx, dy, dz), n = Math.min(140, Math.ceil(l / (ground ? 0.6 : 0.25)));
+    if (!(l > 0.3)) return;
+    const inn = ground ? (k) => oy + dy * k < wfx.c.groundAt(ox + dx * k, oz + dz * k) : (k) => hard32(ox + dx * k, oy + dy * k, oz + dz * k);
+    if (inn(0)) return;
+    let a = 0, b = -1;
+    for (let i = 1; i <= n; i++) if (inn(i / n)) {
+      b = i / n;
+      break;
+    } else a = i / n;
+    if (b < 0) return;
+    for (let i = 0; i < 5; i++) {
+      const m = (a + b) / 2;
+      inn(m) ? b = m : a = m;
+    }
+    p.x = ox + dx * b;
+    p.y = oy + dy * b;
+    p.z = oz + dz * b;
+  } catch {
+  }
+}
+/* a bullet has just stopped at x, y, z, somewhere inside a wall or under the ground. Go back along its path to where it went in, look either side to see
+   which way the wall runs, and leave a hole there */
+function shotMark32(what, x, y, z, vx, vy, vz, far) {
+  if (S.decals === false || FX32.bad || far > 90 || what !== "wall" && what !== "ground") return;
+  try {
+    const l = hyp3(vx, vy, vz) || 1, dx = vx / l, dy = vy / l, dz = vz / l, s = 0.2 + Math.random() * 0.09;
+    if (what === "ground") {
+      let t2 = 0;
+      const g = (a, b) => wfx.c.groundAt(a, b);
+      if (dy < -0.02) for (let i = 0; i < 12 && y - dy * t2 < g(x - dx * t2, z - dz * t2); i++) t2 += 0.3;
+      const X = x - dx * t2, Z = z - dz * t2, Y2 = g(X, Z);
+      if (foot && foot.room || world.inWater(X, Z) || !Number.isFinite(Y2)) return;
+      mark32(3, X, Y2, Z, (g(X - 0.4, Z) - g(X + 0.4, Z)) / 0.8, 1, (g(X, Z - 0.4) - g(X, Z + 0.4)) / 0.8, s * 2.1, s * 2.1, 90, 0.9);
+      return;
+    }
+    if (!hard32(x, y, z)) return;
+    /* from ox, oy, oz along the way it was going: how far to the wall */
+    const reach = (ox, oy, oz, max) => {
+      let a = 0, b = -1;
+      for (let t2 = 0.12; t2 <= max; t2 += 0.12) if (hard32(ox + dx * t2, oy + dy * t2, oz + dz * t2)) {
+        b = t2;
+        break;
+      } else a = t2;
+      if (b < 0) return -1;
+      for (let i = 0; i < 7; i++) {
+        const m = (a + b) / 2;
+        hard32(ox + dx * m, oy + dy * m, oz + dz * m) ? b = m : a = m;
+      }
+      return b;
+    };
+    let bk = 0.25;
+    while (bk < 6 && hard32(x - dx * bk, y - dy * bk, z - dz * bk)) bk += 0.25;
+    if (bk >= 6) return;
+    const ox = x - dx * bk, oy = y - dy * bk, oz = z - dz * bk, d = reach(ox, oy, oz, bk + 0.3);
+    if (d < 0) return;
+    const X = ox + dx * d, Y2 = oy + dy * d, Z = oz + dz * d, hl = hyp2(dx, dz);
+    /* came down through the top of it */
+    if (hl < 0.15 || hard32(X - dx / hl * 0.08, Y2 - 0.02, Z - dz / hl * 0.08)) {
+      if (dy < -0.1) mark32(Math.random() * 3 | 0, X, Y2, Z, 0, 1, 0, s, s, 120);
+      return;
+    }
+    const tx2 = -dz / hl * 0.12, tz = dx / hl * 0.12, d1 = reach(ox + tx2, oy, oz + tz, bk + 1), d2 = reach(ox - tx2, oy, oz - tz, bk + 1);
+    /* a corner, a post, a tree: nothing flat to put it on */
+    if (d1 < 0 || d2 < 0 || Math.abs(d1 + d2 - 2 * d) > 0.05) return;
+    let nx = 2 * tz + dz * (d1 - d2), nz = -(2 * tx2 + dx * (d1 - d2));
+    if (nx * dx + nz * dz > 0) nx = -nx, nz = -nz;
+    mark32(Math.random() * 3 | 0, X, Y2, Z, nx, 0, nz, s, s, 120);
+  } catch {
+  }
+}
+function scorch32(p, sz) {
+  if (S.decals === false || FX32.bad) return;
+  try {
+    if (foot && foot.room || world.inWater(p.x, p.z)) return;
+    const g = (a, b) => wfx.c.groundAt(a, b), y = g(p.x, p.z), s = Math.min(9, sz * 1.5);
+    if (Math.abs(p.y - y) < sz * 1.2) mark32(7, p.x, y + 0.02, p.z, (g(p.x - 0.8, p.z) - g(p.x + 0.8, p.z)) / 1.6, 1, (g(p.x, p.z - 0.8) - g(p.x, p.z + 0.8)) / 1.6, s, s, 90, 0.85);
+  } catch {
+  }
+}
+/* a foot has come down. In snow it leaves a deep print, in grass a faint one, and if you've just been in the water, wet ones on anything dry */
+function print32(at, yaw, left, on, own) {
+  if (S.decals === false || FX32.bad || at.room || foot && foot.room) return;
+  if (on !== "snow" && on !== "grass" && !(own && (at.wet32 || 0) > 0 && /^(hard|stone|wood|tile)$/.test(on))) return;
+  const wet = on !== "snow" && on !== "grass", fx = Math.sin(yaw), fz = Math.cos(yaw), s = left ? 1 : -1, x = at.x + fz * 0.1 * s + fx * 0.05, z = at.z - fx * 0.1 * s + fz * 0.05, g = (a, b) => world.heightAt(a, b) || 0, y = wet ? at.y : g(x, z);
+  if (!Number.isFinite(y) || Math.abs(y - at.y) > 0.5) return;
+  const nx = wet ? 0 : (g(x - 0.3, z) - g(x + 0.3, z)) / 0.6, nz = wet ? 0 : (g(x, z - 0.3) - g(x, z + 0.3)) / 0.6;
+  if (on === "snow") mark32(5, x, y + 0.015, z, nx, 1, nz, 0.3, 0.38, 150, 0.95, fx, fz, left);
+  else if (on === "grass") mark32(4, x, y + 0.01, z, nx, 1, nz, 0.27, 0.34, 40, 0.5 + 0.35 * (W2.wetK || 0), fx, fz, left);
+  else mark32(6, x, y + 0.01, z, 0, 1, 0, 0.27, 0.34, 14, Math.min(1, at.wet32 / 6), fx, fz, left), at.wet32--;
+}
+/* ---------- the switches ---------- */
+var TONES32 = [["aces", "Film (ACES)", "ACESFilmicToneMapping", 1], ["agx", "Soft (AgX)", "AgXToneMapping", 1.3], ["neutral", "True colours", "CustomToneMapping", 0.92], ["reinhard", "Gentle", "ReinhardToneMapping", 1.35], ["cineon", "Old cinema", "CineonToneMapping", 1.05]].filter((q) => THREE76[q[2]] !== undefined && !(q[0] === "neutral" && FX32.bad));
+function tone32() {
+  const q = TONES32.find((e) => e[0] === S.tone) || TONES32[0], v = THREE76[q[2]];
+  if (renderer.toneMapping !== v) renderer.toneMapping = v;
+  renderer.toneMappingExposure = 1.05 * q[3] * Math.max(0.6, Math.min(1.6, +S.expo || 1));
+}
+function fx32Set() {
+  const eco = S.gfxLvl >= 5 || LITE9 > 1, on = (k) => S[k] !== false && !FX32.bad ? 1 : 0;
+  FX32.u.x = on("rim") * 1.9;
+  FX32.u.y = on("sss");
+  FX32.vary.value.x = eco ? 0 : on("noise32");
+  FX32.vary.value.y = headsetDev ? 40 : LOW_END() ? 60 : 130;
+  GER32.value = S.gerst === false ? 0 : Math.min(4.5, 0.42 / (GER32_MAX * Math.max(0.2, U.uWave.value)));
+  if (post) post.grade32 = S.grade, post.glow32 = S.glow;
+  tone32();
+  if (SKY32.on !== (S.hdri !== false && !FX32.bad)) envT = 0;
+}
+var fx32T = 0;
+function fx32Step(dt) {
+  if ((fx32T -= dt) <= 0) {
+    fx32T = 0.5;
+    fx32Set();
+    /* worked out in a quiet moment, a little after you've arrived */
+    if (!FX32.cauOk && (mode === "world" || mode === "story") && !W2.spawning && (FX32.wait = (FX32.wait || 0) + 1) > 6) FX32.cauOk = true, cauBake32();
+  }
+  /* the wind outside your own window (or the game's, if you've picked the weather yourself) */
+  const V3 = FX32.wind.value, n = weather && weather.now, w2 = S.treeWind === false ? 0 : Math.min(1.35, (W2.windKmh ?? 12) / 48), b = ((S.weather === "real" && n && Number.isFinite(n.dir) ? n.dir : 250) + 180) * Math.PI / 180, k = Math.min(1, dt * 0.4);
+  V3.z += (w2 - V3.z) * (S.treeWind === false ? 1 : k);
+  const x = V3.x + (Math.sin(b) - V3.x) * k, y = V3.y + (-Math.cos(b) - V3.y) * k, l = hyp2(x, y) || 1;
+  V3.x = x / l;
+  V3.y = y / l;
+  if (!paused) V3.w = (V3.w + dt * (0.7 + 1.7 * V3.z)) % 6283.185;
+  markStep32(paused ? 0 : dt);
+  if (foot && !foot.room && (foot.swim || foot.inWater > 0)) foot.wet32 = 14;
+}
+/* if any of it won't build on this device, take it out and say so once */
+renderer.debug.onShaderError = (gl2, prog, vs, fs) => {
+  const info = (q) => (gl2.getShaderInfoLog(q) || "").slice(0, 600), src = (q) => gl2.getShaderSource(q) || "", mine = /32\b/.test(src(vs)) || /32\b/.test(src(fs));
+  console.error("[light] a shader wouldn't build:", gl2.getProgramInfoLog(prog), info(vs), info(fs));
+  if (mine && !FX32.bad) setTimeout(() => {
+    if (!fx32Out(scene)) return;
+    fx32Set();
+    if (SKY32.on) skyLight32();
+    toast("This device can't do the new lighting extras, so they're off", 4e3);
+  }, 0);
+};
 var _shF = new THREE76.Vector3();
 var _shK = { f: new THREE76.Vector3(), r: new THREE76.Vector3(), u: new THREE76.Vector3(0, 1, 0), v: new THREE76.Vector3(), p: new THREE76.Vector3() };
 var sc = sun.shadow.camera;
@@ -114792,6 +114829,7 @@ function applyEnv(th, fogNear, fogFar) {
   hemi.intensity = (th.hemiI != null ? th.hemiI : th.night ? 0.75 : 0.95) * (0.45 + 0.55 * tk);
   sun.color.set(th.sun);
   sun.intensity = th.light * tk;
+  skyLight32();
   renderer.setClearColor(th.fog);
 }
 var dynRes = 1;
@@ -114987,7 +115025,7 @@ function gfxGovern() {
     }
     G4.slow = 0;
     G4.cool = 12;
-    toast("Screen filter off to keep it smooth (Settings → Visual filter)", 2400);
+    toast("Screen filter off to keep it smooth (Settings → Graphics → Colour grade)", 2400);
     return;
   }
   if (G4.slow >= 6 && S.gfxLvl < GFX.length - 1) {
@@ -128023,7 +128061,7 @@ function renderSettings() {
       sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + h4("Eating") + tog("eatSnd", "Eating sounds", "Crunching, chewing and slurping. Off unless you want it") + h4("Sound check") + `<div class="set"><label>Listen to each sound<small class="sub">Play any of them, and put back the old one if you liked it more. The recorded ones (doors, crashes, horns, screams, splashes, nitro and buttons) are as they were</small></label><button class="toggle" data-sndopen aria-pressed="${!!W2.sndOpen}" aria-label="Show the sound check"></button></div>` + (W2.sndOpen ? Audio2.check.map(([k, n]) => `<div class="set"><label>${n}</label><div class="seg"><button data-snd="${k}:p" aria-label="Play ${n}">▶ Play</button><button data-snd="${k}:1" class="${Audio2.isNew(k) ? "on" : ""}">New</button><button data-snd="${k}:0" class="${Audio2.isNew(k) ? "" : "on"}">${k === "steps" ? "Off" : "Old"}</button></div></div>`).join("") : ""),
       controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("pedalHold", "Hold to pedal", "Bicycles: hold the gas instead of tapping it") + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + seg("padLook", "Controller look speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], "The right stick") + tog("padInv", "Flip controller up and down", "Push the right stick up to look down") + tog("lookRecenter", "Looking around snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
-      graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Visual filter", FX_LIST) + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
+      graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Colour grade", FX_LIST, "The look of the whole picture") + seg("grade", "How strong", [[0.35, "A touch"], [0.7, "Medium"], [1, "Full"]], "How much of the colour grade goes on") + seg("glow", "Glow (bloom)", [[0, "Off (faster)"], [0.6, "Soft"], [1, "Normal"], [1.7, "Strong"]], "Lamps, screens and sunlight spill light. Needs a colour grade on") + seg("tone", "Tone mapping", TONES32.map((q) => [q[0], q[1]]), "How bright light is fitted onto your screen. The first change takes a moment") + seg("expo", "Exposure", [[0.8, "Darker"], [1, "Normal"], [1.2, "Brighter"]]) + h4("Light and surfaces") + tog("hdri", "Sky light (HDRI)", "The real sky's colours light the world from every side") + tog("sss", "Light through skin and leaves", "Subsurface scattering: leaves glow with the sun behind them, skin warms at the edge of a shadow") + tog("rim", "Rim light", "People and animals catch the sky round their edges") + tog("noise32", "Weathered surfaces", "Patches, stains, cracks and streaks on roads, pavements and walls, never the same twice") + tog("decals", "Bullet holes and footprints", "Holes in walls, scorch marks, and tracks in snow and grass") + tog("treeWind", "Wind in the trees", "They blow as hard as the wind does at that place in real life, and the same way. Off: they stand still") + tog("gerst", "Rolling waves (Gerstner)", "Sharp crests and long troughs, like the sea. Off: plain swell") + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
       world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + timeSetting9(seg) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("wetRoads", "Wet roads", "Puddles, reflections and raindrop rings on streets and pavements when it rains") + tog("relief9", "Surface depth", "Nearby soil, gravel, pavement and textured walls catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
@@ -134440,7 +134478,11 @@ function footMove(dt, mx, my, h, top) {
       foot.step = st;
       try {
         if (vr.presenting) vr.pulse(0.06, 15);
-        if (!foot.swim && !(foot.inWater > 0)) Audio2.foot(footOn9(), (0.08 + Math.min(0.22, foot.sp * 0.03)) * (foot.crouch ? 0.35 : 1));
+        if (!foot.swim && !(foot.inWater > 0)) {
+          const on32 = footOn9();
+          Audio2.foot(on32, (0.08 + Math.min(0.22, foot.sp * 0.03)) * (foot.crouch ? 0.35 : 1));
+          if (!foot.skV) print32(foot, foot.dir ?? foot.body ?? foot.yaw, st & 1, on32, true);
+        }
       } catch {
       }
     }
@@ -134647,6 +134689,10 @@ function footFriend9(W22, room) {
   if (st === W22.st9) return;
   W22.st9 = st;
   const me = foot || player, d = hyp2(W22.x - me.x, W22.z - me.z);
+  if (d < 50 && W22.sp > 0.5 && !W22.tram && !room && !W22.sk9) try {
+    print32(W22, W22.h, st & 1, footOn9(W22, null), false);
+  } catch {
+  }
   if (d > 15 || W22.sp < 0.5 || W22.tram || foot && foot.room !== (room || null)) return;
   try {
     Audio2.foot(footOn9(W22, room || null), (0.07 + Math.min(0.2, W22.sp * 0.028)) * (1 - d / 15) * (W22.cr > 0.2 ? 0.35 : 1));
@@ -155143,7 +155189,7 @@ var TIPS = [
   "Deposit cash at the <b>bank kiosk</b> beside your garage to keep them for next time.",
   "The rivals use your car's top speed. Upgrades won't make races easy, but your driving line will.",
   "Brake before the bend, not in it. Turn in late and clip the inside at the apex.",
-  "The <b>Visual filter</b> in Settings has six looks, from Cinematic to Black & white. Turn it off if your phone runs hot.",
+  "The <b>Colour grade</b> in Settings has nine looks, from Cinematic to Dreamy to Black & white. Turn it off if your phone runs hot.",
   "Drift with the handbrake for tyre smoke and rubber marks.",
   "Real weather is on by default. Rain makes the roads wet and shiny.",
   "Your car gets visibly beaten up as it takes damage. Repair it at your garage.",
@@ -164269,7 +164315,7 @@ function a3Skin(S2, key2) {
   t2.colorSpace = THREE76.SRGBColorSpace;
   t2.anisotropy = 4;
   const ox = (S2.r[0] + (S2.back || 0.15)) * px + 6, G4 = W3 - 10;
-  M2 = new THREE76.MeshLambertMaterial({ map: t2, vertexColors: true, emissive: "#ffffff", emissiveMap: t2, emissiveIntensity: 0.16 });
+  M2 = mat32(new THREE76.MeshLambertMaterial({ map: t2, vertexColors: true, emissive: "#ffffff", emissiveMap: t2, emissiveIntensity: 0.16 }), "RIM32");
   /* painting a coat is the slow part, so nothing else gets made that frame */
   A3.budget = 0;
   M2.userData.uv = (u, h) => [Math.max(0.018, Math.min(0.998, (ox + u * px) / W3)), Math.max(2e-3, Math.min(0.98, 1 - (G4 - h * px) / W3))];
@@ -170907,6 +170953,11 @@ function frame(now) {
       W2.cutFail = 1;
       console.warn("[overpass] laser cutter:", e);
     }
+  }
+  try {
+    fx32Step(Math.min(dt, 0.1));
+  } catch (e) {
+    if (!W2.fx32Err) console.warn("[light]", W2.fx32Err = e);
   }
   try {
     underwaterStep(dt);
