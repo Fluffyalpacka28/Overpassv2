@@ -46,7 +46,7 @@ footer{position:absolute;bottom:max(var(--b),3.6vh);left:calc(7vw + var(--l));ri
 footer span{display:flex;align-items:center;gap:.65em}
 footer b{margin-left:auto;font-weight:400;color:#e59e86}
 kbd{font:inherit;display:inline-grid;place-items:center;min-width:1.7em;padding:.12em .38em;color:#fee4c3;background:#190c0ae6;border:1px solid #a2846c90;box-shadow:0 2px #805141}
-#overlay{display:flex;justify-content:center;align-items:center;z-index:6;background:#080304ab;backdrop-filter:blur(5px);padding:max(12px,var(--t)) max(12px,var(--r)) max(12px,var(--b)) max(12px,var(--l))}
+#overlay{display:flex;justify-content:center;align-items:center;z-index:6;background:#080304d4;padding:max(12px,var(--t)) max(12px,var(--r)) max(12px,var(--b)) max(12px,var(--l))}
 #panel{width:min(94vw,540px);position:relative;display:flex;flex-direction:column;max-height:100%;background:linear-gradient(130deg,#291312ef,#0e0b0bee 42%,#130d0df7),repeating-linear-gradient(45deg,#000 0 4px,#333 4px 6px);border:1px solid #815344;border-top:3px solid #eb4121;box-shadow:0 12px 68px #000c,inset 0 0 0 4px #0c0707;font-size:clamp(13px,1.6vh,16px)}
 .panel-head{display:flex;align-items:center;padding:1.45em 1.8em 1em;gap:1em}
 #back{margin-left:auto;flex-shrink:0;align-self:start}
@@ -966,6 +966,20 @@ const C=(w,h=w)=>Object.assign(document.createElement('canvas'),{width:w,height:
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z), angle=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const pad=n=>String(n|0).padStart(2,'0'),timeText=n=>pad(n/60)+':'+pad(n%60);
 const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+/* the Hbox this is running on, if it is on one, and whether it's been switched off */
+const host=(()=>{try{return parent!==window&&typeof parent.__quitGame48==='function'?parent:null}catch(e){return null}})();
+let stopped=false,lostT=0;
+/* switched off: a run's saved if there's one going, the sound stops, and the graphics chip gets everything back straight away */
+window.__stop=()=>{
+ if(stopped)return;
+ try{if(G&&G.rogue&&P&&P.hp>0&&!/^(title|dead|loading)$/.test(state)){state='pause';shelveRun()}}catch(e){console.warn(e)}
+ stopped=true;state='off';clearTimeout(lostT);
+ try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}
+ try{audio.stopBgm();score.pause();if(audio.ctx)audio.ctx.close().catch(()=>{})}catch(e){}
+ try{cleanup()}catch(e){}
+ try{if(gl){const x=gl.getContext().getExtension('WEBGL_lose_context');gl.dispose();if(x)x.loseContext()}}catch(e){}
+};
+function quitHbox(){if(host)host.__quitGame48()}
 let state='title',G=null,P=null,fx=false,ready=false,route=[],menuIndex=0,returnTo=null,gl=null,soft=false,pending=false;
 const imgs={},held={},fold='hellbreach.afterburn.',oldKey='hellbreach_custom_textures_v1';
 function readSave(key,alt){try{return JSON.parse(localStorage.getItem(key))??alt}catch(e){return alt}}
@@ -988,7 +1002,8 @@ function soundtrack(){
 const score=new Audio();score.preload='none';score.src=TRACK;score.loop=true;
 if(!opt.tune||opt.tune===2)opt.tune=0;
 $('mute').onclick=()=>{opt.mute=!opt.mute;prefs();soundtrack();if(!opt.mute)clickSfx()};
-async function full(){try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(document.documentElement.webkitRequestFullscreen)document.documentElement.webkitRequestFullscreen();else warn('Fullscreen is unavailable in this browser.')}catch(e){warn('Fullscreen needs a standalone browser tab.')}}
+/* inside the Hbox, full screen means the whole game's page, so the EXIT tab stays where you can reach it */
+async function full(){try{if(host){const d=host.document;return await(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen())}if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(document.documentElement.webkitRequestFullscreen)document.documentElement.webkitRequestFullscreen();else warn('Fullscreen is unavailable in this browser.')}catch(e){warn('Fullscreen needs a standalone browser tab.')}}
 $('fs').onclick=full;
 function warn(t){$('warning').textContent=t;$('warning').hidden=false;clearTimeout(warn.timer);warn.timer=setTimeout(()=>$('warning').hidden=true,4300)}
 function clickSfx(){if(!opt.mute){audio.init();audio.playNoise(.088,'bandpass',970,250,.32);audio.playTone(143,49,.085,'triangle',.34)}}
@@ -1704,7 +1719,9 @@ function initWorld(){
    const context=$('gl').getContext('webgl2',opts)||$('gl').getContext('webgl',opts);
    if(!context)throw Error('WebGL unavailable');
    gl=new THREE.WebGLRenderer({canvas:$('gl'),context,...opts});gl.setClearColor(0x180709);
-   $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();useSoftware()})
+   /* the graphics chip let go: stop and wait for it. It's nearly always back in a second. Drawing it all by hand is the last resort, as that can stall a phone */
+   $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();if(stopped)return;if(state==='run')pauseGame();warn('Graphics hiccup. Give it a second.');clearTimeout(lostT);lostT=setTimeout(()=>{if(!stopped&&!soft&&gl.getContext().isContextLost())useSoftware()},5000)});
+   $('gl').addEventListener('webglcontextrestored',()=>{clearTimeout(lostT);if(stopped||soft)return;try{dropPost();if(atlasTex)atlasTex.needsUpdate=true;if(panorama)panorama.needsUpdate=true;if(G){resize();if(state!=='loading')playView()}}catch(e){useSoftware()}})
   }catch(e){useSoftware()}
  }
  if(G.rogue&&!soft&&!gl.capabilities.isWebGL2&&!gl.extensions.has('OES_element_index_uint'))useSoftware();
@@ -4963,6 +4980,7 @@ function pauseGame(){
  if(!G.rogue)choice('Restart '+(G.arena?'survival':'sector'),()=>confirmGame('Restart this '+(G.arena?'run':'sector')+'?',retry),'#'+G.seed);
  if(!G.arena&&!G.rogue)choice('Reroll sector',()=>confirmGame('Generate a new layout?',()=>startGame(G.mode,G.n,newSeed(),G.diff,G.kit)));
  choice('Fullscreen',full);choice(G.rogue?'Abandon run':'Main menu',()=>confirmGame(G.rogue?'Abandon this run?':'Leave combat?',()=>{if(G.rogue)saveMilestone();showTitle()}));
+ if(host)choice(G.rogue?'Save and quit Hellbreach':'Quit Hellbreach',G.rogue?quitHbox:()=>confirmGame('Leave combat?',quitHbox));
  if(G.rogue){element('div','Enemy damage +'+enemyBonus()+'% &nbsp; / &nbsp; Next +5% in '+Math.ceil(30-G.time%30)+'s','sep');element('div','Seed '+G.run.root+'  //  '+difficulty[G.diff]+'  //  '+G.kills+' kills  //  '+G.run.wardens+' wardens','sep');unpackBuild()}
  else if(P.mods.length)element('div',P.mods.map(k=>mods[k][0]).join('  //  '),'sep')
 }
@@ -5121,6 +5139,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='r
  const key=(c,el)=>(el||(document.activeElement&&document.activeElement!==document.body?document.activeElement:document.body)).dispatchEvent(new KeyboardEvent('keydown',{code:c,key:c,bubbles:true,cancelable:true}));
  const dz=v=>Math.abs(v)<.16?0:(v-Math.sign(v)*.16)/.84;
  function poll(now){
+  if(stopped)return;
   requestAnimationFrame(poll);
   let g=null;try{for(const q of navigator.getGamepads?.()||[])if(q&&q.connected){g=q;if(q.buttons.some(b=>b.pressed))break}}catch(e){}
   if(!g)return;
@@ -5154,6 +5173,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='r
 })();
 let emberTime=0;
 function loop(now){
+ if(stopped)return;
  let dt=Math.min(.075,Math.max(0,(now-last)/1000));last=now;
  if(state==='run'){
   let ticks=Math.max(1,Math.ceil(dt/.013));
