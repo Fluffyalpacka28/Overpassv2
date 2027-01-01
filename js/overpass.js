@@ -34033,7 +34033,7 @@ function fnPenguin(pose, k) {
 }
 var FN_FRAMES = [["stand", 0], ["graze", 0], ["walk", 0], ["walk", 0.25], ["walk", 0.5], ["walk", 0.75]];
 var FN_SHEET = /* @__PURE__ */ new Map();
-var FN_NAMES = { croc: "Crocodile", tortoise: "Giant Tortoise", flamingo: "Flamingo", ostrich: "Ostrich", penguin: "Penguin" };
+var FN_NAMES = { croc: "Crocodile", tortoise: "Giant Tortoise", flamingo: "Flamingo", ostrich: "Ostrich", penguin: "Penguin", leopard: "Leopard", snowleopard: "Snow Leopard", cheetah: "Cheetah", redpanda: "Red Panda", capybara: "Capybara", reindeer: "Reindeer", warthog: "Warthog", seal: "Seal" };
 var fnName = (k) => FN_NAMES[k] || BEASTS[k].n;
 /* one animal's whole sheet (six frames in a row). Painted one frame per call, so meeting a new animal never makes the game hitch:
    null until it's done, then { c: canvas, m: how many metres wide a frame is } */
@@ -81717,7 +81717,7 @@ var World = class {
       return;
     }
     let col3 = null;
-    for (const a of this._areaCand || this.areas) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && pip3(x, z, a.poly)) {
+    for (const a of this._areaCand || this.areas) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && pip3(x, z, a.poly) && !(a.holes && a.holes.some((h) => pip3(x, z, h)))) {
       col3 = a.col;
       if (a.pri) break;
     }
@@ -82190,7 +82190,7 @@ var World = class {
     if (this.claims) this.claims = this.claims.filter((q) => q.tile !== t2.key);
     if (this.garages) this.garages = this.garages.filter((q) => q.tile !== t2.key);
     if (this.golf) this.golf = this.golf.filter((q) => q.tile !== t2.key);
-    if (this.zoos) this.zoos = this.zoos.filter((q) => q.tile !== t2.key);
+    if (this.zoos) this.zoos = this.zoos.filter((q) => q.tile !== t2.key), this.pavedPads = this.pavedPads.filter((p) => !String(p.id).startsWith("zoo40:" + t2.key + "|"));
     this.airportSpots = this.airportSpots.filter((q) => q.tile !== t2.key);
     if (this.mallSpots) this.mallSpots = this.mallSpots.filter((q) => q.tile !== t2.key);
     if (this.benches) this.benches = this.benches.filter((q) => q.tile !== t2.key);
@@ -82463,7 +82463,8 @@ var World = class {
     this.setStatus(`Loading map data · ${this.tileCount()} areas ready`);
     let ways = null;
     const ck = this.cacheKey(t2);
-    const cv = this.canopy || (this.canopy = new Canopy()), chmP = this.useCanopy !== false ? Promise.race([cv.trees(south, west, north, east).catch(() => null), new Promise((r) => setTimeout(() => r(null), 6e3))]) : null;
+    const cv = this.canopy || (this.canopy = new Canopy()), chm40 = this.useCanopy !== false ? cv.trees(south, west, north, east).catch(() => null) : null, chmP = chm40 && Promise.race([chm40, new Promise((r) => setTimeout(() => r(null), 4500))]);
+    bigCell40((south + north) / 2, (west + east) / 2);
     try {
       [ways] = await Promise.all([this.cache.get(ck).then((c) => c || this.fetchWays(south, west, north, east, t2).then((w3) => {
         this.cache.put(ck, w3);
@@ -82495,7 +82496,24 @@ var World = class {
     this.failures = 0;
     if (!this.tiles.has(t2.key)) return;
     t2.ph = 2;
+    if (!ways.big40) await bigWait40(this, t2, (south + north) / 2, (west + east) / 2, ways, this.tileCount() ? 6e3 : 3500);
     t2.chm = chmP ? await chmP : null;
+    /* the real tree map came back too late: its trees go in as soon as it does */
+    if (chm40 && !t2.chm) chm40.then((L) => {
+      const go = () => {
+        if (!L || !L.length || gen !== this.gen || this.tiles.get(t2.key) !== t2) return;
+        if (t2.state !== "ready") return void setTimeout(go, 1500);
+        const n = (t2.treeSets || []).reduce((s, q) => s + q.xz.length, 0);
+        if (n > L.length * 0.6) return;
+        t2.chm = L;
+        try {
+          lateTrees40(this, t2, ways, t2.areas40 || []);
+        } catch (e2) {
+          console.warn("[overpass] late trees", e2);
+        }
+      };
+      go();
+    });
     /* the very first square: let the loading screen catch up before the heavy lifting */
     if (!this.tileCount()) {
       t2.ph = 3;
@@ -84433,6 +84451,12 @@ var World = class {
       console.warn("[overpass] track grid", e);
     }
     BCTX = null;
+    if (!partial && ways.big40 && ways.big40.length) {
+      const bb = bigGround40(this, t2, ways.big40);
+      areaBB = areaBB && bb ? { x0: Math.min(areaBB.x0, bb.x0), x1: Math.max(areaBB.x1, bb.x1), z0: Math.min(areaBB.z0, bb.z0), z1: Math.max(areaBB.z1, bb.z1) } : bb || areaBB;
+      treeAreas.push(...ways.big40);
+    }
+    if (!partial) t2.areas40 = treeAreas;
     if (!partial) this.growTrees(t2, ways, trees, treeAreas, treeRows);
     if (!partial) try {
       const tb = [t2.i * TILE, t2.j * TILE, (t2.i + 1) * TILE, (t2.j + 1) * TILE];
@@ -85142,6 +85166,7 @@ var World = class {
   }
   treeBlocked(x, z) {
     if (this.onRoad(x, z, 2.2) || this.onLot(x, z) || this.water.inside(x, z) || this.nearTrack(x, z, 1.8)) return true;
+    for (const s of this.nearbySegs(x, z)) if (s.walk && !s.tunnel && segDist(x, z, s) < (s.hw || 1) + 0.9) return true;
     const ck = cellKey(Math.floor(x / CELL2), Math.floor(z / CELL2));
     for (const list of [this.bldCells.get(ck), this.extraCells.get(ck)]) if (list) for (const b of list) {
       if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
@@ -85214,12 +85239,15 @@ var World = class {
         put4(x, z, hash4(Math.floor(x * 7) ^ Math.floor(z * 13)), { place: placeAt(x, z), real: 1, h: q.h, cw: q.cw, chm: 1 });
         if (trees.length > n0) real.push([x, z]);
       }
-      return;
+      areas = bareForest40(this, areas, trees, tx0, tz0);
+      if (!areas.length) return;
+      rows = [];
     }
     for (const row of rows) for (const [x, z] of densify2(row, 6)) put4(x, z, hash4(Math.floor(x * 7) ^ Math.floor(z * 13)), { place: "row" });
     const fill = this.treeFill !== false;
     const DENS = { forest: [8, 1], swamp: [10, 0.75], orchard: [6, 1], scrub: [6, 0.55], park: [13, 0.45], garden: [10, 0.5], green: [16, 0.35], cemetery: [17, 0.3], residential: [12, 0.28] };
     const order = ["forest", "orchard", "swamp", "park", "garden", "scrub", "green", "cemetery", "residential"];
+    const over40 = [];
     for (const a of [...areas].sort((p, q) => order.indexOf(p.place) - order.indexOf(q.place))) {
       const [sp2, keep] = DENS[a.place] || [14, 0.4], bb = bbOf(a.pts), gx0 = Math.max(tx0, bb.x0), gx1 = Math.min(tx1, bb.x1), gz0 = Math.max(tz0, bb.z0), gz1 = Math.min(tz1, bb.z1);
       if (gx0 > gx1 || gz0 > gz1) continue;
@@ -85233,10 +85261,14 @@ var World = class {
         const k = gi * 73856093 ^ gj * 19349663 ^ a.id;
         if (hash4(k + 7) > keep) continue;
         const jit = a.place === "orchard" ? 0.1 : 0.76, x = (gi + 0.5 - jit / 2 + jit * hash4(k)) * sp2, z = (gj + 0.5 - jit / 2 + jit * hash4(k + 17)) * sp2;
-        if (!pip3(x, z, a.pts)) continue;
+        if (!pip3(x, z, a.pts) || a.holes && a.holes.some((h) => pip3(x, z, h))) continue;
+        /* two outlines over the same ground (a park in a forest, a zoo in a park): only the first one plants it */
+        if (over40.some((b) => x > b.bb.x0 && x < b.bb.x1 && z > b.bb.z0 && z < b.bb.z1 && inArea40(x, z, b))) continue;
         if (a.place === "residential" && this.nearBuilding(x, z, 3)) continue;
         put4(x, z, hash4(k + 3), { place: a.place === "green" ? "park" : a.place, wood: a.wood });
       }
+      a.bb = a.bb || bb;
+      if (a.place !== "residential") over40.push(a);
     }
   }
   /* a few extra plants, put in after the rest of the square's trees */
@@ -115958,7 +115990,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.31l";
+var GAME_VER = "2026.12.31m";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -136886,6 +136918,12 @@ function footStep(dt, v) {
       break;
     } else FUN.sq = false;
   }
+  /* at the zoo's gate: squeeze to buy a ticket */
+  if (!W2.swingP && vr.presenting && zooSell40()) {
+    const sq = (vr.hands || []).some((hh) => hh.src && vr.squeezing(hh) && !hh.grabbed && !hh.phone);
+    if (sq && !ZT40.sq && zooGateNear40(foot.x, foot.z)) zooBuy40(zooSell40());
+    ZT40.sq = sq;
+  }
   /* grab a swing's chain to sit down on it */
   if (!W2.swingP && vr.presenting) {
     const S2 = swingNear();
@@ -148398,6 +148436,10 @@ function actsNow9() {
   }
   sit();
   if (swingNear()) add("🎠", "Swing", swingStart);
+  {
+    const zt = zooSell40();
+    if (zt) add("🎟️", "Ticket $" + zooCost40(zt), () => zooBuy40(zt)), add("🐘", "Year pass $" + ZPASS40, () => zooBuy40(zt, 1));
+  }
   if (FUN.wait || funNearRide()) add(funIcon(), "Ride", funBoard);
   if (golfHere()) add("⛳", "Golf", () => golfStart(golfCourseAt(foot.x, foot.z)));
   if (hboxHere()) add("🎮", "Hbox", hboxOpen);
@@ -148568,6 +148610,7 @@ function shopOpen() {
     if (W2.swingP) return swingEnd();
     if (swingNear()) return swingStart();
     if (FUN.wait || funNearRide()) return funBoard();
+    if (zooSell40()) return zooBuy40(zooSell40());
     if (golfHere()) return golfStart(golfCourseAt(foot.x, foot.z));
     if (hboxHere()) return hboxOpen();
     if (tvHere()) return tvPower();
@@ -166828,12 +166871,20 @@ var ZOO_K = {
   tortoise: [5, 4, 3, "sand", "rail", 0, 0.12, "Some alive today are over 180"],
   flamingo: [7, 5, 8, "savanna", "rail", 2, 0.5, "Pink from what it eats"],
   ostrich: [9, 7, 3, "savanna", "rail", 0, 1.2, "The biggest eyes of any land animal"],
-  penguin: [7, 5, 9, "snow", "rail", 2, 0.4, "Proposes with a pebble"]
+  penguin: [7, 5, 9, "snow", "rail", 2, 0.4, "Proposes with a pebble"],
+  leopard: [9, 7, 2, "forest", "bars", 0, 0.8, "Carries its dinner up a tree"],
+  snowleopard: [8, 7, 2, "forest", "bars", 0, 0.8, "Wraps up in its own tail to sleep"],
+  cheetah: [11, 8, 3, "savanna", "bars", 0, 1, "Chirps like a bird. Can't roar at all"],
+  redpanda: [6, 5, 3, "forest", "rail", 0, 0.45, "Stands up tall to look scary. It doesn't work"],
+  capybara: [8, 6, 5, "savanna", "rail", 1, 0.5, "The biggest rodent there is, and everybody's friend"],
+  reindeer: [10, 7, 4, "savanna", "rail", 0, 0.9, "Its eyes turn blue in winter"],
+  warthog: [8, 6, 3, "sand", "rail", 1, 0.9, "Reverses into its burrow, tusks last"],
+  seal: [8, 6, 4, "snow", "rail", 2, 0.5, "Can nap underwater for half an hour"]
 };
 var ZOO_GROUND = { sand: "#cdb07a", savanna: "#93a85a", forest: "#6f8a4a", mud: "#8d7150", snow: "#e9f1f6" };
-var ZOO_ICON = { lion: "🦁", tiger: "🐅", elephant: "🐘", giraffe: "🦒", zebra: "🦓", rhino: "🦏", hippo: "🦛", bear: "🐻", polar: "🐻‍❄️", panda: "🐼", camel: "🐫", wolf: "🐺", gorilla: "🦍", bison: "🦬", llama: "🦙", sheep: "🐑", goat: "🐐", croc: "🐊", tortoise: "🐢", flamingo: "🦩", ostrich: "🪶", penguin: "🐧" };
+var ZOO_ICON = { lion: "🦁", tiger: "🐅", elephant: "🐘", giraffe: "🦒", zebra: "🦓", rhino: "🦏", hippo: "🦛", bear: "🐻", polar: "🐻‍❄️", panda: "🐼", camel: "🐫", wolf: "🐺", gorilla: "🦍", bison: "🦬", llama: "🦙", sheep: "🐑", goat: "🐐", croc: "🐊", tortoise: "🐢", flamingo: "🦩", ostrich: "🪶", penguin: "🐧", leopard: "🐆", snowleopard: "🐆", cheetah: "🐆", redpanda: "🐾", capybara: "🦫", reindeer: "🦌", warthog: "🐗", seal: "🦭" };
 /* which of ours a mapped enclosure is, from its name or species (English, Polish, Latin) */
-var ZOO_MATCH = [["polar", /polar bear|polarn|maritimus/i], ["panda", /giant panda|panda wielka|melanoleuca|^panda/i], ["lion", /\blions?\b|\blwy?\b|\blew\b|panthera leo/i], ["tiger", /tiger|tygrys|tigris/i], ["elephant", /elephant|s[łl]o[nń]|loxodonta|elephas/i], ["giraffe", /giraff|[żz]yraf/i], ["zebra", /zebra|equus (quagga|grevyi|zebra)/i], ["rhino", /rhino|nosoro[żz]/i], ["hippo", /hippo|hipopotam/i], ["camel", /camel|wielb[łl][ąa]d|dromedar/i], ["wolf", /\bwol(f|ves)\b|\bwilki?\b|canis lupus/i], ["gorilla", /gorill|goryl|chimp|szympans|orang/i], ["bison", /bison|[żz]ubr|buffalo|baw[óo][łl]/i], ["llama", /llama|alpa[ck]a|\blam[ay]\b|lama glama/i], ["sheep", /sheep|\bowc[ae]|muflon|mouflon/i], ["goat", /goat|\bkoz[aiy]|ibex|capra/i], ["croc", /croc|alligator|aligator|caiman|kajman/i], ["tortoise", /tortoise|turtle|[żz][óo][łl]w/i], ["flamingo", /flaming/i], ["ostrich", /ostrich|strus|stru[śs]|\bemu\b|nandu/i], ["penguin", /penguin|pingwin/i], ["bear", /\bbears?\b|nied[źz]wied|ursus/i]];
+var ZOO_MATCH = [["seal", /\bseals?\b|sea ?lion|\bfok[ai]\b|uchatk|kotik|phoca|zalophus|otari/i], ["snowleopard", /snow leopard|irbis|[śs]nie[żz]n[aey] panter|pantera [śs]nie|uncia/i], ["redpanda", /red panda|panda (ma[łl]a|ruda|czerwona)|pandka|ailurus/i], ["leopard", /leopard|lampart|panthera pardus|jaguar|panthera onca/i], ["cheetah", /cheetah|gepard|acinonyx/i], ["capybara", /cap[yi]bara|kapibara|hydrochoerus/i], ["reindeer", /reindeer|renifer|rangifer|\bdeer\b|jele[nń]|daniel|cervus/i], ["warthog", /warthog|guziec|phacochoerus|wild boar|\bdzik/i], ["polar", /polar bear|polarn|maritimus/i], ["panda", /giant panda|panda wielka|melanoleuca|^panda/i], ["lion", /\blions?\b|\blwy?\b|\blew\b|panthera leo/i], ["tiger", /tiger|tygrys|tigris/i], ["elephant", /elephant|s[łl]o[nń]|loxodonta|elephas/i], ["giraffe", /giraff|[żz]yraf/i], ["zebra", /zebra|equus (quagga|grevyi|zebra)/i], ["rhino", /rhino|nosoro[żz]/i], ["hippo", /hippo|hipopotam/i], ["camel", /camel|wielb[łl][ąa]d|dromedar/i], ["wolf", /\bwol(f|ves)\b|\bwilki?\b|canis lupus/i], ["gorilla", /gorill|goryl|chimp|szympans|orang/i], ["bison", /bison|[żz]ubr|buffalo|baw[óo][łl]/i], ["llama", /llama|alpa[ck]a|\blam[ay]\b|lama glama/i], ["sheep", /sheep|\bowc[ae]|muflon|mouflon/i], ["goat", /goat|\bkoz[aiy]|ibex|capra/i], ["croc", /croc|alligator|aligator|caiman|kajman/i], ["tortoise", /tortoise|turtle|[żz][óo][łl]w/i], ["flamingo", /flaming/i], ["ostrich", /ostrich|strus|stru[śs]|\bemu\b|nandu/i], ["penguin", /penguin|pingwin/i], ["bear", /\bbears?\b|nied[źz]wied|ursus/i]];
 function zooList(els, center) {
   const out = [];
   for (const el of els) {
@@ -166898,278 +166949,6 @@ function zooRoom(W5, poly, x, z, yaw, hw, hd, B5) {
   }
   return hi - lo < Math.max(3, hd * 0.55) && !W5.claimHit(x, z, yaw, hw, hd, 1.2);
 }
-var _zooTex = null;
-/* one picture, four full-width bands that repeat along the fence: wooden rails, steel bars, plain ground, thatch */
-function zooTex() {
-  if (_zooTex) return _zooTex;
-  const c = document.createElement("canvas");
-  c.width = c.height = 512;
-  const x = c.getContext("2d"), r = mulberry(77);
-  /* rails */
-  for (const y of [18, 54, 90]) {
-    x.fillStyle = "#8a6238";
-    x.fillRect(0, y, 512, 17);
-    x.fillStyle = "#a87c4a";
-    x.fillRect(0, y, 512, 5);
-    x.fillStyle = "#5e4022";
-    x.fillRect(0, y + 14, 512, 3);
-    for (let i = 0; i < 40; i++) {
-      x.fillStyle = "rgba(60,38,18,.35)";
-      x.fillRect(r() * 512, y + r() * 14, 20 + r() * 40, 1.2);
-    }
-  }
-  for (const a of [0, 256]) {
-    x.fillStyle = "#6e4c2a";
-    x.fillRect(a, 4, 24, 124);
-    x.fillStyle = "#94693c";
-    x.fillRect(a + 3, 4, 7, 124);
-  }
-  /* bars */
-  for (let i = 0; i < 16; i++) {
-    x.fillStyle = "#3f474d";
-    x.fillRect(i * 32 + 10, 134, 11, 120);
-    x.fillStyle = "#7d8890";
-    x.fillRect(i * 32 + 12, 134, 4, 120);
-  }
-  for (const y of [136, 186, 240]) {
-    x.fillStyle = "#4b545b";
-    x.fillRect(0, y, 512, 11);
-    x.fillStyle = "#8a959d";
-    x.fillRect(0, y, 512, 3);
-  }
-  x.fillStyle = "#30373c";
-  x.fillRect(0, 130, 22, 126);
-  /* ground */
-  x.fillStyle = "#e6e6e6";
-  x.fillRect(0, 256, 512, 128);
-  for (let i = 0; i < 2600; i++) {
-    const v = 190 + r() * 65 | 0;
-    x.fillStyle = `rgba(${v},${v},${v},.7)`;
-    x.fillRect(r() * 512, 257 + r() * 124, 1 + r() * 4, 1 + r() * 3);
-  }
-  /* thatch */
-  x.fillStyle = "#b08d4f";
-  x.fillRect(0, 384, 512, 128);
-  for (let i = 0; i < 1800; i++) {
-    x.strokeStyle = i % 2 ? "rgba(226,194,124,.6)" : "rgba(96,70,32,.5)";
-    x.lineWidth = 1.4;
-    const a = r() * 512, b = 386 + r() * 110;
-    x.beginPath();
-    x.moveTo(a, b);
-    x.lineTo(a + (r() - 0.5) * 6, b + 14);
-    x.stroke();
-  }
-  const t2 = new THREE76.CanvasTexture(c);
-  t2.colorSpace = THREE76.SRGBColorSpace;
-  t2.wrapS = THREE76.RepeatWrapping;
-  t2.anisotropy = 4;
-  const mat13=new THREE76.MeshLambertMaterial({ map:t2,vertexColors:true,alphaTest:.5,side:THREE76.DoubleSide });
-  mat13.onBeforeCompile=sh=>{
-    sh.uniforms.uRel9=REL9;
-    sh.uniforms.uSoil13={value:groundRel9()};
-    sh.vertexShader="attribute float soil13; varying vec3 earth13;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nearth13=vec3(position.xz/7.,soil13);");
-    sh.fragmentShader="varying vec3 earth13;uniform sampler2D uSoil13;\n"+sh.fragmentShader.replace("#include <common>","#include <common>\n"+REL9_GLSL).replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
-      vec2 dx13=dFdx(earth13.xy),dy13=dFdy(earth13.xy);
-      float relief13=earth13.z*relK9(length(vViewPosition));
-      if(relief13>.004){
-        vec2 s13=textureGrad(uSoil13,earth13.xy,dx13,dy13).ba*2.-1.;
-        normal=normalize(normal-(viewMatrix*vec4(s13.x,0.,s13.y,0.)).xyz*relief13);
-      }`);
-  };
-  mat13.customProgramCacheKey=()=>"zooSoil13";
-  return _zooTex=mat13;
-}
-/* all the yards' signs on one sheet, six across: [material, which one] */
-var ZOO_KEYS = Object.keys(ZOO_K), _zooSg = null;
-function zooSigns() {
-  if (_zooSg) return _zooSg;
-  const W3 = 256, H3 = 192, c = document.createElement("canvas"), x = c.getContext("2d");
-  c.width = W3 * 6;
-  c.height = H3 * 4;
-  ZOO_KEYS.forEach((k, i) => {
-    x.save();
-    x.translate(i % 6 * W3, Math.floor(i / 6) * H3);
-    x.fillStyle = "#2f5d3a";
-    x.fillRect(0, 0, W3, H3);
-    x.fillStyle = "#f7f0dc";
-    x.fillRect(6, 6, W3 - 12, H3 - 12);
-    x.textAlign = "center";
-    x.textBaseline = "middle";
-    x.fillStyle = "#000";
-    x.font = "66px system-ui,sans-serif";
-    x.fillText(ZOO_ICON[k], W3 / 2, 52);
-    x.fillStyle = "#2f5d3a";
-    const nm = fnName(k).toUpperCase();
-    fitText(x, nm, W3 - 34, 36, void 0, 900);
-    x.fillText(nm, W3 / 2, 111);
-    x.fillStyle = "#4a3a24";
-    x.font = "600 17px system-ui,sans-serif";
-    const L = [""];
-    for (const s of ZOO_K[k][7].split(" ")) x.measureText(L[L.length - 1] + " " + s).width > W3 - 36 ? L.push(s) : L[L.length - 1] += (L[L.length - 1] ? " " : "") + s;
-    L.forEach((s, q) => x.fillText(s, W3 / 2, 144 + q * 20));
-    x.restore();
-  });
-  const t2 = new THREE76.CanvasTexture(c);
-  t2.colorSpace = THREE76.SRGBColorSpace;
-  t2.anisotropy = 4;
-  return _zooSg = new THREE76.MeshBasicMaterial({ map: t2 });
-}
-function zooGateSign(name) {
-  const nm = String(name || "City Zoo").toUpperCase().slice(0, 34);
-  return signTex("zoogate:" + nm, (x, W3, H3) => {
-    const g = x.createLinearGradient(0, 0, 0, H3);
-    g.addColorStop(0, "#2f7d4a");
-    g.addColorStop(1, "#1c5231");
-    x.fillStyle = g;
-    x.fillRect(0, 0, W3, H3);
-    x.strokeStyle = "#ffd766";
-    x.lineWidth = 7;
-    x.strokeRect(8, 8, W3 - 16, H3 - 16);
-    x.textAlign = "center";
-    x.textBaseline = "middle";
-    x.fillStyle = "#fffbe9";
-    fitText(x, nm, W3 - 190, 74, void 0, 900);
-    x.fillText(nm, W3 / 2, H3 / 2 + 3);
-    x.font = "68px system-ui,sans-serif";
-    x.fillText("🦒", 56, H3 / 2);
-    x.fillText("🐘", W3 - 56, H3 / 2);
-  }, 1024, 160);
-}
-/* everything that stands still in one tile's share of a zoo: two meshes and the signs */
-function zooBuild(W5, t2, Z5) {
-  const soilMask13=[];let amount13=0;
-  const P = [], N2 = [], U3 = [], C2 = [], L = [], SP = [], SU = [], g = new THREE76.Group(), h = (x, z) => W5.elev.at(x, z), vert = (p, u, v, c, n = [0, 1, 0]) => {
-    soilMask13.push(amount13);
-    P.push(p[0] - Z5.ox, p[1], p[2] - Z5.oz);
-    N2.push(...n);
-    U3.push(u, v);
-    C2.push(c.r, c.g, c.b);
-  }, quad = (a, b, c, d) => {
-    for (const q of [a, b, c, a, c, d]) vert(...q);
-  }, white = new THREE76.Color("#ffffff"), solid = (geo4, c, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => L.push([geo4, c, x - Z5.ox, y, z - Z5.oz, rx, ry, rz, sx, sy, sz]);
-  for (const e of Z5.enc) {
-    const q = ZOO_K[e.k], cs = Math.cos(e.yaw), sn = Math.sin(e.yaw), at = (lx, lz) => [e.x + lx * cs + lz * sn, e.z - lx * sn + lz * cs], R5 = mulberry(e.seed), base = new THREE76.Color(ZOO_GROUND[q[3]]), nx = Math.max(4, Math.round(e.hw / 1.4)), nz = Math.max(3, Math.round(e.hd / 1.4)), pool = q[5] ? { x: (R5() - 0.5) * e.hw * 0.7, z: -e.hd * (0.25 + R5() * 0.2), rx: e.hw * (q[5] > 1 ? 0.52 : 0.3), rz: e.hd * (q[5] > 1 ? 0.42 : 0.3) } : null;
-    e.pool = pool;
-    amount13=q[3]==="mud"?165:q[3]==="sand"?90:q[3]==="snow"?0:45;
-    /* the ground: follows the lie of the land, with worn patches */
-    const gp = (i, j) => {
-      const lx = -e.hw + 2 * e.hw * i / nx, lz = -e.hd + 2 * e.hd * j / nz, [x, z] = at(lx, lz), k = 0.86 + 0.22 * ((hash4(i * 31 + j * 57 + e.seed) + hash4((i >> 1) * 13 + (j >> 1) * 7 + e.seed)) / 2);
-      return [[x, h(x, z) + 0.05, z], i * 0.35, j % 2 ? 0.262 : 0.488, base.clone().multiplyScalar(k)];
-    };
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      quad(gp(i, j + 1), gp(i + 1, j + 1), gp(i + 1, j), gp(i, j));
-    }
-    amount13=0;
-    if (pool) {
-      const wat = new THREE76.Color("#4f9fc4"), rim = new THREE76.Color("#8f8a7a"), ring = (f2, y, c) => {
-        const [mx, mz] = at(pool.x, pool.z), mid = [[mx, h(mx, mz) + y, mz], 0.1, 0.3, c];
-        for (let i = 0; i < 18; i++) {
-          const p = (k) => {
-            const a = k / 18 * Math.PI * 2, [x, z] = at(pool.x + Math.cos(a) * pool.rx * f2, pool.z + Math.sin(a) * pool.rz * f2);
-            return [[x, h(x, z) + y, z], 0.1 + Math.cos(a) * 0.1, 0.38 + Math.sin(a) * 0.08, c];
-          };
-          for (const v of [mid, p(i + 1), p(i)]) vert(...v);
-        }
-      };
-      ring(1.12, 0.09, rim);
-      ring(1, 0.13, wat);
-    }
-    /* the fence, all the way round */
-    const tall = q[4] === "bars", FH3 = tall ? 2.5 : 1.25, v0 = tall ? 0.502 : 0.752, v1 = tall ? 0.744 : 0.992, C4 = [[-e.hw, -e.hd], [e.hw, -e.hd], [e.hw, e.hd], [-e.hw, e.hd]];
-    for (let s = 0; s < 4; s++) {
-      const [ax, az] = C4[s], [bx2, bz] = C4[(s + 1) % 4], len = hyp2(bx2 - ax, bz - az), n = Math.max(2, Math.round(len / 2));
-      const [w0, w1] = [at(ax, az), at(bx2, bz)], nn = [(w1[1] - w0[1]) / len, 0.35, -(w1[0] - w0[0]) / len];
-      for (let i = 0; i < n; i++) {
-        const f = (k, up) => {
-          const x = w0[0] + (w1[0] - w0[0]) * k / n, z = w0[1] + (w1[1] - w0[1]) * k / n;
-          return [[x, h(x, z) + (up ? FH3 : -0.06), z], k * len / n / 4, up ? v1 : v0, white, nn];
-        };
-        quad(f(i, 0), f(i + 1, 0), f(i + 1, 1), f(i, 1));
-      }
-      const [px, pz] = w0;
-      solid(new THREE76.BoxGeometry(0.16, FH3 + 0.3, 0.16), tall ? "#363e43" : "#6e4c2a", px, h(px, pz) + FH3 / 2, pz, 0, e.yaw);
-    }
-    /* a shelter in a back corner, rocks, a log, something to eat */
-    const big = e.hw > 9 ? 1.5 : 1, tk = /^(giraffe|elephant)$/.test(e.k) ? 2.2 : big, side = R5() < 0.5 ? -1 : 1, [hx, hz] = at(side * (e.hw - 2.3 * big), -e.hd + 1.8 * big), hy = h(hx, hz);
-    if (e.hw > 5.5 && e.k !== "croc") {
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const [x, z] = at(side * (e.hw - 2.3 * big) + a * 1.7 * big, -e.hd + 1.8 * big + b * 1.2 * big);
-        solid(new THREE76.CylinderGeometry(0.09, 0.11, 2.3 * tk, 7), "#6b4a2a", x, h(x, z) + 1.1 * tk, z);
-      }
-      solid(new THREE76.ConeGeometry(2.9 * big, 1.15 * big, 4), "#b9924f", hx, hy + 2.3 * tk + 0.5 * big, hz, 0, e.yaw + Math.PI / 4, 0, 1, 1, 0.78);
-    }
-    for (let i = 0, n = 2 + (R5() * 3 | 0); i < n; i++) {
-      const [x, z] = at((R5() - 0.5) * e.hw * 1.7, -e.hd * (0.1 + R5() * 0.75)), s = 0.35 + R5() * 0.6;
-      solid(new THREE76.IcosahedronGeometry(s, 0), q[3] === "snow" ? "#dbe7ef" : ["#8d8a82", "#7b776e", "#9a958a"][i % 3], x, h(x, z) + s * 0.3, z, R5() * 3, R5() * 3, 0, 1.2, 0.8, 1);
-    }
-    if (q[3] === "forest" || e.k === "gorilla") {
-      const [x, z] = at(-side * e.hw * 0.45, -e.hd * 0.55);
-      solid(new THREE76.CylinderGeometry(0.24, 0.3, 3.4, 9), "#6b4a2c", x, h(x, z) + 0.26, z, 0, R5() * 3, Math.PI / 2);
-    }
-    if (q[4] === "rail" && !/^(penguin|flamingo|tortoise)$/.test(e.k)) {
-      const [x, z] = at(side * e.hw * 0.5, e.hd - 1);
-      solid(new THREE76.BoxGeometry(1.6, 0.45, 0.6), "#7a5530", x, h(x, z) + 0.3, z, 0, e.yaw);
-      solid(new THREE76.BoxGeometry(1.45, 0.16, 0.48), "#c9b04e", x, h(x, z) + 0.52, z, 0, e.yaw);
-    }
-    /* its sign, out by the path */
-    const [sx, sz] = at(-side * e.hw * 0.55, e.hd + 0.35), sy = h(sx, sz);
-    for (const a of [-0.55, 0.55]) solid(new THREE76.BoxGeometry(0.07, 1.25, 0.07), "#5a3d22", sx + a * cs, sy + 0.6, sz - a * sn, 0, e.yaw);
-    solid(new THREE76.BoxGeometry(1.3, 0.99, 0.04), "#5a3d22", sx, sy + 1.5, sz, 0, e.yaw);
-    {
-      const i = ZOO_KEYS.indexOf(e.k), u0 = i % 6 / 6, v0 = 1 - (Math.floor(i / 6) + 1) / 4, p = (a, b) => [sx - Z5.ox + sn * 0.03 + a * 0.62 * cs, sy + 1.5 + b * 0.465, sz - Z5.oz + cs * 0.03 - a * 0.62 * sn, u0 + (a + 1) / 12, v0 + (b + 1) / 8];
-      for (const q2 of [p(-1, -1), p(1, -1), p(1, 1), p(-1, -1), p(1, 1), p(-1, 1)]) SP.push(q2[0], q2[1], q2[2]), SU.push(q2[3], q2[4]);
-    }
-    e.sign = [sx, sz];
-  }
-  /* the way in: two striped towers with little roofs, the zoo's name across the top, and a ticket hut */
-  if (Z5.gate) {
-    const q = Z5.gate, cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), w2 = q.w, y = q.y, at = (lx, lz) => [q.x + lx * cs + lz * sn, q.z - lx * sn + lz * cs];
-    for (const s of [-1, 1]) {
-      const [x, z] = at(s * w2, 0), hy = Math.min(y, h(x, z)) - 0.2;
-      for (let i = 0; i < 6; i++) solid(new THREE76.BoxGeometry(1.1, 0.86, 1.1), i % 2 ? "#f3ead2" : "#2f7d4a", x, hy + 0.43 + i * 0.86, z, 0, q.yaw);
-      solid(new THREE76.ConeGeometry(1.05, 1.3, 4), "#c8452f", x, hy + 5.8, z, 0, q.yaw + Math.PI / 4);
-      solid(new THREE76.SphereGeometry(0.16, 8, 6), "#ffd766", x, hy + 6.5, z);
-    }
-    const [mx, mz] = at(0, 0), by = y + 4.55;
-    solid(new THREE76.BoxGeometry(w2 * 2 - 1, 1.12, 0.3), "#1c5231", mx, by, mz, 0, q.yaw);
-    for (const s of [1, -1]) {
-      const sg = sign(zooGateSign(Z5.name), Math.min(w2 * 2 - 1.2, 6.4), Math.min(w2 * 2 - 1.2, 6.4) * 0.156, mx - Z5.ox + sn * 0.17 * s, by, mz - Z5.oz + cs * 0.17 * s, q.yaw + (s < 0 ? Math.PI : 0));
-      g.add(sg);
-    }
-    if (q.hut) {
-      const [x, z] = q.hut, hy = h(x, z);
-      solid(new THREE76.BoxGeometry(2, 2.2, 1.8), "#f3ead2", x, hy + 1.1, z, 0, q.yaw);
-      solid(new THREE76.BoxGeometry(2.06, 0.5, 1.86), "#2f7d4a", x, hy + 0.25, z, 0, q.yaw);
-      solid(new THREE76.BoxGeometry(1.3, 0.8, 1.9), "#26343c", x, hy + 1.45, z, 0, q.yaw);
-      solid(new THREE76.ConeGeometry(1.9, 0.9, 4), "#c8452f", x, hy + 2.65, z, 0, q.yaw + Math.PI / 4);
-    }
-  }
-  if (P.length) {
-    const G4 = new THREE76.BufferGeometry();
-    for (const [k, a, n] of [["position", P, 3], ["normal", N2, 3], ["uv", U3, 2], ["color", C2, 3]]) G4.setAttribute(k, new THREE76.BufferAttribute(new Float32Array(a), n));
-    G4.setAttribute("soil13",new THREE76.Uint8BufferAttribute(soilMask13,1,true));
-    const m = new THREE76.Mesh(G4, zooTex());
-    m.receiveShadow = true;
-    g.add(m);
-  }
-  if (SP.length) {
-    const G4 = new THREE76.BufferGeometry();
-    G4.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(SP), 3));
-    G4.setAttribute("uv", new THREE76.BufferAttribute(new Float32Array(SU), 2));
-    g.add(new THREE76.Mesh(G4, zooSigns()));
-  }
-  if (L.length) {
-    const m = new THREE76.Mesh(arcMerge(L, false), arcSolid("s"));
-    m.castShadow = m.receiveShadow = true;
-    for (const q of L) q[0].dispose();
-    g.add(m);
-  }
-  g.position.set(Z5.ox, 0, Z5.oz);
-  W5.group.add(g);
-  g.userData.far = 380;
-  t2.meshes.push(g);
-  return g;
-}
 /* one zoo's part of this tile */
 function zooTile(W5, t2, key2, name, poly, animals) {
   const list = W5.zoos || (W5.zoos = []), seed0 = nameHash(key2), X0 = t2.i * TILE, Z0 = t2.j * TILE;
@@ -167183,7 +166962,7 @@ function zooTile(W5, t2, key2, name, poly, animals) {
     cz += z / poly.length;
   }
   if (bx1 < X0 || bx0 > X0 + TILE || bz1 < Z0 || bz0 > Z0 + TILE || list.some((q) => q.key === key2 && q.tile === t2.key)) return;
-  const Z5 = { key: key2, name: name || "City Zoo", tile: t2.key, x: cx, z: cz, ox: X0 + TILE / 2, oz: Z0 + TILE / 2, enc: [], gate: null, r: hyp2(bx1 - bx0, bz1 - bz0) / 2 }, corners = (e, m) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+  const Z5 = { key: key2, name: name || "City Zoo", tile: t2.key, x: cx, z: cz, ox: X0 + TILE / 2, oz: Z0 + TILE / 2, enc: [], gate: null, fence: [], poly, bb: [bx0, bx1, bz0, bz1], small: (bx1 - bx0) * (bz1 - bz0) < 9e3, r: hyp2(bx1 - bx0, bz1 - bz0) / 2 }, corners = (e, m) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
     const c = Math.cos(e.yaw), s = Math.sin(e.yaw), lx = a * (e.hw + m), lz = b * (e.hd + m);
     return [e.x + lx * c + lz * s, e.z - lx * s + lz * c];
   }), solid = (C2, top) => {
@@ -167196,7 +166975,7 @@ function zooTile(W5, t2, key2, name, poly, animals) {
     const a = poly[i], b = poly[(i + 1) % poly.length], l = hyp2(b[0] - a[0], b[1] - a[1]);
     for (let d = 1; d < l; d += 3) {
       const x = a[0] + (b[0] - a[0]) * d / l, z = a[1] + (b[1] - a[1]) * d / l;
-      if (x < X0 + 9 || x > X0 + TILE - 9 || z < Z0 + 9 || z > Z0 + TILE - 9) continue;
+      if (x < X0 || x >= X0 + TILE || z < Z0 || z >= Z0 + TILE) continue;
       const q = zooPath(W5, x, z, 1);
       if (!q || q.d > 14) continue;
       const sd = q.s, ry = Math.atan2(sd.x1 - sd.x0, sd.z1 - sd.z0), sc = Math.max(0, q.d) * 2 + (RANK.test(sd.type) || sd.walk ? 0 : sd.type === "service" ? 3 : 9) + (sd.hw > 4 ? 30 : 0);
@@ -167207,12 +166986,12 @@ function zooTile(W5, t2, key2, name, poly, animals) {
   /* a big zoo can have a second way in, but only where a path truly crosses, and not next door to the first */
   const gates = [...GB.values()].sort((p, q) => p.sc - q.sc).filter((q, i) => i === 0 && !list.some((o) => o.key === key2 && o.gate) || q.on && q.sc < 1), best = gates.find((g) => !list.some((q) => q.key === key2 && q.gate && hyp2(q.gate.x - g.x, q.gate.z - g.z) < 170));
   if (best) {
-    const w2 = Math.max(2.7, (best.on ? best.hw : 1.5) + 1.3), G4 = { x: best.x, z: best.z, yaw: best.yaw, w: w2, y: W5.elev.at(best.x, best.z), hut: null }, c = Math.cos(G4.yaw), s = Math.sin(G4.yaw), at = (lx, lz) => [G4.x + lx * c + lz * s, G4.z - lx * s + lz * c], bad = (x, z, m) => W5.onRoad(x, z, m) || W5.builtAt(x, z, 0.7) || W5.water.inside(x, z) || W5.nearTrack(x, z, 2);
+    const w2 = Math.max(2.7, (best.on ? best.hw : 1.5) + 1.3), G4 = { x: best.x, z: best.z, yaw: best.yaw, w: w2, y: W5.elev.at(best.x, best.z), hut: null, out: pip3(best.x + Math.sin(best.yaw) * 5, best.z + Math.cos(best.yaw) * 5, poly) ? -1 : 1 }, c = Math.cos(G4.yaw), s = Math.sin(G4.yaw), at = (lx, lz) => [G4.x + lx * c + lz * s, G4.z - lx * s + lz * c], bad = (x, z, m) => W5.onRoad(x, z, m) || W5.builtAt(x, z, 0.7) || W5.water.inside(x, z) || W5.nearTrack(x, z, 2);
     if (![-1, 1].some((k) => bad(...at(k * w2, 0), 0.3))) {
       Z5.gate = G4;
       const box = (x, z, r) => solid([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], W5.elev.at(x, z) + 5);
       for (const k of [-1, 1]) box(...at(k * w2, 0), 0.6);
-      for (const [a, b] of [[w2 + 2.4, 2.2], [-w2 - 2.4, 2.2], [w2 + 2.4, -2.2], [-w2 - 2.4, -2.2]]) {
+      for (const [a, b] of [[w2 + 2.5, 2.4 * G4.out], [-w2 - 2.5, 2.4 * G4.out], [w2 + 4, 3.4 * G4.out], [-w2 - 4, 3.4 * G4.out], [w2 + 2.5, -2.4 * G4.out], [-w2 - 2.5, -2.4 * G4.out]]) {
         const [x, z] = at(a, b);
         if (bad(x, z, 1.4) || W5.nearbySegs(x, z).some((q) => segDist(x, z, q) < (q.hw || 1) + 1.3) || W5.claimHit(x, z, G4.yaw, 1.2, 1.2, 0.3)) continue;
         G4.hut = [x, z];
@@ -167222,7 +167001,7 @@ function zooTile(W5, t2, key2, name, poly, animals) {
       }
       W5.claimAdd(t2.key, G4.x, G4.z, G4.yaw, w2 + 0.8, 1.6);
       try {
-        W5.pruneTreesIn([[-w2 - 1.5, -3], [w2 + 1.5, -3], [w2 + 1.5, 3], [-w2 - 1.5, 3]].map((q) => at(q[0], q[1])));
+        W5.pruneTreesIn([[-w2 - 6.5, G4.out * -4], [w2 + 6.5, G4.out * -4], [w2 + 4.5, G4.out * 9], [-w2 - 4.5, G4.out * 9]].map((q) => at(q[0], q[1])));
       } catch {
       }
     }
@@ -167240,10 +167019,12 @@ function zooTile(W5, t2, key2, name, poly, animals) {
         const e = { k, x: ax, z: az, yaw, hw, hd, seed: seed2, n: Math.max(1, Math.round(ZOO_K[k][2] * (0.5 + f * 0.5))), key: t2.key + "|" + Z5.enc.length + "|" + key2, y: W5.elev.at(ax, az) };
         Z5.enc.push(e);
         W5.claimAdd(t2.key, ax, az, yaw, hw + 0.4, hd + 0.4);
-        const C2 = corners(e, 0);
+        e.apr = q ? Math.max(0.9, Math.min(2.6, Math.hypot(q.px - ax, q.pz - az) - q.hw - hd - 0.1)) : 1.4;
+        W5.claimAdd(t2.key, ax + Math.sin(yaw) * (hd + e.apr / 2), az + Math.cos(yaw) * (hd + e.apr / 2), yaw, hw * 0.9, e.apr / 2);
+        const C2 = zooShape40(e).map(([lx, lz]) => [ax + lx * Math.cos(yaw) + lz * Math.sin(yaw), az - lx * Math.sin(yaw) + lz * Math.cos(yaw)]);
         solid(C2, Math.max(...C2.map((p) => W5.elev.at(p[0], p[1]))) + 3);
         try {
-          W5.pruneTreesIn(corners(e, 1.2));
+          W5.pruneTreesIn([[-hw - 1.6, -hd - 1.6], [hw + 1.6, -hd - 1.6], [hw + 1.6, hd + e.apr + 1], [-hw - 1.6, hd + e.apr + 1]].map(([lx, lz]) => [ax + lx * Math.cos(yaw) + lz * Math.sin(yaw), az - lx * Math.sin(yaw) + lz * Math.cos(yaw)]));
         } catch {
         }
         return true;
@@ -167253,7 +167034,7 @@ function zooTile(W5, t2, key2, name, poly, animals) {
   };
   /* one yard to a square, on a grid fixed to the globe (not to where you started), each worked out on its own: so it's the same zoo
      on every phone. A square with a mapped animal in it gets that animal */
-  const small = (bx1 - bx0) * (bz1 - bz0) < 9e3, KS = (small ? ["goat", "sheep", "llama", "tortoise", "flamingo", "ostrich", "penguin"] : Object.keys(ZOO_K)).map((k, i) => [hash4(seed0 + i * 977), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), st = small ? 19 : 38, A = W5.unproj(X0, Z0), B2 = W5.unproj(X0 + TILE, Z0 + TILE), dLa = st / 111320, dLo = st / (111320 * Math.cos(Math.round(A[0] * 2) / 2 * Math.PI / 180)), known = /* @__PURE__ */ new Map();
+  const small = (bx1 - bx0) * (bz1 - bz0) < 9e3, KS = (small ? ["goat", "sheep", "llama", "tortoise", "flamingo", "ostrich", "penguin", "capybara", "redpanda", "reindeer"] : Object.keys(ZOO_K)).map((k, i) => [hash4(seed0 + i * 977), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), st = small ? 19 : 38, A = W5.unproj(X0, Z0), B2 = W5.unproj(X0 + TILE, Z0 + TILE), dLa = st / 111320, dLo = st / (111320 * Math.cos(Math.round(A[0] * 2) / 2 * Math.PI / 180)), known = /* @__PURE__ */ new Map();
   for (const [la, lo, k] of animals || []) known.set(Math.floor(la / dLa) + "," + Math.floor(lo / dLo), [la, lo, k]);
   for (let i = Math.floor(Math.min(A[0], B2[0]) / dLa); i <= Math.max(A[0], B2[0]) / dLa; i++) for (let j = Math.floor(Math.min(A[1], B2[1]) / dLo); j <= Math.max(A[1], B2[1]) / dLo; j++) {
     const [x, z] = W5.proj((i + 0.5) * dLa, (j + 0.5) * dLo);
@@ -167267,8 +167048,35 @@ function zooTile(W5, t2, key2, name, poly, animals) {
     if (!small && hash4(sd + 5) > 0.46) continue;
     put(x, z, KS[(((i * 5 + j * 8 + seed0) % KS.length) + KS.length) % KS.length], sd, B5);
   }
-  if (!Z5.enc.length && !Z5.gate) return;
+  /* the fence round the outside: three metres at a time, and it stops wherever a road, a path, a building or water crosses the line */
+  if (!/^n/.test(key2) || Z5.gate) for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], l = hyp2(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 3));
+    let run = null;
+    const shut = () => {
+      if (run && run[4] > 0) {
+        const [u, v, p, q] = run, L = hyp2(p - u, q - v) || 1, nx = (q - v) / L * 0.16, nz = -(p - u) / L * 0.16;
+        solid([[u + nx, v + nz], [p + nx, q + nz], [p - nx, q - nz], [u - nx, v - nz]], Math.max(W5.elev.at(u, v), W5.elev.at(p, q)) + 2.1);
+      }
+      run = null;
+    };
+    for (let j = 0; j < n; j++) {
+      const u = a[0] + (b[0] - a[0]) * j / n, v = a[1] + (b[1] - a[1]) * j / n, p = a[0] + (b[0] - a[0]) * (j + 1) / n, q = a[1] + (b[1] - a[1]) * (j + 1) / n, mx = (u + p) / 2, mz = (v + q) / 2;
+      const G4 = Z5.gate, bad = mx < X0 || mx >= X0 + TILE || mz < Z0 || mz >= Z0 + TILE || G4 && hyp2(mx - G4.x, mz - G4.z) < G4.w + 5.2 || G4 && G4.hut && hyp2(mx - G4.hut[0], mz - G4.hut[1]) < 3.4 || [[u, v], [mx, mz], [p, q]].some(([x, z]) => W5.water.inside(x, z) || W5.builtAt(x, z, 0.4) || W5.onRoad(x, z, 0.5) || W5.onLot(x, z) || W5.nearTrack(x, z, 1.5) || W5.nearbySegs(x, z).some((s) => segDist(x, z, s) < (s.hw || 1) + 0.9));
+      if (bad) {
+        shut();
+        continue;
+      }
+      Z5.fence.push([u, v, p, q]);
+      if (run && run[4] < 5) run[2] = p, run[3] = q, run[4]++;
+      else shut(), run = [u, v, p, q, 1];
+    }
+    shut();
+  }
+  if (!Z5.enc.length && !Z5.gate && !Z5.fence.length) return;
   zooBuild(W5, t2, Z5);
+  /* no long grass on the gravel, or in the gateway */
+  for (const e of Z5.enc) W5.addPaved("zoo40:" + e.key, e.x + Math.sin(e.yaw) * (e.hd + e.apr / 2), e.z + Math.cos(e.yaw) * (e.hd + e.apr / 2), e.yaw, e.hw * 1.8, e.apr + 0.5);
+  if (Z5.gate) W5.addPaved("zoo40:" + t2.key + "|gate" + key2, Z5.gate.x + Math.sin(Z5.gate.yaw) * Z5.gate.out * 1.5, Z5.gate.z + Math.cos(Z5.gate.yaw) * Z5.gate.out * 1.5, Z5.gate.yaw, Z5.gate.w * 2 + 6, 8);
   list.push(Z5);
 }
 function zooPlace(W5, t2, ways) {
@@ -167290,112 +167098,1834 @@ function zooPlace(W5, t2, ways) {
     zooTile(W5, t2, p0.key, p0.name || "Petting Zoo", [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], ways.zooA);
   }
 }
-/* ---- the animals ---- */
-var ZOO = { live: /* @__PURE__ */ new Map(), t: 0, pt: 0, pk: 0, was: "", in: "" }, _zoR = new THREE76.Vector3();
-/* where animal i of a yard is at time t (seconds since 1970): it strolls to a spot, stops there a while, strolls to the next */
-function zooAt(e, i, t2) {
-  const q = ZOO_K[e.k], T5 = 17 + hash4(e.seed + i * 91) * 11, off = hash4(e.seed + i * 17) * 100, c = Math.floor((t2 + off) / T5), u = (t2 + off) - c * T5, mg = Math.min(0.62, (FN_SHEET.get(e.k) || { m: 2 }).m * 0.42 / e.hw), spot = (n) => {
-    const a = hash4(e.seed * 3 + i * 7919 + n * 104729), b = hash4(e.seed * 5 + i * 6101 + n * 15485863 % 1e9);
-    let x = (a * 2 - 1) * e.hw * (1 - mg), z = (b * 1.75 - 0.8) * e.hd * (1 - 0.8 / e.hd);
-    const p = e.pool;
-    /* most keep out of the water; the ones that love it don't */
-    if (p && !/^(hippo|croc|flamingo|penguin|polar|elephant)$/.test(e.k) && ((x - p.x) / p.rx) ** 2 + ((z - p.z) / p.rz) ** 2 < 1.5) z = Math.min(e.hd * 0.9, p.z + p.rz * 1.35);
-    return [x, z];
-  }, A = spot(c - 1), B2 = spot(c), d = hyp2(B2[0] - A[0], B2[1] - A[1]), w2 = Math.min(T5 * 0.82, d / q[6]), k = w2 > 0 ? Math.min(1, u / w2) : 1;
-  return { x: A[0] + (B2[0] - A[0]) * k, z: A[1] + (B2[1] - A[1]) * k, dx: B2[0] - A[0], dz: B2[1] - A[1], go: k < 1 && d > 0.3, m: d * k, low: hash4(c * 31 + i * 7 + e.seed) < 0.62 && u - w2 > 0.6 && T5 - u > 0.7 };
+/* ================= ZOO ANIMALS (31m) =================
+   Every animal is described as a handful of rounded bones and muscles, melted together into one smooth skin the first time it's needed (a few
+   milliseconds at a time, so nothing stutters). The whole herd of a kind is then drawn in one go, and the graphics chip does the walking: each
+   leg swings from its own hip and folds at its own knee, necks bend down to graze, tails swish. Stripes, spots and patches are worked out per
+   dot, so they stay sharp however close you get */
+var AN40 = { geo: /* @__PURE__ */ new Map(), herd: /* @__PURE__ */ new Map(), uT: { value: 0 }, job: null, want: [], dep: null };
+/* cats and dogs and hoofed things share one frame. l: hip to shoulder, hip, sho: how high, r: rump, belly, chest, n: neck [angle, length, base, top],
+   d: head [length, skull, muzzle, angle], g: legs [thigh, knee, ankle, foot], c: back, side, belly, leg, head, muzzle, foot */
+var AQ40 = {
+  lion: { eye: [0.52, 0.34, 0.68], iris: "#c98a24", l: 1.14, hip: 0.82, sho: 0.9, r: [0.21, 0.19, 0.25], n: [0.5, 0.36, 0.2, 0.15], d: [0.25, 0.145, 0.085, -0.16], g: [0.15, 0.072, 0.052, 0.072], paw: 1, c: ["#b98c4e", "#c99e60", "#e6d0a4", "#c89c5e", "#cda266", "#e8d6b4", "#c49858"], ear: ["r", 0.055, "#8a6236"], tail: ["l", 0.85, 0.028, "#c0935a", "#3b2412"], pat: 0, stride: 1.5, gz: 0.55, h: 0.046, low: 0.4 },
+  tiger: { iris: "#d09a2c", l: 1.28, hip: 0.82, sho: 0.86, r: [0.23, 0.21, 0.27], n: [0.4, 0.34, 0.21, 0.16], d: [0.24, 0.155, 0.09, -0.12], g: [0.16, 0.078, 0.056, 0.078], paw: 1, c: ["#c56a20", "#db8534", "#fbf3e2", "#d98a42", "#dc8a3a", "#fdf8ee", "#e6b078"], ear: ["r", 0.055, "#2a1a10"], tail: ["l", 0.95, 0.034, "#d98738", "#1d120b"], pat: 2, stride: 1.6, gz: 0.5, h: 0.047, low: 0.4 },
+  leopard: { iris: "#b9a23c", l: 0.98, hip: 0.6, sho: 0.63, r: [0.165, 0.15, 0.19], n: [0.42, 0.28, 0.15, 0.115], d: [0.19, 0.112, 0.064, -0.12], g: [0.115, 0.056, 0.042, 0.056], paw: 1, c: ["#c4934a", "#d7ab64", "#f6ecd6", "#d2a45c", "#d3a660", "#f6ecd8", "#d2a45c"], ear: ["r", 0.04, "#2a1d12"], tail: ["l", 0.85, 0.03, "#cfa058", "#1d140c"], pat: 4, stride: 1.25, gz: 0.5, h: 0.037, low: 0.4 },
+  snowleopard: { iris: "#a9b48c", l: 0.9, hip: 0.56, sho: 0.58, r: [0.17, 0.155, 0.185], n: [0.4, 0.27, 0.16, 0.12], d: [0.17, 0.11, 0.062, -0.12], g: [0.12, 0.06, 0.048, 0.068], paw: 1, c: ["#a8a69e", "#c4c1b7", "#f3f0e8", "#c7c3b8", "#c2beb3", "#f3f0e8", "#d5d1c6"], ear: ["r", 0.038, "#3c3a36"], tail: ["b", 0.9, 0.062, "#b9b6ac", "#4a4842"], pat: 4, stride: 1.15, gz: 0.5, h: 0.037, low: 0.4 },
+  cheetah: { iris: "#c07a20", l: 0.98, hip: 0.76, sho: 0.78, r: [0.14, 0.11, 0.175], n: [0.62, 0.32, 0.12, 0.085], d: [0.15, 0.09, 0.05, -0.2], g: [0.1, 0.046, 0.034, 0.044], paw: 1, c: ["#cda25c", "#dcb776", "#f8f1e0", "#dab474", "#d8b16c", "#f8f1e2", "#dab474"], ear: ["r", 0.035, "#3a2814"], tail: ["l", 0.8, 0.026, "#d2a862", "#f1e9d8"], pat: 5, stride: 1.4, gz: 0.6, h: 0.034, low: 0.4 },
+  wolf: { iris: "#d2a233", l: 0.74, hip: 0.62, sho: 0.64, r: [0.145, 0.13, 0.185], n: [0.52, 0.27, 0.17, 0.125], d: [0.27, 0.1, 0.045, -0.2], g: [0.1, 0.044, 0.03, 0.042], paw: 1, c: ["#56534e", "#8b857b", "#d8d1c3", "#b2aa9c", "#8f887d", "#e3ddd0", "#bdb5a7"], ear: ["p", 0.062, "#4d4a45"], tail: ["b", 0.42, 0.07, "#77726a", "#2e2b28"], pat: 8, stride: 1.1, gz: 0.75, h: 0.032, low: 0.7 },
+  bear: { eye: [0.5, 0.22, 0.72], l: 1.06, hip: 0.76, sho: 0.86, r: [0.36, 0.36, 0.41], n: [0.1, 0.4, 0.33, 0.24], d: [0.3, 0.195, 0.095, -0.2], g: [0.23, 0.14, 0.11, 0.125], paw: 1, c: ["#4b2f1c", "#69442a", "#573822", "#472c1b", "#75502f", "#b08a60", "#3a2416"], ear: ["r", 0.068, "#4b2f1c"], tail: ["s", 0.1, 0.06, "#4b2f1c"], pat: 8, stride: 1.4, gz: 0.62, h: 0.062, low: 0.75, fuzz: 0.012 },
+  polar: { eye: [0.46, 0.24, 0.74], l: 1.24, hip: 0.86, sho: 0.9, r: [0.38, 0.37, 0.38], n: [0.2, 0.56, 0.3, 0.19], d: [0.33, 0.165, 0.085, -0.24], g: [0.23, 0.15, 0.12, 0.14], paw: 1, c: ["#ece5d3", "#f5f0e3", "#e5dcc8", "#ebe4d3", "#f6f2e7", "#f3ecdd", "#e9e1cf"], ear: ["r", 0.048, "#e3dac6"], tail: ["s", 0.1, 0.05, "#ece5d3"], pat: 8, stride: 1.5, gz: 0.6, h: 0.064, low: 0.7, fuzz: 0.01 },
+  panda: { eye: [0.6, 0.2, 0.82], l: 0.88, hip: 0.62, sho: 0.68, r: [0.35, 0.37, 0.35], n: [0.32, 0.34, 0.3, 0.24], d: [0.2, 0.225, 0.115, -0.24], g: [0.2, 0.135, 0.115, 0.125], paw: 1, c: ["#f1ece0", "#f7f3ea", "#ece5d6", "#1f1c1b", "#f8f5ec", "#f8f5ec", "#1b1918"], ear: ["r", 0.08, "#1d1a19"], tail: ["s", 0.08, 0.07, "#f3eee2"], pat: 8, stride: 1.1, gz: 0.45, h: 0.055, low: 0.8, fuzz: 0.012 },
+  redpanda: { l: 0.4, hip: 0.26, sho: 0.27, r: [0.11, 0.11, 0.11], n: [0.35, 0.14, 0.095, 0.08], d: [0.09, 0.082, 0.038, -0.12], g: [0.065, 0.044, 0.036, 0.042], paw: 1, c: ["#a3481c", "#b45a26", "#1f1411", "#1f1411", "#c06a34", "#f6ece0", "#1a110f"], ear: ["p", 0.045, "#f3e6d8"], tail: ["b", 0.5, 0.062, "#b45a26", "#7a3214"], pat: 9, stride: 0.55, gz: 0.5, h: 0.019, low: 0.6, fuzz: 6e-3 },
+  gorilla: { l: 0.62, hip: 0.62, sho: 1.02, r: [0.3, 0.35, 0.36], n: [0.72, 0.32, 0.27, 0.2], d: [0.17, 0.19, 0.135, -0.25], g: [0.2, 0.13, 0.1, 0.105], paw: 1, c: ["#6b6866", "#363332", "#282524", "#282423", "#2e2a29", "#5a504c", "#423b38"], ear: ["r", 0.04, "#3b3431"], pat: 8, stride: 1.1, gz: 0.35, h: 0.055, low: 0.6, fuzz: 0.014, eye: [0.7, 0.35, 0.36] },
+  elephant: { l: 1.68, hip: 2.05, sho: 2.2, r: [0.66, 0.76, 0.74], sag: -0.06, n: [0.25, 0.7, 0.62, 0.5], d: [0.4, 0.52, 0.32, -0.8], g: [0.42, 0.27, 0.23, 0.27], pole: 1, c: ["#8a857f", "#96918a", "#8a857e", "#8f8a83", "#98938c", "#928d86", "#7f7a73"], tail: ["r", 1.05, 0.04, "#87827b", "#2c2826"], pat: 6, stride: 2.4, gz: 0.12, h: 0.13, low: 0.4, eye: [0.55, 0.3, 0.8] },
+  rhino: { l: 1.68, hip: 1.02, sho: 1.08, r: [0.53, 0.58, 0.56], n: [-0.05, 0.6, 0.47, 0.34], d: [0.66, 0.29, 0.19, -0.42], g: [0.32, 0.18, 0.15, 0.18], pole: 1, c: ["#88837b", "#948f87", "#8a847c", "#89847c", "#928d85", "#8d8880", "#6d675f"], ear: ["p", 0.11, "#7f7a72"], tail: ["r", 0.55, 0.035, "#85807a", "#3a3531"], pat: 6, stride: 1.9, gz: 0.28, h: 0.1, low: 0.75, eye: [0.45, 0.28, 0.8] },
+  hippo: { l: 1.62, hip: 0.84, sho: 0.84, r: [0.55, 0.64, 0.57], sag: -0.06, n: [0.02, 0.48, 0.48, 0.38], d: [0.56, 0.31, 0.33, -0.18], g: [0.3, 0.18, 0.15, 0.17], pole: 1, c: ["#6e5e62", "#826e6e", "#cfa197", "#7b6867", "#85716f", "#a08480", "#5a4a4a"], ear: ["r", 0.065, "#6b5a5c"], tail: ["s", 0.22, 0.06, "#6e5e62"], pat: 6, stride: 1.7, gz: 0.24, h: 0.1, low: 0.6, eye: [0.2, 0.8, 0.7] },
+  giraffe: { l: 1.24, hip: 2.36, sho: 2.68, r: [0.34, 0.36, 0.41], n: [1.14, 2.15, 0.31, 0.13], d: [0.42, 0.135, 0.075, -0.45], g: [0.21, 0.09, 0.062, 0.088], c: ["#e4c894", "#ecd4a4", "#f6ead0", "#f0dfba", "#e4c690", "#cdb08a", "#4a382a"], ear: ["l", 0.13, "#dcc090"], tail: ["r", 0.95, 0.03, "#e2c690", "#2a1a10"], pat: 3, stride: 2.4, gz: 0.3, h: 0.078, low: 0.25 },
+  zebra: { l: 1.04, hip: 1, sho: 1.02, r: [0.29, 0.28, 0.285], n: [0.8, 0.58, 0.23, 0.125], d: [0.42, 0.125, 0.07, -0.66], g: [0.17, 0.07, 0.042, 0.06], c: ["#f4f1ea", "#f8f6f0", "#ffffff", "#f6f3ec", "#f7f4ed", "#2c2827", "#26221f"], ear: ["l", 0.1, "#efeae0"], tail: ["r", 0.62, 0.028, "#efeae0", "#1b1715"], pat: 1, stride: 1.6, gz: 1.22, h: 0.046, low: 0.85 },
+  camel: { l: 1.18, hip: 1.36, sho: 1.4, r: [0.34, 0.37, 0.38], n: [0.55, 1.05, 0.22, 0.125], arch: -0.24, d: [0.4, 0.12, 0.08, -0.35], g: [0.2, 0.1, 0.062, 0.1], c: ["#98693b", "#b5854f", "#a67744", "#b58957", "#b98d58", "#c9a67a", "#9c7446"], ear: ["p", 0.055, "#8f6339"], tail: ["r", 0.55, 0.03, "#a4743f", "#5a3c20"], pat: 8, stride: 1.9, gz: 0.85, h: 0.062, low: 0.6, fuzz: 0.012 },
+  bison: { l: 1.38, hip: 1.06, sho: 1.28, r: [0.36, 0.44, 0.57], n: [-0.14, 0.5, 0.48, 0.34], d: [0.42, 0.255, 0.13, -1.02], g: [0.22, 0.105, 0.066, 0.092], c: ["#5c3c24", "#724c2d", "#4a2f1b", "#3b2516", "#35200f", "#1d140f", "#1a120d"], ear: ["l", 0.09, "#3a2414"], tail: ["r", 0.55, 0.03, "#5c3c24", "#24160d"], pat: 8, stride: 1.7, gz: 0.4, h: 0.074, low: 0.7, fuzz: 0.024 },
+  reindeer: { l: 0.92, hip: 0.94, sho: 0.94, r: [0.24, 0.235, 0.255], n: [0.45, 0.5, 0.19, 0.115], d: [0.34, 0.1, 0.06, -0.45], g: [0.14, 0.058, 0.036, 0.056], c: ["#6d553f", "#8b7058", "#d8ccba", "#6a5440", "#7a614a", "#cdbfac", "#2c231c"], ear: ["l", 0.09, "#8b7058"], tail: ["s", 0.14, 0.05, "#ece4d6"], pat: 8, stride: 1.45, gz: 1, h: 0.043, low: 0.8 },
+  llama: { l: 0.7, hip: 0.88, sho: 0.9, r: [0.26, 0.265, 0.25], n: [1.2, 0.7, 0.17, 0.125], d: [0.23, 0.095, 0.055, -0.18], g: [0.13, 0.062, 0.042, 0.056], c: ["#eee5d2", "#f5eee0", "#e6dac2", "#e9dec8", "#f2eadb", "#d9cbb4", "#5a4b3c"], ear: ["l", 0.11, "#e8dcc6"], tail: ["b", 0.2, 0.08, "#f0e7d6", "#e6dac2"], pat: 8, stride: 1.15, gz: 1.25, h: 0.043, low: 0.6, fuzz: 0.02 },
+  sheep: { l: 0.5, hip: 0.54, sho: 0.55, r: [0.235, 0.25, 0.23], n: [0.5, 0.25, 0.16, 0.1], d: [0.21, 0.08, 0.05, -0.6], g: [0.09, 0.038, 0.027, 0.036], c: ["#efe9db", "#f6f1e5", "#ddd3bf", "#2d2623", "#322a26", "#3d342f", "#1a1513"], ear: ["l", 0.075, "#2f2723"], tail: ["b", 0.14, 0.06, "#efe9db", "#e4dbc8"], pat: 7, stride: 0.8, gz: 1.05, h: 0.034, low: 0.85, fuzz: 0.026 },
+  goat: { l: 0.54, hip: 0.56, sho: 0.57, r: [0.165, 0.18, 0.17], n: [0.8, 0.33, 0.125, 0.08], d: [0.23, 0.072, 0.045, -0.6], g: [0.09, 0.038, 0.027, 0.036], c: ["#6b4b31", "#c6a67b", "#ece0c9", "#4b3423", "#8b6544", "#e0cdb2", "#231912"], ear: ["l", 0.095, "#6b4b31"], tail: ["b", 0.12, 0.035, "#6b4b31", "#ece0c9"], pat: 8, stride: 0.85, gz: 1.02, h: 0.028, low: 0.7 },
+  warthog: { l: 0.72, hip: 0.52, sho: 0.58, r: [0.21, 0.22, 0.24], n: [0.02, 0.26, 0.21, 0.16], d: [0.38, 0.15, 0.085, -0.42], g: [0.11, 0.046, 0.033, 0.042], c: ["#5d4c40", "#7a6656", "#6c594b", "#695648", "#66554a", "#54453b", "#2a211b"], ear: ["l", 0.08, "#5d4c40"], tail: ["r", 0.4, 0.016, "#5d4c40", "#2a211b"], pat: 6, stride: 0.9, gz: 0.45, h: 0.034, low: 0.8 },
+  capybara: { l: 0.56, hip: 0.32, sho: 0.32, r: [0.215, 0.215, 0.2], n: [0.3, 0.2, 0.16, 0.12], d: [0.21, 0.115, 0.088, -0.08], g: [0.1, 0.05, 0.036, 0.046], paw: 1, c: ["#7a5232", "#96693f", "#a67d52", "#7d5736", "#8e6440", "#6b4a30", "#4a3322"], ear: ["r", 0.03, "#5d3f28"], pat: 8, stride: 0.6, gz: 0.55, h: 0.032, low: 0.6, fuzz: 0.01, eye: [0.35, 0.75, 0.72] }
+};
+var AC40 = /* @__PURE__ */ new Map();
+var ac40 = (h) => {
+  let c = AC40.get(h);
+  if (!c) c = new THREE76.Color(h), AC40.set(h, c = [c.r, c.g, c.b]);
+  return c;
+};
+/* ---- a body being described: bones to melt together, and hard bits (horns, ears, eyes) to add on ---- */
+function anKit40() {
+  const K = { B: [], P: [], N: [], C: [], G: [], I: [], leg: [], neck: [0, 1, 1], head: [1, 1], part: 0 };
+  /* a bone: from a to b, thick ra to rb. o.k: how softly it melts in, o.w: how wide it is for its height, o.m: one each side, o.p: which part moves it */
+  K.bone = (a, b, ra, rb, c, o = {}) => {
+    K.B.push({ a, b, ra, rb, c: ac40(c), k: o.k ?? 0.35 * Math.min(ra, rb), w: o.w || 1, m: o.m ? 1 : 0, p: o.p ?? K.part, only: o.only, cb: o.cb || 0 });
+  };
+  const push = (x, y, z, nx, ny, nz, c, r) => {
+    K.P.push(x, y, z);
+    K.N.push(nx, ny, nz);
+    K.C.push(c[0], c[1], c[2]);
+    K.G.push(r[0], r[1], r[2], 0);
+    return K.P.length / 3 - 1;
+  };
+  /* an egg, tilted; rig: [part, how much it follows, 0] */
+  K.egg = (p, r, c, o = {}) => {
+    const n = o.n || 8, m = o.m || 5, col3 = ac40(c), rig = o.rig || [2, 1, 0], ct = Math.cos(o.tilt || 0), st = Math.sin(o.tilt || 0), cr = Math.cos(o.roll || 0), sr = Math.sin(o.roll || 0), cy2 = Math.cos(o.yaw || 0), sy = Math.sin(o.yaw || 0), base = K.P.length / 3, T5 = (x, y, z) => {
+      const y1 = y * ct - z * st, z1 = y * st + z * ct, x2 = x * cr - y1 * sr, y2 = x * sr + y1 * cr;
+      return [x2 * cy2 + z1 * sy, y2, -x2 * sy + z1 * cy2];
+    };
+    for (let i = 0; i <= m; i++) for (let j = 0; j < n; j++) {
+      const a = i / m * Math.PI, b = j / n * Math.PI * 2, u = Math.sin(a) * Math.cos(b), v = Math.cos(a), w2 = Math.sin(a) * Math.sin(b), q = T5(u * r[0], v * r[1], w2 * r[2]), e = T5(u / r[0], v / r[1], w2 / r[2]), l = Math.hypot(...e) || 1;
+      push(p[0] + q[0], p[1] + q[1], p[2] + q[2], e[0] / l, e[1] / l, e[2] / l, o.in && w2 > 0.35 ? ac40(o.in) : col3, rig);
+    }
+    for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
+      const a = base + i * n + j, b = base + i * n + (j + 1) % n;
+      K.I.push(a, b, a + n, b, b + n, a + n);
+    }
+  };
+  /* a horn, tusk or antler through [x, y, z, r] points */
+  K.horn = (L, c, o = {}) => {
+    const n = o.n || 6, col3 = ac40(c), tip = o.tip ? ac40(o.tip) : col3, rig = o.rig || [2, 1, 0], base = K.P.length / 3;
+    L.forEach((p, i) => {
+      const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], d = new THREE76.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE76.Vector3(0.93, 0.13, 0.31).cross(d).normalize(), w2 = d.clone().cross(u), k = i / (L.length - 1);
+      for (let j = 0; j < n; j++) {
+        const t2 = j / n * Math.PI * 2, x = u.x * Math.cos(t2) + w2.x * Math.sin(t2), y = u.y * Math.cos(t2) + w2.y * Math.sin(t2), z = u.z * Math.cos(t2) + w2.z * Math.sin(t2);
+        push(p[0] + x * p[3], p[1] + y * p[3], p[2] + z * p[3], x, y, z, col3.map((q, m) => q + (tip[m] - q) * k * k), typeof rig === "function" ? rig(k) : rig);
+      }
+    });
+    for (let i = 0; i < L.length - 1; i++) for (let j = 0; j < n; j++) {
+      const a = base + i * n + j, b = base + i * n + (j + 1) % n;
+      K.I.push(a, b, a + n, b, b + n, a + n);
+    }
+  };
+  return K;
 }
-/* how deep each one sits in the water */
-function zooDraft(k, m) {
-  const b = BEASTS[k], w2 = FN_WADERS[k];
-  return b ? b.hip * (k === "elephant" ? 0.75 : k === "hippo" ? 1.02 : 0.92) : w2 ? w2.leg * 0.55 : k === "croc" ? m * 0.1 : k === "penguin" ? m * 0.4 : m * 0.12;
+/* the shared four-legged frame */
+function anQuad40(k, S2, K) {
+  const [cb, cs, cu, cl, ch, cm, cf] = S2.c, [r0, r1, r2] = S2.r, z0 = -S2.l / 2, z1 = S2.l / 2, w2 = r0 > 0.32 ? 0.88 : 0.82, side = cs;
+  K.belly = ac40(cu);
+  K.back = ac40(cb);
+  /* trunk */
+  K.bone([0, S2.hip, z0], [0, (S2.hip + S2.sho) / 2 + (S2.sag || 0), 0], r0, r1, side, { w: w2, k: 0.1 * r1 });
+  K.bone([0, (S2.hip + S2.sho) / 2 + (S2.sag || 0), 0], [0, S2.sho, z1], r1, r2, side, { w: w2, k: 0.3 * r1 });
+  /* neck and head */
+  const [na, nl, nb, nt] = S2.n, nr = [z1 + r2 * 0.25, S2.sho + r2 * (na > 0.7 ? 0.35 : 0.22)], pole = [nr[0] + Math.cos(na) * nl, nr[1] + Math.sin(na) * nl], ar = (S2.arch ?? 0.07) * nl, mid = [(nr[0] + pole[0]) / 2 - Math.sin(na) * ar, (nr[1] + pole[1]) / 2 + Math.cos(na) * ar], nc = S2.nc || side;
+  K.neck = [nr[1] - nb * 0.2, nr[0] - nb * 0.35, nl];
+  K.head = [pole[1], pole[0]];
+  K.bone([0, nr[1] - Math.sin(na) * nb * 0.4, nr[0] - Math.cos(na) * nb * 0.4], [0, mid[1], mid[0]], nb, nb * 0.45 + nt * 0.55, nc, { p: 1, w: 0.8, k: nb * 0.45 });
+  K.bone([0, mid[1], mid[0]], [0, pole[1], pole[0]], nb * 0.45 + nt * 0.55, nt, nc, { p: 1, w: 0.8, k: nt * 0.4 });
+  const [hl, hs, hm, ha] = S2.d, dir = [Math.cos(ha), Math.sin(ha)], H3 = (u, v, s = 0) => [s * hs, pole[1] + dir[1] * hl * u + dir[0] * v * hs, pole[0] + dir[0] * hl * u - dir[1] * v * hs];
+  K.H = H3;
+  K.hs = hs;
+  K.hl = hl;
+  K.bone(H3(0.02, 0.02), H3(0.32, 0), hs, hs * 0.86, ch, { p: 2, w: 0.86, k: nt * 0.5 });
+  K.bone(H3(0.32, -0.08), H3(1, -0.12), hs * 0.74, hm, ch, { p: 2, w: 0.84, k: hs * 0.4 });
+  K.bone(H3(0.3, -0.42), H3(0.88, -0.36), hs * 0.42, hm * 0.72, cm, { p: 2, w: 0.8, k: hs * 0.25 });
+  K.muz = [H3(1.02, -0.12), hm * 1.5, ac40(cm)];
+  /* legs: thigh and shin bend at a real stifle and hock behind, an elbow and a wrist in front */
+  const [g0, g1, g2, g3] = S2.g, leg = (back, s, i) => {
+    const y = (back ? S2.hip : S2.sho) - (back ? r0 : r2) * 0.12, z = back ? z0 + r0 * 0.1 : z1 - r2 * 0.05, x = s * (back ? r0 : r2) * w2 * 0.56, foot = g3 * 0.42, L = y - foot, J = S2.pole ? [[0.03, 0.36], [-0.02, 0.7], [0, 1]] : back ? [[0.13, 0.36], [-0.13, 0.7], [-0.05, 1]] : [[-0.06, 0.34], [0.01, 0.67], [0, 1]], p = J.map(([a, b]) => [x * (1 + b * 0.04), y - L * b, z + a * L]);
+    K.bone([x * 0.9, y, z], p[0], g0, (g0 + g1) / 2 * 0.94, i < 2 && k === "panda" ? cl : side, { p: 3 + i, k: g0 * 0.55, w: 0.85 });
+    K.bone(p[0], p[1], (g0 + g1) / 2 * 0.9, g1 * (S2.pole ? 1 : 0.88), cl, { p: 3 + i, k: g1 * 0.4 });
+    K.bone(p[1], [p[2][0], p[2][1] + foot * 0.6, p[2][2]], g1 * 0.86, g2, cl, { p: 3 + i, k: g1 * 0.3 });
+    if (S2.paw) K.bone([p[2][0], foot * 0.95, p[2][2] + g3 * 0.1], [p[2][0], foot * 0.72, p[2][2] + g3 * 1.15], g3 * 0.95, g3 * 0.74, cf, { p: 3 + i, k: g3 * 0.4, w: 1.1 });
+    else K.bone([p[2][0], g3 * 1.15, p[2][2]], [p[2][0], g3 * 0.62, p[2][2] + g3 * 0.25], g2 * 1.04, g3 * 0.94, cf, { p: 3 + i, k: g2 * 0.3 });
+    K.leg[i] = [y, z, p[1][1], p[1][2]];
+  };
+  leg(1, -1, 0), leg(1, 1, 1), leg(0, -1, 2), leg(0, 1, 3);
+  /* tail */
+  if (S2.tail) {
+    const [t2, tl, tr, tc, te] = S2.tail, y = S2.hip + r0 * 0.5, z = z0 - r0 * 0.78, rg = (q) => [7, q, 0];
+    K.tail = [y, z];
+    if (t2 === "b") {
+      /* hangs down and out behind, and never drags on the floor */
+      const dr = Math.min(tl * 0.9, (y - 0.06) * 0.8), bk = Math.sqrt(Math.max(0.01, tl * tl - dr * dr)) * 0.9 + tl * 0.12;
+      K.horn([[0, 0, 0.6, 0.7], [0, 0.12, 0, 0.9], [0, 0.42, -0.3, 1.08], [0, 0.72, -0.6, 1.02], [0, 0.88, -0.84, 0.72], [0, 0.96, -0.97, 0.4], [0, 0.98, -1.02, 0.04]].map(([, a, b, q], i5) => [0, y - dr * a, i5 ? z + bk * b : z + tr * b, tr * q]), tc, { tip: te, n: 8, rig: rg });
+    }
+    else if (t2 === "s") K.egg([0, y - tl * 0.35, z], [tr, tl * 0.8, tr * 0.9], tc, { rig: [0, 0, 0], m: 5, n: 7, tilt: 0.35 });
+    else {
+      const lift = t2 === "l" ? 0.3 : 0.06;
+      K.horn([[0, y, z + tr * 2, tr], [0, y - tl * 0.22, z - tl * 0.12, tr * 0.9], [0, y - tl * 0.55, z - tl * 0.17, tr * 0.75], [0, y - tl * 0.8, z - tl * (0.17 + lift * 0.4), tr * 0.75], [0, y - tl * 0.86, z - tl * (0.17 + lift * 0.7), tr * 1.7], [0, y - tl * 0.93, z - tl * (0.17 + lift * 0.9), tr * 1.2], [0, y - tl * 0.98, z - tl * (0.17 + lift), tr * 0.1]], tc, { tip: te, n: 6, rig: rg });
+    }
+  }
+  /* ears and eyes */
+  if (S2.ear) for (const s of [-1, 1]) {
+    const [t2, r, c] = S2.ear;
+    if (t2 === "r") K.egg(H3(0, 0.86, s * 0.6), [r, r, r * 0.45], c, { in: k === "panda" ? null : cm, yaw: s * 0.35, tilt: 0.1, m: 5, n: 8 });
+    else if (t2 === "p") {
+      const p = H3(-0.02, 0.75, s * 0.55);
+      K.horn([[p[0], p[1], p[2], r * 0.62], [p[0] + s * r * 0.18, p[1] + r * 0.9, p[2] - r * 0.1, r * 0.42], [p[0] + s * r * 0.26, p[1] + r * 1.75, p[2] - r * 0.12, r * 0.05]], c, { n: 6 });
+    } else {
+      const p = H3(-0.05, 0.5, s * 0.72);
+      K.egg([p[0] + s * r * 0.75, p[1] + r * 0.28, p[2] - r * 0.15], [r, r * 0.42, r * 0.2], c, { roll: s * 0.4, yaw: s * 0.35, in: cm, m: 5, n: 7 });
+    }
+  }
+  const [eu, ev, es] = S2.eye || [0.36, 0.34, 0.72], er = Math.max(0.015, hs * (S2.paw ? 0.15 : 0.135));
+  for (const s of [-1, 1]) {
+    const p = H3(eu, ev, s * es * 1.04);
+    if (S2.iris) K.egg([p[0] - s * er * 0.12, p[1], p[2] - er * 0.1], [er * 0.95, er * 1.12, er * 1.18], "#17100c", { m: 5, n: 8 }), K.egg([p[0] + s * er * 0.18, p[1], p[2] + er * 0.1], [er * 0.82, er * 0.86, er * 0.9], S2.iris, { m: 5, n: 8 });
+    K.egg([p[0] + (S2.iris ? s * er * 0.5 : 0), p[1], p[2] + (S2.iris ? er * 0.32 : 0)], S2.iris ? [er * 0.62, er * 0.5, er * 0.5] : [er * 0.9, er, er], "#0d0908", { m: 5, n: 7 });
+    K.egg([p[0] + s * er * (S2.iris ? 0.95 : 0.66), p[1] + er * 0.42, p[2] + er * 0.55], [er * 0.28, er * 0.28, er * 0.28], "#ffffff", { m: 3, n: 5 });
+  }
+  const ns = H3(1.06, 0.1);
+  if (!/elephant|hippo|rhino/.test(k)) K.egg([0, ns[1] + hm * 0.2, ns[2] + hm * 0.55], [hm * 0.5, hm * 0.32, hm * 0.3], k === "polar" || S2.paw || k === "sheep" ? "#1b1413" : "#2a201c", { m: 4, n: 7, tilt: ha });
 }
-function zooFree(v) {
-  for (const a of v.a) {
-    scene.remove(a);
-    a.material.map.dispose();
-    a.material.dispose();
+/* what makes each one itself */
+var AX40 = {
+  lion: (K, S2) => {
+    const H3 = K.H, m = "#5e3618", b = "#7d4a1f";
+    K.bone(H3(-0.35, -0.1), H3(0, -0.1), K.hs * 1.5, K.hs * 1.42, b, { p: 1, w: 0.92, k: 0.03, cb: 0.035 });
+    K.bone(H3(-0.55, -0.9), H3(-0.15, -1.2), K.hs * 1.45, K.hs * 1.05, m, { p: 1, w: 0.9, k: 0.06, cb: 0.035 });
+    K.bone([0, S2.sho + 0.1, S2.l / 2 + 0.1], H3(-0.9, 0.2), 0.27, K.hs * 1.3, m, { p: 1, w: 0.82, k: 0.06, cb: 0.035 });
+    K.bone([0, S2.sho - 0.24, S2.l / 2 + 0.13], [0, S2.sho, S2.l / 2 + 0.22], 0.12, 0.17, m, { p: 1, w: 0.9, k: 0.08, cb: 0.035 });
+    K.shag = [0.03, (p) => p.p === 1];
+    /* the face sits forward of all that hair */
+    K.bone(H3(0.28, 0.05), H3(0.45, 0), K.hs * 0.98, K.hs * 0.85, S2.c[4], { p: 2, w: 0.92, k: 0.015 });
+  },
+  panda: (K, S2) => {
+    const H3 = K.H;
+    K.bone([0, S2.sho + 0.02, S2.l / 2 - 0.02], [0, S2.sho + 0.05, S2.l / 2 + 0.03], 0.385, 0.372, "#1b1817", { w: 0.88, k: 0.02, cb: 0.06 });
+    for (const s of [-1, 1]) K.egg(H3(0.47, 0.14, s * 0.7), [K.hs * 0.2, K.hs * 0.27, K.hs * 0.2], "#171413", { roll: s * 0.6, m: 6, n: 8 });
+  },
+  bear: (K, S2) => K.bone([0, S2.sho + 0.12, S2.l / 2 - 0.08], [0, S2.sho + 0.1, S2.l / 2 + 0.08], 0.33, 0.3, S2.c[1], { w: 0.8, k: 0.12 }),
+  gorilla: (K, S2) => {
+    const H3 = K.H, z1 = S2.l / 2;
+    K.bone(H3(-0.35, 0.75), H3(0.1, 0.75), K.hs * 0.62, K.hs * 0.5, "#2a2726", { p: 2, w: 0.8, k: 0.06 });
+    K.bone([0, S2.sho + 0.1, z1 - 0.12], [0, S2.sho + 0.14, z1 + 0.12], 0.3, 0.26, "#2a2726", { w: 1.25, k: 0.12 });
+    for (const s of [-1, 1]) K.bone([s * 0.32, S2.sho - 0.02, z1], [s * 0.36, S2.sho * 0.42, z1 + 0.06], 0.165, 0.105, "#24211f", { p: s < 0 ? 5 : 6, k: 0.1 });
+    K.bone(H3(0.62, 0.34, -0.42), H3(0.62, 0.34, 0.42), K.hs * 0.2, K.hs * 0.2, "#332c2a", { p: 2, k: 0.03 });
+  },
+  elephant: (K, S2) => {
+    const H3 = K.H, a = H3(0.95, 0.05), c = "#96918a", T5 = [[a[1] + 0.05, a[2] - 0.12, 0.27], [a[1] - 0.42, a[2] + 0.12, 0.185], [a[1] - 0.95, a[2] + 0.12, 0.135], [a[1] - 1.42, a[2] + 0.03, 0.1], [a[1] - 1.68, a[2] + 0.14, 0.078], [a[1] - 1.66, a[2] + 0.32, 0.062]];
+    for (let i = 0; i < T5.length - 1; i++) K.bone([0, T5[i][0], T5[i][1]], [0, T5[i + 1][0], T5[i + 1][1]], T5[i][2], T5[i + 1][2], c, { p: 8, k: 0.06 });
+    K.trunk = [a[1], a[2], 1.8];
+    K.bone(H3(-0.1, 0.62, -0.32), H3(-0.1, 0.62, 0.32), K.hs * 0.52, K.hs * 0.52, c, { p: 2, k: 0.16 });
+    for (const s of [-1, 1]) {
+      const q = H3(0.62, -0.5, s * 0.42), e = H3(-0.12, 0.1, s * 0.86);
+      K.horn([[q[0], q[1], q[2], 0.07], [q[0] + s * 0.06, q[1] - 0.26, q[2] + 0.2, 0.058], [q[0] + s * 0.07, q[1] - 0.32, q[2] + 0.46, 0.04], [q[0] + s * 0.05, q[1] - 0.24, q[2] + 0.66, 0.012]], "#f1e8d2", { n: 8 });
+      K.egg([e[0] + s * 0.28, e[1] - 0.12, e[2] - 0.28], [0.06, 0.7, 0.52], "#8b867f", { yaw: -s * 0.55, roll: s * 0.12, m: 9, n: 14, rig: [9, 1, 0] });
+      K.egg([e[0] + s * 0.32, e[1] - 0.2, e[2] - 0.24], [0.05, 0.52, 0.34], "#9a857c", { yaw: -s * 0.55, roll: s * 0.08, m: 7, n: 12, rig: [9, 1, 0] });
+    }
+  },
+  rhino: (K, S2) => {
+    const H3 = K.H;
+    for (const [u, l, r] of [[0.98, 0.52, 0.1], [0.66, 0.24, 0.085]]) {
+      const p = H3(u, 0.45), q = H3(u + 0.12, 0.45 + l / K.hs * 0.55), t2 = H3(u + 0.1, 0.45 + l / K.hs);
+      K.horn([[0, p[1], p[2], r], [0, q[1], q[2], r * 0.55], [0, t2[1], t2[2], 0.012]], "#8f8574", { n: 8, tip: "#c9bda6" });
+    }
+    /* the folds in its armour */
+    for (const z of [-0.38, 0.42]) K.bone([0, S2.hip + 0.02, z], [0, S2.hip + 0.02, z + 0.05], 0.6, 0.6, "#7b766e", { w: 0.9, k: 0.05 });
+  },
+  hippo: (K) => {
+    const H3 = K.H;
+    K.bone(H3(0.92, -0.1, -0.5), H3(0.92, -0.1, 0.5), K.hs * 0.8, K.hs * 0.8, "#8f7977", { p: 2, k: 0.14 });
+    for (const s of [-1, 1]) K.egg(H3(1.12, 0.72, s * 0.42), [0.05, 0.035, 0.06], "#4a3c3e", { m: 4, n: 7 }), K.bone(H3(0.16, 0.62, s * 0.55), H3(0.26, 0.66, s * 0.58), 0.1, 0.09, "#826e6e", { p: 2, k: 0.06 });
+  },
+  giraffe: (K, S2) => {
+    const H3 = K.H;
+    for (const s of [-1, 1]) {
+      const p = H3(0.08, 0.7, s * 0.42);
+      K.horn([[p[0], p[1], p[2], 0.032], [p[0] + s * 0.01, p[1] + 0.12, p[2] - 0.04, 0.026], [p[0] + s * 0.012, p[1] + 0.17, p[2] - 0.05, 0.042], [p[0] + s * 0.012, p[1] + 0.21, p[2] - 0.055, 0.02]], "#c9a468", { tip: "#1c120c", n: 7 });
+    }
+    K.fin(S2, 0.055, 0.035, "#8a5228");
+  },
+  zebra: (K, S2) => K.fin(S2, 0.095, 0.03, "#1d1917", 1),
+  camel: (K, S2) => {
+    for (const z of [-0.3, 0.34]) K.bone([0, S2.hip + 0.25, z], [0, S2.hip + 0.62, z + 0.02], 0.25, 0.1, "#8f6035", { w: 0.7, k: 0.12 });
+    K.bone([0, S2.sho + 0.02, S2.l / 2 + 0.36], [0, S2.sho + 0.32, S2.l / 2 + 0.72], 0.13, 0.1, "#8a5c32", { p: 1, w: 0.7, k: 0.08 });
+    const p = K.H(0, 0.8);
+    K.bone(p, [0, p[1] + 0.05, p[2] - 0.05], 0.08, 0.05, "#7a4f2a", { p: 2, k: 0.05 });
+  },
+  bison: (K, S2) => {
+    const H3 = K.H, z1 = S2.l / 2;
+    K.bone([0, S2.sho + 0.12, z1 - 0.42], [0, S2.sho + 0.24, z1 - 0.06], 0.42, 0.44, "#5a3a22", { w: 0.7, k: 0.14 });
+    K.bone([0, S2.sho - 0.28, z1 + 0.12], [0, S2.sho - 0.05, z1 + 0.28], 0.36, 0.42, "#432815", { p: 1, w: 0.8, k: 0.12 });
+    K.bone(H3(0, 0.75), H3(0.25, 0.62), K.hs * 0.62, K.hs * 0.5, "#2a180c", { p: 2, k: 0.08 });
+    K.bone(H3(0.62, -0.9), H3(0.82, -1.7), 0.1, 0.03, "#24140a", { p: 2, w: 0.7, k: 0.06 });
+    for (const s of [-1, 1]) {
+      const p = H3(0.06, 0.42, s * 0.8);
+      K.horn([[p[0], p[1], p[2], 0.055], [p[0] + s * 0.13, p[1] + 0.02, p[2], 0.046], [p[0] + s * 0.19, p[1] + 0.14, p[2], 0.03], [p[0] + s * 0.15, p[1] + 0.27, p[2] + 0.01, 0.006]], "#2f2823", { n: 7 });
+      K.bone([s * 0.24, S2.sho - 0.2, z1], [s * 0.25, 0.62, z1 + 0.02], 0.16, 0.09, "#3a2213", { p: s < 0 ? 5 : 6, k: 0.08 });
+    }
+    K.shag = [0.035, (p) => p.p === 1 || p.p === 2];
+  },
+  reindeer: (K, S2) => {
+    const H3 = K.H, c = "#8f7860", e = "#d9cbb4";
+    for (const s of [-1, 1]) {
+      const p = H3(0, 0.75, s * 0.35), b = (x, y, z, r) => [p[0] + s * x, p[1] + y, p[2] + z, r];
+      K.horn([b(0, 0, 0, 0.022), b(0.1, 0.16, -0.14, 0.02), b(0.22, 0.4, -0.2, 0.017), b(0.24, 0.66, -0.06, 0.014), b(0.16, 0.82, 0.12, 5e-3)], c, { tip: e });
+      for (const [x, y, z, X, Y2, Z] of [[0.04, 0.06, -0.05, 0.02, 0.1, 0.22], [0.17, 0.3, -0.18, 0.14, 0.4, 0.06], [0.23, 0.55, -0.13, 0.3, 0.7, -0.26], [0.24, 0.68, -0.04, 0.33, 0.86, 0.02]]) K.horn([b(x, y, z, 0.015), b((x + X) / 2, (y + Y2) / 2 + 0.01, (z + Z) / 2, 0.012), b(X, Y2, Z, 4e-3)], c, { tip: e, n: 5 });
+    }
+    K.bone([0, S2.sho - 0.1, S2.l / 2 + 0.2], [0, S2.sho + 0.16, S2.l / 2 + 0.42], 0.15, 0.12, "#d6c9b6", { p: 1, w: 0.8, k: 0.06 });
+  },
+  llama: (K) => K.bone(K.H(-0.15, 0.7), K.H(0.12, 0.85), K.hs * 0.62, K.hs * 0.5, "#fbf6ea", { p: 2, k: 0.05 }),
+  sheep: (K) => {
+    K.shag = [0.024, (p) => p.p < 2];
+    K.bone(K.H(-0.1, 0.55), K.H(0.1, 0.7), K.hs * 0.7, K.hs * 0.55, "#f3eddf", { p: 2, k: 0.03 });
+  },
+  goat: (K, S2) => {
+    const H3 = K.H;
+    for (const s of [-1, 1]) {
+      const p = H3(0.04, 0.7, s * 0.4);
+      K.horn([[p[0], p[1], p[2], 0.024], [p[0] + s * 0.02, p[1] + 0.1, p[2] - 0.04, 0.021], [p[0] + s * 0.045, p[1] + 0.17, p[2] - 0.13, 0.015], [p[0] + s * 0.07, p[1] + 0.15, p[2] - 0.24, 4e-3]], "#8d816b", { tip: "#4e4638" });
+    }
+    const b = H3(0.72, -0.8);
+    K.horn([[0, b[1] + 0.02, b[2], 0.026], [0, b[1] - 0.06, b[2] - 0.01, 0.018], [0, b[1] - 0.14, b[2] - 0.02, 3e-3]], "#ece0c9", {});
+  },
+  warthog: (K, S2) => {
+    const H3 = K.H;
+    for (const s of [-1, 1]) {
+      const p = H3(0.8, -0.2, s * 0.52);
+      K.horn([[p[0], p[1], p[2], 0.022], [p[0] + s * 0.07, p[1] + 0.02, p[2] + 0.02, 0.02], [p[0] + s * 0.09, p[1] + 0.12, p[2] + 0.01, 0.013], [p[0] + s * 0.05, p[1] + 0.19, p[2], 3e-3]], "#ece2ca", {});
+      K.egg(H3(0.52, 0.05, s * 0.85), [0.03, 0.035, 0.035], "#574840", { m: 4, n: 6 });
+    }
+    K.fin(S2, 0.09, 0.03, "#3a2a1e");
+    K.bone(H3(1.04, -0.1), H3(1.12, -0.1), S2.d[2] * 1.05, S2.d[2] * 1.05, "#7c675a", { p: 2, k: 0.01 });
+  },
+  redpanda: (K) => {
+    for (const s of [-1, 1]) K.egg(K.H(0.42, 0.42, s * 0.62), [K.hs * 0.16, K.hs * 0.24, K.hs * 0.2], "#fbf3ea", { m: 4, n: 6 }), K.egg(K.H(0.35, -0.35, s * 0.78), [K.hs * 0.2, K.hs * 0.34, K.hs * 0.3], "#f8eee2", { m: 4, n: 7 });
+  },
+  cheetah: (K) => {
+    for (const s of [-1, 1]) K.horn([[...K.H(0.5, 0.22, s * 0.6), 7e-3], [...K.H(0.72, -0.05, s * 0.55), 7e-3], [...K.H(0.86, -0.42, s * 0.42), 5e-3]], "#1a110b", { n: 5 });
+  }
+};
+/* the ones that aren't four even legs. Each fills in the same kit */
+var AO40 = {
+  lioness: { like: "lion", x: null },
+  croc: { h: 0.075, stride: 0.9, gz: 0, low: 0, pat: 10, amp: 0.25, mk: (K) => {
+    const c = "#59683a", d = "#48552f", u = "#c9c394";
+    K.belly = ac40(u), K.back = ac40(d);
+    K.bone([0, 0.3, -0.7], [0, 0.32, 0.1], 0.21, 0.27, c, { w: 1.35, k: 0.1 });
+    K.bone([0, 0.32, 0.1], [0, 0.3, 0.85], 0.27, 0.19, c, { w: 1.35, k: 0.12 });
+    K.bone([0, 0.29, 0.85], [0, 0.31, 1.2], 0.18, 0.17, c, { p: 2, w: 1.4, k: 0.08 });
+    K.bone([0, 0.29, 1.2], [0, 0.23, 1.95], 0.14, 0.075, c, { p: 2, w: 1.5, k: 0.06 });
+    K.bone([0, 0.2, 1.1], [0, 0.17, 1.86], 0.1, 0.055, "#8d9464", { p: 2, w: 1.6, k: 0.03 });
+    K.bone([0, 0.29, -0.7], [0, 0.22, -1.5], 0.19, 0.12, c, { p: 7, w: 1, k: 0.1 });
+    K.bone([0, 0.22, -1.5], [0, 0.12, -2.5], 0.12, 0.025, d, { p: 7, w: 0.8, k: 0.06 });
+    K.tail = [0.3, -0.7], K.sway = 1;
+    [[-0.55, 0], [-0.55, 1], [0.62, 2], [0.62, 3]].forEach(([z, i]) => {
+      const s = i % 2 ? 1 : -1;
+      K.bone([s * 0.25, 0.28, z], [s * 0.48, 0.22, z - 0.04], 0.1, 0.075, c, { p: 3 + i, k: 0.06 });
+      K.bone([s * 0.48, 0.22, z - 0.04], [s * 0.5, 0.06, z + 0.03], 0.075, 0.055, d, { p: 3 + i, k: 0.03 });
+      K.bone([s * 0.5, 0.045, z + 0.02], [s * 0.53, 0.035, z + 0.17], 0.05, 0.035, d, { p: 3 + i, w: 1, k: 0.02 });
+      K.leg[i] = [0.3, z, 0.02, z];
+    });
+    for (let i = 0; i < 15; i++) for (const s of i > 9 ? [0] : [-1, 1]) {
+      const z = 0.78 - i * 0.2, y = i > 6 ? 0.5 - (i - 6) * 0.036 : 0.53;
+      K.horn([[s * 0.11, y - 0.03, z, 0.045], [s * 0.115, y + 0.045, z - 0.03, 5e-3]], d, { n: 5, rig: z < -0.7 ? [7, Math.min(1, (-0.7 - z) / 1.8), 0] : [0, 0, 0] });
+    }
+    for (const s of [-1, 1]) {
+      K.bone([s * 0.09, 0.43, 1.12], [s * 0.09, 0.44, 1.18], 0.06, 0.05, c, { p: 2, k: 0.04 });
+      K.egg([s * 0.12, 0.47, 1.18], [0.026, 0.03, 0.03], "#c9a437", { m: 4, n: 7 });
+      for (let i = 0; i < 7; i++) K.horn([[s * (0.15 - i * 0.008), 0.235 - i * 6e-3, 1.24 + i * 0.1, 0.014], [s * (0.155 - i * 0.008), 0.17 - i * 6e-3, 1.24 + i * 0.1, 2e-3]], "#f5efdc", { n: 4 });
+    }
+    K.neck = [0.3, 0.8, 1], K.head = [0.3, 0.9];
+  } },
+  tortoise: { h: 0.05, stride: 0.4, gz: 0.35, low: 0.8, pat: 11, amp: 0.3, mk: (K) => {
+    const c = "#6d5c37", s1 = "#8b7d5b";
+    K.belly = ac40("#a59463"), K.back = ac40(c);
+    K.bone([0, 0.42, -0.16], [0, 0.42, 0.14], 0.36, 0.35, c, { w: 1.05, k: 0.08, only: "shell" });
+    K.bone([0, 0.3, -0.3], [0, 0.3, 0.3], 0.27, 0.27, "#55472a", { w: 1.35, k: 0.05, only: "shell" });
+    K.bone([0, 0.36, 0.4], [0, 0.52, 0.66], 0.1, 0.075, s1, { p: 1, k: 0.03 });
+    K.bone([0, 0.53, 0.66], [0, 0.52, 0.8], 0.085, 0.062, s1, { p: 2, w: 0.9, k: 0.04 });
+    K.neck = [0.36, 0.4, 0.3], K.head = [0.52, 0.66];
+    [[-0.34, 0], [-0.34, 1], [0.36, 2], [0.36, 3]].forEach(([z, i]) => {
+      const s = i % 2 ? 1 : -1;
+      K.bone([s * 0.26, 0.28, z], [s * 0.34, 0.09, z], 0.12, 0.1, s1, { p: 3 + i, k: 0.04 });
+      K.leg[i] = [0.3, z, 0.02, z];
+    });
+    for (const s of [-1, 1]) K.egg([s * 0.066, 0.56, 0.75], [0.013, 0.017, 0.017], "#120e0a", { m: 4, n: 6 });
+    K.horn([[0, 0.28, -0.52, 0.04], [0, 0.2, -0.64, 0.012]], s1, { rig: [0, 0, 0] });
+  } },
+  penguin: { h: 0.03, stride: 0.26, gz: 0.25, low: 0.35, pat: 8, amp: 0.5, waddle: 0.13, mk: (K) => {
+    const b = "#1c2027", w2 = "#f8f7f2";
+    K.belly = ac40(b), K.back = ac40(b);
+    K.bone([0, 0.19, 0], [0, 0.5, 0.01], 0.162, 0.135, b, { k: 0.05 });
+    K.bone([0, 0.5, 0.01], [0, 0.74, 0.015], 0.13, 0.085, b, { p: 1, k: 0.05 });
+    K.bone([0, 0.19, 0.05], [0, 0.55, 0.045], 0.134, 0.107, w2, { k: 5e-3, w: 0.93 });
+    K.bone([0, 0.8, 0.02], [0, 0.8, 0.07], 0.088, 0.07, "#15181e", { p: 2, k: 0.03 });
+    K.neck = [0.6, 0, 0.25], K.head = [0.76, 0.02];
+    K.horn([[0, 0.8, 0.12, 0.026], [0, 0.795, 0.2, 0.016], [0, 0.775, 0.27, 3e-3]], "#23211f", { tip: "#e07b35" });
+    K.egg([0, 0.62, 0.105], [0.07, 0.05, 0.03], "#f6b83c", { rig: [1, 0.7, 0], m: 5, n: 8 });
+    for (const s of [-1, 1]) {
+      K.egg([s * 0.075, 0.77, 0.03], [0.02, 0.05, 0.036], "#f4b338", { m: 5, n: 7 });
+      K.egg([s * 0.066, 0.83, 0.085], [0.01, 0.013, 0.013], "#0b0b0c", { m: 4, n: 6 });
+      K.egg([s * 0.165, 0.4, -0.005], [0.018, 0.185, 0.058], "#191c23", { roll: s * 0.2, m: 6, n: 8, rig: [9, 0.6, 0] });
+      K.egg([s * 0.075, 0.028, 0.075], [0.058, 0.026, 0.105], "#2a2623", { m: 4, n: 7, rig: [s < 0 ? 3 : 4, 1, 0] });
+    }
+    K.leg[0] = K.leg[1] = [0.3, 0, -1, 0], K.leg[2] = K.leg[3] = [0.3, 0, -1, 0];
+    K.horn([[0, 0.12, -0.14, 0.05], [0, 0.05, -0.23, 6e-3]], b, { rig: [0, 0, 0] });
+  } },
+  seal: { h: 0.055, stride: 0.6, gz: 0.2, low: 0.4, pat: 8, amp: 0.3, hop: 0.05, mk: (K) => {
+    const c = "#6d6f70", b = "#4c4f52", u = "#b9b6ac";
+    K.belly = ac40(u), K.back = ac40(b);
+    K.bone([0, 0.24, -0.5], [0, 0.28, 0.1], 0.17, 0.25, c, { k: 0.08 });
+    K.bone([0, 0.28, 0.1], [0, 0.42, 0.52], 0.25, 0.18, c, { k: 0.1 });
+    K.bone([0, 0.42, 0.52], [0, 0.66, 0.68], 0.17, 0.125, c, { p: 1, k: 0.08 });
+    K.bone([0, 0.68, 0.7], [0, 0.66, 0.84], 0.12, 0.07, c, { p: 2, k: 0.05 });
+    K.bone([0, 0.2, -0.5], [0, 0.12, -0.86], 0.14, 0.06, b, { p: 7, k: 0.06 });
+    K.neck = [0.42, 0.45, 0.35], K.head = [0.68, 0.7], K.tail = [0.2, -0.5], K.sway = 0.5;
+    for (const s of [-1, 1]) {
+      K.egg([s * 0.09, 0.1, -0.93], [0.09, 0.02, 0.17], b, { yaw: s * 0.4, m: 5, n: 8, rig: [7, 0.8, 0] });
+      K.egg([s * 0.3, 0.13, 0.3], [0.14, 0.025, 0.09], b, { roll: -s * 0.5, yaw: -s * 0.3, m: 5, n: 8, rig: [s < 0 ? 5 : 6, 1, 0] });
+      K.egg([s * 0.075, 0.72, 0.78], [0.02, 0.026, 0.026], "#0c0a0a", { m: 5, n: 7 });
+      K.egg([s * 0.03, 0.64, 0.89], [0.035, 0.03, 0.03], "#8b8c8a", { m: 4, n: 6 });
+    }
+    K.egg([0, 0.675, 0.905], [0.022, 0.016, 0.014], "#141212", { m: 4, n: 6 });
+    for (let i = 0; i < 4; i++) K.leg[i] = [0.3, 0.3, -1, 0.3];
+  } },
+  flamingo: { h: 0.034, stride: 0.55, gz: 1.95, low: 0.9, pat: 8, amp: 0.55, legs: 2, mk: (K) => anBird40(K, { g: 0.72, r: 0.125, bl: 0.2, n: [[0.86, 0.2, 0.05], [0.98, 0.36, 0.034], [1.14, 0.34, 0.028], [1.27, 0.26, 0.026], [1.38, 0.3, 0.027]], c: "#f08f98", w: "#e2606f", tip: "#2a1c20", lc: "#e58a90", lw: 0.017, hd: [0.045, "#f3a3a8"], bk: [["#f7ddd2", 0.075, -0.045], ["#1b1617", 0.05, -0.075]], tuck: 1 }) },
+  ostrich: { h: 0.06, stride: 1.6, gz: 2.15, low: 0.6, pat: 8, amp: 0.6, legs: 2, mk: (K) => anBird40(K, { g: 1.12, r: 0.3, bl: 0.42, n: [[1.52, 0.42, 0.11], [1.72, 0.56, 0.062], [1.98, 0.6, 0.05], [2.22, 0.6, 0.046], [2.36, 0.64, 0.046]], c: "#1d1a1b", w: "#262223", tip: "#f3efe6", lc: "#c7a08a", lw: 0.036, hd: [0.068, "#b89a88"], bk: [["#c98f68", 0.11, -0.015]], thigh: 0.13, plume: "#f3efe6" }) }
+};
+function anBird40(K, o) {
+  const y = o.g + o.r * 0.95;
+  K.belly = ac40(o.c), K.back = ac40(o.w);
+  K.bone([0, y + 0.02, -o.bl * 0.5], [0, y, o.bl * 0.45], o.r * 0.82, o.r, o.c, { w: 0.86, k: 0.04 });
+  K.bone([0, y + o.r * 0.15, -o.bl * 0.55], [0, y - o.r * 0.1, -o.bl * 1.15], o.r * 0.55, o.r * 0.16, o.plume || o.w, { w: 0.8, k: 0.05 });
+  let p = [y + o.r * 0.1, o.bl * 0.5, o.r * 0.7];
+  for (const q of o.n) K.bone([0, p[0], p[1]], [0, q[0], q[1]], p[2], q[2], q === o.n[0] ? o.c : o.hd[1] === "#b89a88" ? "#a58a7a" : o.c, { p: 1, k: q[2] * 0.5 }), p = q;
+  const [hr, hc] = o.hd, hy = p[0], hz = p[1];
+  K.bone([0, hy, hz], [0, hy - hr * 0.1, hz + hr * 0.9], hr, hr * 0.72, hc, { p: 2, k: hr * 0.5 });
+  K.neck = [o.n[0][0] - 0.02, o.n[0][1] - 0.04, 1], K.head = [hy, hz];
+  let b = [hy - hr * 0.1, hz + hr * 1.3], r = hr * 0.66;
+  for (const [c, l, dy] of o.bk) K.horn([[0, b[0], b[1], r], [0, b[0] + dy * 0.5, b[1] + l * 0.55, r * 0.8], [0, b[0] + dy, b[1] + l * (dy < -0.05 ? 0.45 : 1), r * (o.bk.length > 1 && c === o.bk[0][0] ? 0.72 : 0.25)]], c, { n: 7 }), b = [b[0] + dy, b[1] + l * 0.9], r *= 0.72;
+  for (const s of [-1, 1]) {
+    const i = s < 0 ? 0 : 1, x = s * o.r * 0.42, kn = o.g * 0.52;
+    K.egg([s * hr * 0.82, hy + hr * 0.25, hz + hr * 0.35], [hr * 0.18, hr * 0.24, hr * 0.24], "#100c0b", { m: 4, n: 6 });
+    K.egg([s * o.r * 0.74, y + o.r * 0.1, -o.bl * 0.12], [o.r * 0.24, o.r * 0.66, o.bl * 0.92], o.w, { m: 7, n: 10, tilt: 0.14, rig: [0, 0, 0] });
+    K.egg([s * o.r * 0.5, y - o.r * 0.05, -o.bl * 1.02], [o.r * 0.2, o.r * 0.32, o.bl * 0.34], o.tip, { m: 5, n: 7, rig: [0, 0, 0] });
+    const rg = (q) => [3 + i, 1, q > 0.45 ? 1 : 0];
+    K.horn([[x, o.g + o.r * 0.25, 0.02, o.thigh || o.lw * 2.3], [x, o.g * 0.8, 0.03, (o.thigh || o.lw * 2) * 0.62], [x, kn + 0.05, -0.02, o.lw * 1.1], [x, kn, -0.025, o.lw * 1.5], [x, kn - 0.05, -0.02, o.lw], [x, 0.06, 0.01, o.lw * 0.9], [x, 0.018, 0.02, o.lw * 1.2]], o.lc, { n: 6, rig: rg });
+    for (const a of o.thigh ? [-0.15, 0.4] : [-0.5, 0, 0.5]) K.horn([[x, 0.018, 0.02, o.lw * 0.9], [x + Math.sin(a) * o.lw * 5.5, 0.014, 0.02 + Math.cos(a) * o.lw * 5.5, o.lw * 0.5]], o.lc, { n: 4, rig: [3 + i, 1, 1] });
+    K.leg[i] = K.leg[i + 2] = [o.g + o.r * 0.1, 0, kn, -0.02];
   }
 }
+/* everything about a kind, by name */
+var anSpec40 = (k) => AQ40[k] || AO40[k] && (AO40[k].like ? { ...AQ40[AO40[k].like], base: AO40[k].like, plain: 1 } : AO40[k]) || AQ40.goat;
+function anDescribe40(k) {
+  const S2 = anSpec40(k), K = anKit40();
+  /* a mane that stands up: a row of spikes along the neck */
+  K.fin = (Q, hh, r, c, bands) => {
+    const nb = K.B.filter((b) => b.p === 1), a = nb[0], m = nb[1], pts = [];
+    for (let i = 0; i <= 13; i++) {
+      const q = i / 13 * 2, b = q < 1 ? a : m, t2 = q < 1 ? q : q - 1, z = b.a[2] + (b.b[2] - b.a[2]) * t2, y = b.a[1] + (b.b[1] - b.a[1]) * t2, rr = b.ra + (b.rb - b.ra) * t2, dz = b.b[2] - b.a[2], dy = b.b[1] - b.a[1], l = Math.hypot(dz, dy) || 1, n = [-dy / l, dz / l], w2 = Math.min(1, q / 1.6);
+      if (q < 0.25) continue;
+      const base = [0, y + n[1] * rr * 0.8, z + n[0] * rr * 0.8, r * 1.5], tip = [0, y + n[1] * (rr + hh), z + n[0] * (rr + hh), r * 0.5];
+      K.horn([base, tip], bands && i % 2 ? "#f3efe6" : c, { n: 5, rig: [1, w2, 0] });
+    }
+  };
+  if (S2.mk) S2.mk(K);
+  else {
+    anQuad40(S2.base || k, S2, K);
+    if (!S2.plain && AX40[k]) AX40[k](K, S2);
+  }
+  return [S2, K];
+}
+/* the melting: how far a spot is from the skin. Bones on a side are only described once and mirrored */
+function anField40(B2) {
+  const n = B2.length, D = new Float64Array(n * 12);
+  B2.forEach((b, i) => D.set([...b.a, b.b[0] - b.a[0], b.b[1] - b.a[1], b.b[2] - b.a[2], b.ra, b.rb, b.k, b.w, b.p, 0], i * 12));
+  const one = (o, x, y, z) => {
+    const w2 = D[o + 9], ra = D[o + 6], rb = D[o + 7], ax = D[o] / w2, bx = D[o + 3] / w2, by = D[o + 4], bz = D[o + 5], px = x / w2 - ax, py = y - D[o + 1], pz = z - D[o + 2], l2 = bx * bx + by * by + bz * bz, s = w2 < 1 ? w2 : 1;
+    if (l2 < 1e-9) return (Math.sqrt(px * px + py * py + pz * pz) - ra) * s;
+    const rr = ra - rb, a2 = l2 - rr * rr, il = 1 / l2, yy = px * bx + py * by + pz * bz, zz = yy - l2, qx = px * l2 - bx * yy, qy = py * l2 - by * yy, qz = pz * l2 - bz * yy, x2 = qx * qx + qy * qy + qz * qz, y2 = yy * yy * l2, z2 = zz * zz * l2, k = Math.sign(rr) * rr * rr * x2;
+    if (Math.sign(zz) * a2 * z2 > k) return (Math.sqrt(x2 + z2) * il - rb) * s;
+    if (Math.sign(yy) * a2 * y2 < k) return (Math.sqrt(x2 + y2) * il - ra) * s;
+    return ((Math.sqrt(x2 * a2 * il) + yy * rr) * il - ra) * s;
+  };
+  const f = (x, y, z) => {
+    let d = 1e9;
+    for (let i = 0, o = 0; i < n; i++, o += 12) {
+      const e = one(o, x, y, z), k = D[o + 8], h = k - Math.abs(d - e);
+      d = h > 0 ? Math.min(d, e) - h * h / (4 * k) : Math.min(d, e);
+    }
+    return d;
+  };
+  f.one = one;
+  return f;
+}
+var anNoise40 = (x, y, z) => {
+  const X = Math.floor(x), Y2 = Math.floor(y), Z = Math.floor(z), s = (t2) => t2 * t2 * (3 - 2 * t2), u = s(x - X), v = s(y - Y2), w2 = s(z - Z), h = (a, b, c) => {
+    let q = (X + a) * 374761393 + (Y2 + b) * 668265263 + (Z + c) * 1274126177 | 0;
+    q = Math.imul(q ^ q >>> 13, 1274126177);
+    return ((q ^ q >>> 16) >>> 0) / 4294967296;
+  }, L = (a, b, t2) => a + (b - a) * t2;
+  return L(L(L(h(0, 0, 0), h(1, 0, 0), u), L(h(0, 1, 0), h(1, 1, 0), u), v), L(L(h(0, 0, 1), h(1, 0, 1), u), L(h(0, 1, 1), h(1, 1, 1), u), v), w2);
+};
+/* one kind's mesh at one level of detail (0 close, 1 across the path, 2 far). A generator: it hands back control every so often */
+function* anBuild40(k, lod) {
+  const [S2, K] = anDescribe40(k), h = S2.h * [1.1, 2.1, 2.9][lod], thin = h * 0.8, seenL = {}, legs = lod ? K.B.filter((b) => b.p >= 3 && b.p <= 6 && (seenL[b.p] = (seenL[b.p] || 0) + 1) > 1) : [], B2 = K.B.filter((b) => !legs.includes(b)).map((b) => ({ ...b, ra: Math.max(b.ra, thin), rb: Math.max(b.rb, thin) })), f0 = anField40(B2), fz = S2.fuzz && lod === 0 ? S2.fuzz : 0, sh = K.shag && lod < 2 ? K.shag : null;
+  /* wool and manes: the skin itself is lumpy */
+  const f = fz || sh ? (x, y, z) => {
+    let d = f0(x, y, z);
+    if (Math.abs(d) < h * 3) {
+      let a = fz;
+      if (sh) {
+        let bd = 1e9, bi = 0;
+        for (let i = 0; i < B2.length; i++) {
+          const e = f0.one(i * 12, x, y, z);
+          if (e < bd) bd = e, bi = i;
+        }
+        if (sh[1](B2[bi])) a = Math.max(a, sh[0]);
+      }
+      const q = 0.42 / Math.max(h, 0.03);
+      d -= (anNoise40(x * q + 40, y * q + 40, z * q + 40) - 0.5) * 2 * a;
+    }
+    return d;
+  } : f0;
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const b of B2) for (const [p, r] of [[b.a, b.ra], [b.b, b.rb]]) for (let q = 0; q < 3; q++) lo[q] = Math.min(lo[q], p[q] - r - 0.04), hi[q] = Math.max(hi[q], p[q] + r + 0.04);
+  const NX = Math.ceil((hi[0] - lo[0]) / h) + 5, NY = Math.ceil((hi[1] - lo[1]) / h) + 5, NZ = Math.ceil((hi[2] - lo[2]) / h) + 5, G4 = new Float32Array(NX * NY * NZ), ox = lo[0] - 2 * h, oy = lo[1] - 2 * h, oz = lo[2] - 2 * h, BS = 4, far = h * BS * 0.95 + 0.05 * (hi[1] - lo[1]);
+  for (let c = 0; c < NZ; c += BS) {
+    for (let b = 0; b < NY; b += BS) for (let a = 0; a < NX; a += BS) {
+      const d = f0(ox + (a + 1.5) * h, oy + (b + 1.5) * h, oz + (c + 1.5) * h), skip = Math.abs(d) > far;
+      for (let z = c; z < Math.min(NZ, c + BS); z++) for (let y = b; y < Math.min(NY, b + BS); y++) for (let x = a; x < Math.min(NX, a + BS); x++) G4[(z * NY + y) * NX + x] = skip ? d : f(ox + x * h, oy + y * h, oz + z * h);
+    }
+    yield;
+  }
+  const id = new Int32Array(NX * NY * NZ).fill(-1), P = [], N2 = [], I3 = [], g = 1e-3 + h * 0.15, st = NX, sl = NX * NY;
+  for (let z = 0; z < NZ - 1; z++) {
+    for (let y = 0; y < NY - 1; y++) for (let x = 0; x < NX - 1; x++) {
+      const o = z * sl + y * st + x;
+      let m = 0;
+      for (let c = 0; c < 8; c++) if (G4[o + (c & 1) + (c >> 1 & 1) * st + (c >> 2) * sl] < 0) m |= 1 << c;
+      if (!m || m === 255) continue;
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (let a = 0; a < 8; a++) for (const e of [1, 2, 4]) if (!(a & e)) {
+        const b = a | e;
+        if ((m >> a & 1) === (m >> b & 1)) continue;
+        const va = G4[o + (a & 1) + (a >> 1 & 1) * st + (a >> 2) * sl], vb = G4[o + (b & 1) + (b >> 1 & 1) * st + (b >> 2) * sl], t2 = va / (va - vb);
+        sx += (a & 1) + (e === 1 ? t2 : 0), sy += (a >> 1 & 1) + (e === 2 ? t2 : 0), sz += (a >> 2) + (e === 4 ? t2 : 0), n++;
+      }
+      let px = ox + (x + sx / n) * h, py = oy + (y + sy / n) * h, pz = oz + (z + sz / n) * h, nx = 0, ny = 1, nz = 0;
+      /* slide it onto the real skin, and take the way it faces from the skin too */
+      for (let q = 0; q < 2; q++) {
+        const d = f(px, py, pz);
+        nx = f(px + g, py, pz) - f(px - g, py, pz), ny = f(px, py + g, pz) - f(px, py - g, pz), nz = f(px, py, pz + g) - f(px, py, pz - g);
+        const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l, ny /= l, nz /= l;
+        const mv = Math.max(-h * 0.45, Math.min(h * 0.45, d));
+        if (q === 0) px -= nx * mv, py -= ny * mv, pz -= nz * mv;
+      }
+      id[o] = P.length / 3;
+      P.push(px, py, pz), N2.push(nx, ny, nz);
+    }
+    if (z % 6 === 0) yield;
+  }
+  for (let z = 1; z < NZ - 1; z++) for (let y = 1; y < NY - 1; y++) for (let x = 1; x < NX - 1; x++) {
+    const o = z * sl + y * st + x, a = G4[o] < 0;
+    for (const [e, u, v] of [[1, st, sl], [st, sl, 1], [sl, 1, st]]) {
+      if (a === G4[o + e] < 0) continue;
+      const p = id[o], q = id[o - u], r = id[o - u - v], s = id[o - v];
+      if (p < 0 || q < 0 || r < 0 || s < 0) continue;
+      a ? I3.push(p, q, r, p, r, s) : I3.push(p, r, q, p, s, r);
+    }
+  }
+  yield;
+  /* colour, which bone moves it and how much, and where the stripes run */
+  const nv = P.length / 3, mx9 = nv + K.P.length / 3 + 200, C2 = new Float32Array(mx9 * 3), R5 = new Uint8Array(mx9 * 4), e = [0, 0, 0], [ny0, nz0, nl] = K.neck, nd = [K.head[0] - ny0, K.head[1] - nz0], nL = nd[0] * nd[0] + nd[1] * nd[1] || 1;
+  for (let i = 0; i < nv; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], up = N2[i * 3 + 1];
+    let best = 1e9, bi = 0, sw = 0;
+    e[0] = e[1] = e[2] = 0;
+    const D = [];
+    for (let j = 0; j < B2.length; j++) {
+      const d = f0.one(j * 12, x, y, z);
+      D.push(d);
+      if (d < best) best = d, bi = j;
+    }
+    for (let j = 0; j < B2.length; j++) {
+      const w3 = Math.exp((B2[j].cb * (1 + lod) - D[j] + best) / (h * 0.32));
+      
+      if (w3 < 0.02) continue;
+      sw += w3;
+      for (let q = 0; q < 3; q++) e[q] += B2[j].c[q] * w3;
+    }
+    const b = B2[bi], p = b.p;
+    let m = 0;
+    /* darker along the back, paler underneath */
+    if (p === 0 && !/^(panda|sheep|penguin)$/.test(k)) m = up > 0 ? up * up * 0.6 : Math.min(1, -up * 1.25), sw && [0, 1, 2].forEach((q) => e[q] = (e[q] / sw * (1 - m) + (up > 0 ? K.back : K.belly)[q] * m) * sw);
+    if (K.muz && p === 2) {
+      const q = Math.hypot(x, y - K.muz[0][1], z - K.muz[0][2]) / K.muz[1], w3 = Math.max(0, Math.min(1, (1.25 - q) * 3));
+      for (let a = 0; a < 3; a++) e[a] = (e[a] / sw * (1 - w3) + K.muz[2][a] * w3) * sw;
+    }
+    for (let q = 0; q < 3; q++) C2[i * 3 + q] = e[q] / sw;
+    let w1 = 0, w2 = 0;
+    if (p >= 3 && p <= 6) {
+      const L = K.leg[p - 3] || [1, 0, 0, 0], top = L[0] - (L[0] - Math.max(0, L[2])) * 0.12;
+      w1 = Math.max(0, Math.min(1, (top - y) / Math.max(0.02, (L[0] - Math.max(0, L[2])) * 0.55)));
+      w2 = Math.max(0, Math.min(1, 0.5 + (L[2] - y) / (h * 2.4)));
+    } else if (p === 1 || p === 2 || p === 8) w1 = p === 1 ? Math.max(0, Math.min(1, ((y - ny0) * nd[0] + (z - nz0) * nd[1]) / nL)) : 1, w2 = p === 8 ? Math.max(0, Math.min(1, (K.trunk[0] - y) / K.trunk[2])) : 0;
+    else if (p === 7) w1 = Math.max(0, Math.min(1, (K.tail[1] - z) / 1.8));
+    R5[i * 4] = p, R5[i * 4 + 1] = w1 * 255, R5[i * 4 + 2] = w2 * 255, R5[i * 4 + 3] = b.only ? 255 : 0;
+  }
+  /* from a few steps back the legs are plain tubes, so they stay as thin as they should be and never web together */
+  for (const p of [3, 4, 5, 6]) {
+    const Q = legs.filter((b) => b.p === p), L = K.leg[p - 3] || [1, 0, 0, 0], sp = Math.max(0.02, L[0] - Math.max(0, L[2]));
+    if (!Q.length) continue;
+    const n = lod === 1 ? 6 : 4, V3 = [[...Q[0].a, Q[0].ra, Q[0].c]];
+    for (const b of Q) V3.push([...b.b, b.rb, b.c]);
+    const pts = V3.map((v) => v.slice(0, 4)), i0 = K.P.length / 3;
+    K.horn(pts, "#ffffff", { n, rig: [p, 1, 0] });
+    K.legN = (K.legN || 0) + 1;
+    for (let i = i0; i < K.P.length / 3; i++) {
+      const c = V3[Math.floor((i - i0) / n)][4], y = K.P[i * 3 + 1];
+      K.C[i * 3] = c[0], K.C[i * 3 + 1] = c[1], K.C[i * 3 + 2] = c[2];
+      K.G[i * 4 + 1] = Math.max(0, Math.min(1, (L[0] - sp * 0.12 - y) / (sp * 0.55)));
+      K.G[i * 4 + 2] = Math.max(0, Math.min(1, 0.5 + (L[2] - y) / (S2.h * 2.4)));
+      K.G[i * 4 + 3] = 1;
+    }
+  }
+  const nLeg = legs.length ? K.P.length / 3 : 0, n3 = nLeg ? (lod === 1 ? 6 : 4) * [3, 4, 5, 6].reduce((a, p) => a + (legs.some((b) => b.p === p) ? legs.filter((b) => b.p === p).length + 1 : 0), 0) : 0;
+  /* the hard bits go on the end; far away, only what you'd notice */
+  const keepHard = lod < 2 || /elephant|bison|reindeer|flamingo|ostrich|rhino|penguin/.test(k);
+  let n0 = nv;
+  {
+    const from = keepHard ? 0 : nLeg - n3, cnt = K.P.length / 3 - from;
+    if (cnt > 0 && (keepHard || n3)) {
+      for (let i = from * 3; i < K.P.length; i++) P.push(K.P[i]), N2.push(K.N[i]);
+      C2.set(K.C.slice(from * 3), nv * 3);
+      for (let i = from; i < from + cnt; i++) {
+        const o = (nv + i - from) * 4;
+        R5[o] = K.G[i * 4], R5[o + 1] = K.G[i * 4 + 1] * 255, R5[o + 2] = K.G[i * 4 + 2] * 255, R5[o + 3] = K.G[i * 4 + 3] ? 0 : 128;
+      }
+      for (let i = 0; i < K.I.length; i += 3) if (K.I[i] >= from && K.I[i + 1] >= from && K.I[i + 2] >= from) I3.push(K.I[i] + nv - from, K.I[i + 1] + nv - from, K.I[i + 2] + nv - from);
+      n0 += cnt;
+    }
+  }
+  const geo = new THREE76.BufferGeometry();
+  geo.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(P), 3));
+  geo.setAttribute("normal", new THREE76.BufferAttribute(new Float32Array(N2), 3));
+  geo.setAttribute("color", new THREE76.BufferAttribute(C2.slice(0, n0 * 3), 3));
+  geo.setAttribute("aRig40", new THREE76.BufferAttribute(R5.slice(0, n0 * 4), 4, false));
+  geo.setIndex(new THREE76.BufferAttribute(n0 > 65535 ? new Uint32Array(I3) : new Uint16Array(I3), 1));
+  geo.boundingSphere = new THREE76.Sphere(new THREE76.Vector3(0, 1, 0), 400);
+  geo.userData.an = { K, S2, tall: hi[1] };
+  return geo;
+}
+/* ---- the walking, done by the graphics chip ---- */
+var AN40_V = `
+attribute vec4 aRig40;
+attribute vec4 aPh40;
+uniform vec4 uLeg40[4];
+uniform vec4 uNeck40;
+uniform vec4 uMov40;
+uniform vec4 uTail40;
+uniform float uT40;
+void rx40(inout vec3 p, inout vec3 n, vec2 o, float a) {
+  float c = cos(a), s = sin(a);
+  vec2 d = p.yz - o;
+  p.yz = o + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+  n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
+}
+void walk40(inout vec3 p, inout vec3 n) {
+  float part = floor(aRig40.x + .5), w = aRig40.y / 255., v = aRig40.z / 255., ph = aPh40.x * 6.28318, am = aPh40.y, gz = aPh40.z, sd = aPh40.w * 6.28318;
+  if (part > 2.5 && part < 6.5) {
+    int i = int(part - 2.5);
+    vec4 L = i == 0 ? uLeg40[0] : i == 1 ? uLeg40[1] : i == 2 ? uLeg40[2] : uLeg40[3];
+    float hind = i < 2 ? 1. : 0., off = uMov40.w > .5 ? (i == 0 || i == 2 ? 0. : .5) : (i == 0 ? 0. : i == 1 ? .5 : i == 2 ? .25 : .75), q = ph + off * 6.28318;
+    float sw = sin(q) * uMov40.x * am, up = max(0., cos(q)) * am;
+    rx40(p, n, L.zw, up * v * (hind > .5 ? .55 : 1.05) * uMov40.x * 2.1);
+    rx40(p, n, L.xy, -(sw + (hind > .5 ? 0. : up * .12)) * w);
+  } else if (part > .5 && part < 2.5 || part > 7.5) {
+    if (part > 7.5 && part < 8.5) {
+      float a = v * v * (sin(uT40 * .9 + sd) * .22 - gz * .35);
+      rx40(p, n, vec2(uNeck40.z, uNeck40.w + .35), a);
+      p.x += sin(uT40 * .7 + sd * 2.) * .16 * v * v;
+      w = 1.;
+    }
+    if (part > 8.5) {
+      p.z += sin(uT40 * 1.7 + sd) * .05 * w * abs(p.x);
+      if (uMov40.w > .5) w = 0.;
+    }
+    if (!(part > 8.5 && uMov40.w > .5)) {
+      rx40(p, n, uNeck40.zw, (part > 1.5 ? 1. : 0.) * (gz * uMov40.y * .28));
+      float look = (1. - am * .8) * (1. - gz) * sin(uT40 * .37 + sd) * .42 * w, c = cos(look), s = sin(look), z = p.z - uNeck40.y;
+      vec2 r = vec2(p.x * c + z * s, -p.x * s + z * c);
+      p.x = r.x;
+      p.z = r.y + uNeck40.y;
+      n.xz = vec2(n.x * c + n.z * s, -n.x * s + n.z * c);
+      rx40(p, n, uNeck40.xy, w * (gz * uMov40.y + sin(ph * 2.) * .035 * am + sin(uT40 * .8 + sd) * .02));
+    }
+  } else if (part > 6.5) {
+    p.x += (sin(uT40 * (1.4 + am) + sd - w * 2.) * uTail40.z + sin(ph - w * 3.) * am * uTail40.w) * w * w;
+  } else {
+    p.xy *= 1. + sin(uT40 * 1.3 + sd) * .006;
+  }
+  float wd = uMov40.z * am;
+  if (wd > .001) {
+    float a = sin(ph) * wd, c = cos(a), s = sin(a);
+    p.xy = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+  }
+  p.y += abs(sin(ph)) * am * uTail40.x;
+}`;
+var AN40_F = `
+uniform float uPat40;
+varying vec3 vR40;
+varying vec3 vN40;
+varying float vH40;
+float h40(vec2 p) { return fract(sin(dot(mod(p, 97.), vec2(12.9898, 78.233))) * 43758.5453); }
+float n40(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h40(i), h40(i + vec2(1., 0.)), f.x), mix(h40(i + vec2(0., 1.)), h40(i + 1.), f.x), f.y); }
+/* the nearest two of a scatter of points: patches, rosettes and shell plates all come from this */
+vec3 w40(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec3 m = vec3(9., 9., 0.);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), r = g + vec2(h40(i + g), h40(i + g + 31.)) * .74 + .13 - f;
+    float d = dot(r, r);
+    if (d < m.x) m = vec3(d, m.x, h40(i + g + 7.)); else if (d < m.y) m.y = d;
+  }
+  return vec3(sqrt(m.xy), m.z);
+}
+vec3 coat40(vec3 c) {
+  vec3 p = vR40;
+  float far = smoothstep(14., 60., vViewPosition.z);
+  if (vH40 < .3 || vH40 > .8) {
+    vec2 s = vec2(p.z + p.x * .55, p.y + p.x * .35);
+    if (uPat40 < 1.5 && uPat40 > .5) {
+      /* zebra: hoops round the body, leaning back over the rump, rings down the legs, hoops up the neck */
+      float rp = smoothstep(.05, -.45, p.z), v = p.z * 27. + max(0., p.y - 1.05) * smoothstep(.3, .75, p.z) * 25. - (1.25 - p.y) * rp * 17. - max(0., .74 - p.y) * (44. - rp * 16.) + (n40(s * 7.) - .5) * 1.9;
+      float k = smoothstep(-.12, .12, sin(v) - .02 - max(0., -vN40.y - .35) * 1.6);
+      c = mix(c, vec3(.018, .015, .014), k * (1. - far * .25));
+    } else if (uPat40 < 2.5 && uPat40 > .5) {
+      float leg = smoothstep(.5, .34, p.y), v = p.z * 36. - max(0., .5 - p.y) * 34. + (n40(s * 5.) - .5) * 5.5, k = smoothstep(.62, .82, sin(v) + (n40(s * 9. + 9.) - .5) * 1.1 - max(0., -vN40.y) * 1.4 - leg * .35);
+      c = mix(c, vec3(.022, .013, .008), k * .94);
+    } else if (uPat40 < 3.5 && uPat40 > .5) {
+      vec3 w = w40(s * vec2(3.4, 3.1) + (n40(s * 6.) - .5) * .5);
+      float low = smoothstep(.7, 1.35, p.y), k = smoothstep(.05, .13, w.y - w.x) * low * smoothstep(-.75, -.3, vN40.y);
+      c = mix(c, mix(vec3(.33, .13, .04), vec3(.17, .06, .02), w.z), k * .95 * (1. - smoothstep(4.62, 4.75, p.y)));
+    } else if (uPat40 < 4.5 && uPat40 > .5) {
+      vec3 w = w40(s * 14.5);
+      float leg = smoothstep(.42, .28, p.y), hd = smoothstep(.66, .78, p.z), sm = max(leg, hd), ring = smoothstep(.46, .38, w.x) * mix(smoothstep(.17, .25, w.x), 1., sm) * smoothstep(.18, .42, n40(s * 30.) + sm * .5), dot2 = smoothstep(.3, .24, w.x);
+      c = mix(c * mix(1., .86, smoothstep(.3, .1, w.x) * (1. - sm)), vec3(.03, .02, .014), mix(ring, dot2, sm) * .9 * smoothstep(-.75, -.35, vN40.y) * (1. - far * .5));
+    } else if (uPat40 < 5.5 && uPat40 > .5) {
+      vec3 w = w40(s * 15.);
+      c = mix(c, vec3(.03, .02, .014), smoothstep(.3, .22, w.x) * .92 * smoothstep(-.7, -.3, vN40.y) * (1. - far * .5));
+    } else if (uPat40 < 6.5 && uPat40 > .5) {
+      /* creased hide: fine cracks, deeper where it folds */
+      float a = abs(n40(vec2(s.x * 16., s.y * 30.)) - .5), b = abs(n40(vec2(s.x * 34. + 5., s.y * 22.)) - .5);
+      c *= mix((1. - .2 * smoothstep(.09, .0, a) - .12 * smoothstep(.08, .0, b)) * (.95 + .1 * n40(s * 60.)), .96, smoothstep(5., 17., vViewPosition.z)) * (.86 + .26 * n40(s * 3.1));
+    } else if (uPat40 > 9.5 && uPat40 < 10.5) {
+      vec2 q = fract(vec2(p.z * 13., (p.x + p.y * .4) * 13.)) - .5;
+      float e = max(abs(q.x), abs(q.y));
+      c *= mix(1.1, .6, smoothstep(.34, .48, e)) * (.82 + .36 * h40(floor(vec2(p.z * 13., (p.x + p.y * .4) * 13.))));
+    } else if (uPat40 > 10.5 && vH40 > .8) {
+      vec3 w = w40(vec2(p.z, p.x) * 5.2 + vec2(0., p.y * 1.5));
+      float r = fract((w.y - w.x) * 7.);
+      c *= mix(.5, 1., smoothstep(.02, .1, w.y - w.x)) * mix(.86, 1.12, smoothstep(.1, .5, w.x)) * (.94 + .12 * step(.5, r));
+    } else if (uPat40 > 8.5 && uPat40 < 9.5) {
+      c = mix(c, c * .5, 0.);
+    } else if (uPat40 > 6.5 && uPat40 < 7.5) {
+      c *= .8 + .28 * n40(s * 34.);
+    }
+    /* a bit of hair */
+    if (far < .99) c *= mix(.86 + .28 * n40(vec2(s.x * 34., s.y * 90. + p.x * 60.)), 1., smoothstep(6., 26., vViewPosition.z));
+  }
+  return c;
+}`;
+function anMat40(k, geo) {
+  const { K, S2 } = geo.userData.an, L = [0, 1, 2, 3].map((i) => new THREE76.Vector4(...K.leg[i] || [1, 0, 0, 0])), U = {
+    uLeg40: { value: L },
+    uNeck40: { value: new THREE76.Vector4(K.neck[0], K.neck[1], K.head[0], K.head[1]) },
+    uMov40: { value: new THREE76.Vector4(S2.amp || (S2.pole ? 0.3 : S2.paw ? 0.44 : 0.38), S2.gz || 0, S2.waddle || 0, S2.legs === 2 || k === "penguin" ? 1 : 0) },
+    uTail40: { value: new THREE76.Vector4(S2.hop || 0.012 * (K.head[0] || 1), 0, K.sway ? 0.05 : 0.05 + (S2.tail ? S2.tail[1] * 0.12 : 0), K.sway ? 0.42 * K.sway : 0.06) },
+    uPat40: { value: S2.pat || 0 },
+    uT40: AN40.uT
+  }, vs = (s) => AN40_V + "\nvarying vec3 vR40; varying vec3 vN40; varying float vH40;\n" + s;
+  const m = mat32(new THREE76.MeshLambertMaterial({ vertexColors: true }), "RIM32");
+  m.onBeforeCompile = (sh2) => {
+    Object.assign(sh2.uniforms, U);
+    sh2.vertexShader = vs(sh2.vertexShader).replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvec3 p40 = position; vR40 = position; vN40 = normal; vH40 = aRig40.w / 255.; walk40(p40, objectNormal);").replace("#include <begin_vertex>", "vec3 transformed = p40;");
+    sh2.fragmentShader = sh2.fragmentShader.replace("#include <common>", "#include <common>\n" + (/varying vec3 vViewPosition/.test(sh2.fragmentShader) || /lights_lambert_pars_fragment/.test(sh2.fragmentShader) ? "" : "") + AN40_F.replace(/vViewPosition\.z/g, "vDst40")).replace("varying float vH40;", "varying float vH40; varying float vDst40;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = coat40(diffuseColor.rgb);");
+    sh2.vertexShader = sh2.vertexShader.replace("varying float vH40;", "varying float vH40; varying float vDst40;").replace("#include <project_vertex>", "#include <project_vertex>\nvDst40 = -mvPosition.z;");
+  };
+  m.customProgramCacheKey = () => "zooAni40";
+  const d = new THREE76.MeshDepthMaterial({ depthPacking: THREE76.RGBADepthPacking });
+  d.onBeforeCompile = (sh2) => {
+    Object.assign(sh2.uniforms, U);
+    sh2.vertexShader = AN40_V + "\n" + sh2.vertexShader.replace("#include <begin_vertex>", "vec3 transformed = position, n40v = vec3(0., 1., 0.); walk40(transformed, n40v);");
+  };
+  d.customProgramCacheKey = () => "zooAniD40";
+  return [m, d];
+}
+/* a kind's meshes, or null while they're still being made */
+function anGet40(k, lod, d = 0) {
+  const key2 = k + lod, g = AN40.geo.get(key2);
+  if (g) return g;
+  if (!AN40.want.includes(key2)) AN40.want.push(key2);
+  (AN40.pri = AN40.pri || {})[key2] = d + lod * 4;
+  return null;
+}
+/* a few milliseconds of making a frame, nearest first */
+function anWork40(ms) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    if (!AN40.job) {
+      if (!AN40.want.length) return;
+      if (AN40.want.length > 1 && AN40.pri) AN40.want.sort((a, b) => (AN40.pri[a] || 0) - (AN40.pri[b] || 0));
+      const key2 = AN40.want.shift();
+      if (AN40.geo.has(key2)) continue;
+      AN40.job = [key2, anBuild40(key2.slice(0, -1), +key2.slice(-1))];
+    }
+    try {
+      const r = AN40.job[1].next();
+      if (!r.done) continue;
+      const [key2] = AN40.job, k = key2.slice(0, -1);
+      let mt = null;
+      for (const l of [0, 1, 2]) mt = mt || AN40.geo.get(k + l) && [AN40.geo.get(k + l).mat, AN40.geo.get(k + l).dep];
+      const [mat2, dep] = mt || anMat40(k, r.value);
+      AN40.geo.set(key2, { geo: r.value, mat: mat2, dep });
+    } catch (e) {
+      console.warn("[overpass] animal", AN40.job[0], e);
+      AN40.geo.set(AN40.job[0], false);
+    }
+    AN40.job = null;
+  }
+}
+/* ---- the zoo's one picture: thirty signs on top, then seven full-width strips that repeat along whatever they're wrapped round ---- */
+var ZB40 = { mesh: 0, glass: 1, soil: 2, thatch: 3, rock: 4, wood: 5, tuft: 6 }, ZTW40 = 1024, ZTH40 = 1536, _zt40 = null;
+var zv40 = (b, k) => 1 - (640 + b * 128 + 5 + 118 * k) / ZTH40;
+function zooTex() {
+  if (_zt40) return _zt40;
+  const c = document.createElement("canvas");
+  c.width = ZTW40;
+  c.height = ZTH40;
+  const x = c.getContext("2d"), r = mulberry(77), Y0 = (b) => 640 + b * 128;
+  /* the signs */
+  const W3 = 170, H3 = 128;
+  ZOO_KEYS.forEach((k, i) => {
+    x.save();
+    x.translate(i % 6 * W3, Math.floor(i / 6) * H3);
+    x.beginPath();
+    x.rect(0, 0, W3, H3);
+    x.clip();
+    const g = x.createLinearGradient(0, 0, 0, H3);
+    g.addColorStop(0, "#fbf5e4"), g.addColorStop(1, "#efe3c4");
+    x.fillStyle = "#2c4a34";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = g;
+    x.fillRect(4, 4, W3 - 8, H3 - 8);
+    x.fillStyle = "#2f6b45";
+    x.fillRect(4, 58, W3 - 8, 27);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#000";
+    x.font = "42px system-ui,sans-serif";
+    x.fillText(ZOO_ICON[k], W3 / 2, 33);
+    x.fillStyle = "#fffdf2";
+    const nm = fnName(k).toUpperCase();
+    fitText(x, nm, W3 - 18, 22, void 0, 900);
+    x.fillText(nm, W3 / 2, 73);
+    x.fillStyle = "#43351f";
+    x.font = "600 11.5px system-ui,sans-serif";
+    const L = [""];
+    for (const s of ZOO_K[k][7].split(" ")) x.measureText(L[L.length - 1] + " " + s).width > W3 - 18 ? L.push(s) : L[L.length - 1] += (L[L.length - 1] ? " " : "") + s;
+    L.slice(0, 3).forEach((s, q) => x.fillText(s, W3 / 2, 97 + q * 13));
+    x.restore();
+  });
+  /* welded wire on green posts */
+  let y0 = Y0(ZB40.mesh);
+  x.strokeStyle = "#3c5145";
+  x.lineWidth = 3;
+  x.beginPath();
+  for (let i = 0; i <= 1024; i += 21.333) x.moveTo(i, y0 + 6), x.lineTo(i, y0 + 124);
+  for (const y of [10, 32, 54, 76, 98, 120]) x.moveTo(0, y0 + y), x.lineTo(1024, y0 + y);
+  x.stroke();
+  x.fillStyle = "#34493d";
+  for (const i of [0, 256, 512, 768]) x.fillRect(i, y0, 16, 128);
+  x.fillRect(0, y0 + 2, 1024, 7);
+  /* viewing glass: you mostly see the reflections in it */
+  y0 = Y0(ZB40.glass);
+  x.lineCap = "butt";
+  for (let p = 0; p < 4; p++) for (const [a, b, l, w2] of [[26, 40, 26, 3.4], [37, 40, 13, 2.6]]) {
+    x.strokeStyle = "rgba(238,247,250,1)";
+    x.lineWidth = w2;
+    x.beginPath();
+    x.moveTo(p * 256 + a, y0 + b);
+    x.lineTo(p * 256 + a + l * 0.8, y0 + b - l);
+    x.stroke();
+  }
+  /* soil and grit */
+  y0 = Y0(ZB40.soil);
+  x.fillStyle = "#dedede";
+  x.fillRect(0, y0, 1024, 128);
+  for (let i = 0; i < 5200; i++) {
+    const v = 168 + r() * 87 | 0;
+    x.fillStyle = `rgba(${v},${v},${v},.6)`;
+    x.fillRect(r() * 1024, y0 + r() * 125, 1 + r() * 5, 1 + r() * 3);
+  }
+  for (let i = 0; i < 150; i++) {
+    const a = r() * 1024, b = y0 + 6 + r() * 116, s = 1 + r() * 2.4;
+    x.fillStyle = "rgba(70,70,70,.4)";
+    x.beginPath(), x.ellipse(a + 1, b + 1, s * 1.3, s, 0, 0, 7), x.fill();
+    x.fillStyle = "#fdfdfd";
+    x.beginPath(), x.ellipse(a, b, s * 1.2, s * 0.9, 0, 0, 7), x.fill();
+  }
+  /* thatch */
+  y0 = Y0(ZB40.thatch);
+  x.fillStyle = "#97793f";
+  x.fillRect(0, y0, 1024, 128);
+  for (let k = 0; k < 5; k++) {
+    for (let i = 0; i < 900; i++) {
+      const a = r() * 1024, b = y0 + k * 26 + r() * 8, l = 18 + r() * 16;
+      x.strokeStyle = r() < 0.5 ? "rgba(214,184,112,.75)" : r() < 0.6 ? "rgba(110,82,40,.7)" : "rgba(170,138,76,.8)";
+      x.lineWidth = 1.5;
+      x.beginPath(), x.moveTo(a, b), x.lineTo(a + (r() - 0.5) * 5, b + l), x.stroke();
+    }
+    x.fillStyle = "rgba(40,26,8,.28)";
+    x.fillRect(0, y0 + k * 26 + 24, 1024, 4);
+  }
+  /* rock */
+  y0 = Y0(ZB40.rock);
+  x.fillStyle = "#cfcac0";
+  x.fillRect(0, y0, 1024, 128);
+  for (let i = 0; i < 700; i++) {
+    const v = r();
+    x.fillStyle = v < 0.5 ? `rgba(92,86,76,${0.05 + r() * 0.12})` : `rgba(255,252,244,${0.05 + r() * 0.16})`;
+    x.beginPath(), x.ellipse(r() * 1024, y0 + r() * 128, 6 + r() * 46, 3 + r() * 12, (r() - 0.5) * 0.7, 0, 7), x.fill();
+  }
+  for (let i = 0; i < 46; i++) {
+    let a = r() * 1024, b = y0 + r() * 128;
+    x.strokeStyle = `rgba(48,42,36,${0.25 + r() * 0.35})`;
+    x.lineWidth = 0.8 + r() * 1.8;
+    x.beginPath(), x.moveTo(a, b);
+    for (let k = 0; k < 5; k++) x.lineTo(a += (r() - 0.3) * 40, b += (r() - 0.5) * 26);
+    x.stroke();
+  }
+  /* boards */
+  y0 = Y0(ZB40.wood);
+  for (let k = 0; k < 4; k++) {
+    const v = 0.88 + r() * 0.2;
+    x.fillStyle = `rgb(${[218 * v, 206 * v, 190 * v].map(Math.round).join(",")})`;
+    x.fillRect(0, y0 + k * 32, 1024, 32);
+    for (let i = 0; i < 80; i++) {
+      x.strokeStyle = r() < 0.6 ? "rgba(74,52,32,.28)" : "rgba(255,246,226,.35)";
+      x.lineWidth = 0.8 + r();
+      const a = r() * 1024, b = y0 + k * 32 + 3 + r() * 26;
+      x.beginPath(), x.moveTo(a, b), x.bezierCurveTo(a + 40, b + (r() - 0.5) * 5, a + 90, b + (r() - 0.5) * 5, a + 130 + r() * 90, b), x.stroke();
+    }
+    x.fillStyle = "rgba(38,24,12,.7)";
+    x.fillRect(0, y0 + k * 32 + 30, 1024, 2);
+    for (let i = 0; i < 4; i++) x.fillRect((i * 256 + k * 97) % 1024, y0 + k * 32, 2, 32);
+  }
+  /* long grass, reeds, bamboo, a flowering shrub: four squares, 256 across */
+  y0 = Y0(ZB40.tuft);
+  x.save();
+  x.beginPath(), x.rect(0, y0, 1024, 128), x.clip();
+  x.lineCap = "round";
+  for (let i = 0; i < 90; i++) {
+    const a = 24 + r() * 208, h = 50 + r() * 66, l = (r() - 0.5) * 44, v = 0.7 + r() * 0.5;
+    x.strokeStyle = `rgb(${[122 * v, 142 * v, 66 * v].map(Math.round).join(",")})`, x.lineWidth = 3.4;
+    x.beginPath(), x.moveTo(a, y0 + 128), x.quadraticCurveTo(a + l * 0.2, y0 + 128 - h * 0.6, a + l, y0 + 128 - h), x.stroke();
+  }
+  for (let i = 0; i < 40; i++) {
+    const a = 284 + r() * 200, h = 70 + r() * 50, l = (r() - 0.5) * 22, v = 0.75 + r() * 0.45;
+    x.strokeStyle = `rgb(${[104 * v, 134 * v, 74 * v].map(Math.round).join(",")})`, x.lineWidth = 3.2;
+    x.beginPath(), x.moveTo(a, y0 + 128), x.quadraticCurveTo(a, y0 + 128 - h * 0.6, a + l, y0 + 128 - h), x.stroke();
+    if (i % 3 === 0) x.strokeStyle = "#5d3d22", x.lineWidth = 8, x.beginPath(), x.moveTo(a + l * 0.96, y0 + 132 - h), x.lineTo(a + l * 0.8, y0 + 150 - h), x.stroke();
+  }
+  for (let i = 0; i < 13; i++) {
+    const a = 532 + i * 18 + r() * 8, l = (r() - 0.5) * 18, v = 0.8 + r() * 0.4;
+    x.strokeStyle = `rgb(${[126 * v, 152 * v, 70 * v].map(Math.round).join(",")})`, x.lineWidth = 6;
+    x.beginPath(), x.moveTo(a, y0 + 128), x.lineTo(a + l, y0 + 6), x.stroke();
+    for (let k = 0; k < 9; k++) {
+      const q = 0.25 + r() * 0.72, u = a + l * q, w2 = y0 + 128 - 122 * q, d = r() < 0.5 ? -1 : 1;
+      x.fillStyle = `rgb(${[92 * v, 140 * v, 60 * v].map(Math.round).join(",")})`;
+      x.beginPath(), x.moveTo(u, w2), x.quadraticCurveTo(u + d * 14, w2 - 10, u + d * 30, w2 + 3), x.quadraticCurveTo(u + d * 14, w2 + 1, u, w2 + 4), x.fill();
+    }
+  }
+  for (let i = 0; i < 620; i++) {
+    const a = r() * 6.28, q = Math.sqrt(r()), u = 896 + Math.cos(a) * q * 108, w2 = y0 + 76 + Math.sin(a) * q * 50, v = 0.6 + r() * 0.55;
+    x.fillStyle = i % 17 === 0 ? ["#f4d35e", "#f08aa0", "#ffffff"][i % 3] : `rgb(${[78 * v, 116 * v, 52 * v].map(Math.round).join(",")})`;
+    x.beginPath(), x.ellipse(u, w2, 7, 4.4, r() * 3, 0, 7), x.fill();
+  }
+  x.restore();
+  const t2 = new THREE76.CanvasTexture(c);
+  t2.colorSpace = THREE76.SRGBColorSpace;
+  t2.wrapS = THREE76.RepeatWrapping;
+  t2.anisotropy = 4;
+  /* aSoil40: up to .7 = how rough the ground is, .8 = never gets snowed on, 1 = water */
+  const mt = mat32(new THREE76.MeshLambertMaterial({ map: t2, vertexColors: true, alphaTest: 0.5, side: THREE76.DoubleSide }), "RIM32");
+  mt.onBeforeCompile = (sh2) => {
+    sh2.uniforms.uRel9 = REL9;
+    sh2.uniforms.uSoil13 = { value: groundRel9() };
+    sh2.uniforms.uT40 = AN40.uT;
+    sh2.uniforms.uSn40 = SEASON.uSnow;
+    sh2.uniforms.uBa40 = SEASON.uBare;
+    sh2.vertexShader = "attribute float aSoil40; varying vec4 vE40;\n" + sh2.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvE40 = vec4(position.xz / 7., aSoil40, normal.y);");
+    sh2.fragmentShader = "varying vec4 vE40; uniform sampler2D uSoil13; uniform float uT40, uSn40, uBa40; float vWet40;\n" + sh2.fragmentShader.replace("#include <common>", "#include <common>\n" + REL9_GLSL).replace("#include <color_fragment>", `#include <color_fragment>
+      vWet40 = step(.95, vE40.z);
+      if (vWet40 < .5) {
+        /* grass goes straw-coloured in winter, and snow settles on whatever faces up */
+        float gr = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 9., 0., 1.) * uBa40 * .7;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.35, .5, .15))) * vec3(1.35, 1.12, .66), gr);
+        if (vE40.z < .75) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .89, .93), smoothstep(.45, .8, vE40.w) * clamp(uSn40 * 1.4, 0., .94));
+      }`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      if (vWet40 > .5) {
+        vec2 q = vE40.xy * 7.;
+        vec2 g = vec2(cos(q.x * 2.1 + uT40 * 1.3) + .7 * cos(q.x * 3.7 - q.y * 2.6 + uT40 * 1.9), cos(q.y * 2.4 - uT40 * 1.1) - .6 * cos(q.x * 3.7 - q.y * 2.6 + uT40 * 1.9)) * .055;
+        normal = normalize((viewMatrix * vec4(g.x, 1., g.y, 0.)).xyz);
+        float fr = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (.85 + g.x * 2.2), vec3(.56, .7, .82), .07 + .5 * fr);
+        diffuseColor.rgb += smoothstep(.075, .1, g.x + g.y) * .25;
+      } else {
+        float rl = vE40.z > .72 ? 0. : vE40.z * relK9(length(vViewPosition));
+        if (rl > .004) {
+          vec2 dx = dFdx(vE40.xy), dy = dFdy(vE40.xy), s = textureGrad(uSoil13, vE40.xy, dx, dy).ba * 2. - 1.;
+          normal = normalize(normal - (viewMatrix * vec4(s.x, 0., s.y, 0.)).xyz * rl);
+        }
+      }`);
+  };
+  mt.customProgramCacheKey = () => "zooGround40";
+  return _zt40 = mt;
+}
+var ZOO_KEYS = Object.keys(ZOO_K);
+/* a few simple shapes that all go in one mesh: corners, which way they face, where on the picture, colour */
+function zooAcc40(ox, oz) {
+  const P = [], N2 = [], U3 = [], C2 = [], S5 = [], M = { soil: 0, n: 0 }, col3 = (c) => typeof c === "string" ? ac40(c) : c, v = (p, n, u, w2, c) => {
+    P.push(p[0] - ox, p[1], p[2] - oz), N2.push(n[0], n[1], n[2]), U3.push(u, w2), C2.push(c[0], c[1], c[2]), S5.push(M.soil), M.n++;
+  };
+  M.tri = (a, b, c, n, uv, k) => {
+    v(a, n, ...uv[0], k), v(b, n, ...uv[1], k), v(c, n, ...uv[2], k);
+  };
+  /* four corners going round, flat unless it's told each corner's own way */
+  M.quad = (a, b, c, d, uv, k, nn) => {
+    const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1, m = nn || [n, n, n, n].map((q) => q.map((s) => s / l)), K = Array.isArray(k[0]) ? k : [k, k, k, k];
+    v(a, m[0], ...uv[0], K[0]), v(b, m[1], ...uv[1], K[1]), v(c, m[2], ...uv[2], K[2]), v(a, m[0], ...uv[0], K[0]), v(c, m[2], ...uv[2], K[2]), v(d, m[3], ...uv[3], K[3]);
+  };
+  const band = (b, u0, u1, k0 = 0, k1 = 1) => [[u0, zv40(b, k1)], [u1, zv40(b, k1)], [u1, zv40(b, k0)], [u0, zv40(b, k0)]];
+  M.band = band;
+  /* a box stood on (x, y, z) */
+  M.box = (x, y, z, w2, h, d, yaw, c, b = ZB40.wood, o = {}) => {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw), k = col3(c), p = (a, q, e) => [x + a * w2 / 2 * cs + e * d / 2 * sn, y + q * h, z - a * w2 / 2 * sn + e * d / 2 * cs], s = (l) => l / 4;
+    for (const [a, e] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+      const A = a ? p(a, 0, a) : p(-e, 0, e), B2 = a ? p(a, 0, -a) : p(e, 0, e), l = a ? d : w2;
+      M.quad(A, B2, [B2[0], y + h, B2[2]], [A[0], y + h, A[2]], band(b, x * 0.13, x * 0.13 + s(l), 0, Math.min(1, h / 1.6)), k);
+    }
+    if (!o.flat) M.quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1), band(b, 0, s(w2), 0, Math.min(1, d / 1.6)), k);
+  };
+  /* a pole or a log from one place to another */
+  M.log = (a, b, r0, r1, c, n = 6, bd = ZB40.wood) => {
+    const d = new THREE76.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length() || 1, k = col3(c);
+    d.divideScalar(l);
+    const u = new THREE76.Vector3(Math.abs(d.y) > 0.8 ? 1 : 0, Math.abs(d.y) > 0.8 ? 0 : 1, 0.05).cross(d).normalize(), w2 = d.clone().cross(u), at = (p, r, i) => {
+      const t2 = i / n * Math.PI * 2, x = u.x * Math.cos(t2) + w2.x * Math.sin(t2), y = u.y * Math.cos(t2) + w2.y * Math.sin(t2), z = u.z * Math.cos(t2) + w2.z * Math.sin(t2);
+      return [[p[0] + x * r, p[1] + y * r, p[2] + z * r], [x, y, z]];
+    };
+    for (let i = 0; i < n; i++) {
+      const A = at(a, r0, i), B2 = at(a, r0, i + 1), C5 = at(b, r1, i + 1), D = at(b, r1, i);
+      M.quad(A[0], B2[0], C5[0], D[0], [[0, zv40(bd, i / n)], [0, zv40(bd, (i + 1) / n)], [l / 4, zv40(bd, (i + 1) / n)], [l / 4, zv40(bd, i / n)]], k, [A[1], B2[1], C5[1], D[1]]);
+      if (r1 > 0.05) M.tri(b, C5[0], D[0], [d.x, d.y, d.z], [[0, zv40(bd, 0.5)], [0.02, zv40(bd, 0.5)], [0.01, zv40(bd, 0.6)]], [k[0] * 1.35, k[1] * 1.3, k[2] * 1.2]);
+      if (r0 > 0.05) M.tri(a, B2[0], A[0], [-d.x, -d.y, -d.z], [[0, zv40(bd, 0.5)], [0.02, zv40(bd, 0.5)], [0.01, zv40(bd, 0.6)]], [k[0] * 1.35, k[1] * 1.3, k[2] * 1.2]);
+    }
+  };
+  /* a boulder */
+  M.rock = (x, y, z, rx, ry, rz, seed, c, yaw = 0) => {
+    const n = 8, m = 5, k = col3(c), cs = Math.cos(yaw), sn = Math.sin(yaw), G4 = [];
+    for (let i = 0; i <= m; i++) {
+      const row = [];
+      for (let j = 0; j <= n; j++) {
+        const a = i / m * Math.PI * 0.62, b = j % n / n * Math.PI * 2, q = 0.78 + 0.42 * hash4(seed + i * 13 + (i ? j % n : 0) * 71), X = Math.sin(a) * Math.cos(b) * rx * q, Z = Math.sin(a) * Math.sin(b) * rz * q, Y2 = (Math.cos(a) + 0.36) / 1.36 * ry * (0.86 + q * 0.16);
+        row.push([[x + X * cs + Z * sn, y - 0.12 + Y2, z - X * sn + Z * cs], q]);
+      }
+      G4.push(row);
+    }
+    for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
+      const A = G4[i][j], B2 = G4[i][j + 1], C5 = G4[i + 1][j + 1], D = G4[i + 1][j], t2 = (q) => k.map((e) => e * (0.55 + q[1] * 0.5));
+      if (i) M.quad(D[0], C5[0], B2[0], A[0], band(ZB40.rock, j * 0.09 + hash4(seed), j * 0.09 + 0.09 + hash4(seed), i / m, (i + 1) / m), [t2(D), t2(C5), t2(B2), t2(A)]);
+      else {
+        const e = [C5[0][0] - A[0][0], C5[0][1] - A[0][1], C5[0][2] - A[0][2]], f = [D[0][0] - A[0][0], D[0][1] - A[0][1], D[0][2] - A[0][2]], nn = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...nn) || 1, sg = nn[1] < 0 ? -1 : 1;
+        M.tri(A[0], D[0], C5[0], nn.map((q) => q / l * sg), [[0.1, zv40(ZB40.rock, 0.1)], [0.1, zv40(ZB40.rock, 0.3)], [0.16, zv40(ZB40.rock, 0.3)]], t2(A));
+      }
+    }
+  };
+  /* crossed cards of grass (0), reeds (1), bamboo (2) or a shrub (3) */
+  M.tuft = (x, y, z, w2, h, k, seed, tint = [1, 1, 1]) => {
+    const a = hash4(seed) * 3.14;
+    for (const q of [a, a + 1.57]) {
+      const c = Math.cos(q) * w2 / 2, s = Math.sin(q) * w2 / 2, u0 = k * 0.25 + 0.012, u1 = k * 0.25 + 0.238, up = [0, 1, 0];
+      M.quad([x - c, y - 0.05, z - s], [x + c, y - 0.05, z + s], [x + c, y + h, z + s], [x - c, y + h, z - s], [[u0, zv40(ZB40.tuft, 1)], [u1, zv40(ZB40.tuft, 1)], [u1, zv40(ZB40.tuft, 0)], [u0, zv40(ZB40.tuft, 0)]], tint, [up, up, up, up]);
+    }
+  };
+  /* a roof: a ridge along x, eaves all round */
+  M.roof = (x, y, z, w2, d, h, yaw, c, b = ZB40.thatch, ridge = 0.35) => {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw), k = col3(c), p = (a, q, e) => [x + a * cs + e * sn, y + q, z - a * sn + e * cs], R5 = w2 / 2 * ridge, A = p(-w2 / 2, 0, d / 2), B2 = p(w2 / 2, 0, d / 2), C5 = p(w2 / 2, 0, -d / 2), D = p(-w2 / 2, 0, -d / 2), E = p(-R5, h, 0), F3 = p(R5, h, 0), u = w2 / 4, f = d / 4;
+    M.quad(A, B2, F3, E, band(b, 0, u), k), M.quad(C5, D, E, F3, band(b, 0, u), k), M.quad(B2, C5, F3, F3, band(b, 0, f), k), M.quad(D, A, E, E, band(b, 0, f), k);
+    /* dark underneath */
+    M.quad(p(-w2 / 2, -0.02, -d / 2), p(w2 / 2, -0.02, -d / 2), p(w2 / 2, -0.02, d / 2), p(-w2 / 2, -0.02, d / 2), band(ZB40.wood, 0, u), k.map((q) => q * 0.35));
+  };
+  M.v = v;
+  M.mesh = () => {
+    if (!P.length) return null;
+    const G4 = new THREE76.BufferGeometry();
+    for (const [k, a, n] of [["position", P, 3], ["normal", N2, 3], ["uv", U3, 2], ["color", C2, 3]]) G4.setAttribute(k, new THREE76.BufferAttribute(new Float32Array(a), n));
+    G4.setAttribute("aSoil40", new THREE76.Uint8BufferAttribute(S5, 1, true));
+    return new THREE76.Mesh(G4, zooTex());
+  };
+  return M;
+}
+var ZSTONE40 = { sand: "#c9b190", savanna: "#b8ab92", forest: "#9a968a", mud: "#a39680", snow: "#e8eef3" };
+/* the outline of a yard: a softened rectangle, no two quite alike, straight along the front where you stand */
+function zooShape40(e) {
+  if (e.pts) return e.pts;
+  const out = [], n = 30;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 0.945 + 0.055 * hash4(e.seed + i * 37), x = Math.sign(c) * Math.pow(Math.abs(c), 0.42) * e.hw * (s > 0.5 ? 0.98 : q), z = Math.sign(s) * Math.pow(Math.abs(s), 0.42) * e.hd * (s > 0.2 ? 1 : q);
+    out.push([x, s > 0.55 ? e.hd : z]);
+  }
+  return e.pts = out;
+}
+/* what's in the yard besides the animals. All of it stays in the back third, where they don't walk */
+function zooDecor40(M, e, q, at, h, r) {
+  const k = e.k, side = r() < 0.5 ? -1 : 1, hw = e.hw, hd = e.hd, T5 = (lx, lz, dy = 0) => {
+    const [x, z] = at(lx, lz);
+    return [x, h(x, z) + dy, z];
+  }, st = ZSTONE40[q[3]], wd = "#8a6440", yaw = e.yaw, big = /^(elephant|giraffe|rhino|hippo)$/.test(k), zb = -hd * 0.72;
+  /* somewhere to get out of the rain */
+  if (/^(penguin|polar|seal)$/.test(k)) {
+    for (const [a, b, s] of [[0.62, 0.9, 1.5], [0.3, 1, 1.1], [0.84, 0.62, 1.1]]) {
+      const p = T5(side * hw * a, -hd * b * 0.86);
+      M.rock(p[0], p[1], p[2], 1.9 * s, 1.35 * s, 1.6 * s, e.seed + a * 100 | 0, k === "seal" ? "#a9b0b4" : "#eef5fa", r() * 3);
+    }
+  } else if (/^(lion|tiger|leopard|snowleopard|cheetah|bear|wolf|warthog)$/.test(k)) {
+    /* a den: three boulders and a dark way in */
+    const p = T5(side * hw * 0.58, zb), s = hw / 9;
+    for (const [a, b, w2, hh] of [[-1.5, 0, 1.2, 1.7], [1.5, 0, 1.2, 1.55], [0, -0.35, 2.3, 2.15]]) M.rock(p[0] + a * s * Math.cos(yaw) + b * Math.sin(yaw), p[1], p[2] - a * s * Math.sin(yaw) + b * Math.cos(yaw), w2 * s, hh * s, 1.25 * s, e.seed + a * 10 + 50 | 0, st, yaw);
+    const c = Math.cos(yaw), n = Math.sin(yaw), f = 1.02 * s, D = [];
+    for (let i = 0; i <= 8; i++) D.push([-Math.cos(i / 8 * Math.PI) * 0.72 * s, Math.sin(i / 8 * Math.PI) * 1.02 * s]);
+    const P9 = (a, b) => [p[0] + a * c + f * n, p[1] + b, p[2] - a * n + f * c];
+    for (let i = 0; i < 8; i++) M.tri(P9(0, -0.1), P9(...D[i + 1]), P9(...D[i]), [n, 0, c], [[0, zv40(ZB40.rock, 0.5)], [0.02, zv40(ZB40.rock, 0.5)], [0.01, zv40(ZB40.rock, 0.6)]], [0.02, 0.018, 0.016]);
+  } else if (hw > 4.6 && k !== "croc") {
+    const s = big ? 1.45 : 1, tk = k === "giraffe" ? 5.4 : k === "elephant" ? 4 : big ? 2.9 : 2.2, w2 = 3.6 * s, d = 2.6 * s, lx = side * (hw * 0.93 - w2 / 2), lz = -hd * 0.9 + d / 2, p = T5(lx, lz);
+    /* a timber house, boarded at the back and the sides, open at the front */
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const t2 = T5(lx + a * w2 * 0.46, lz + b * d * 0.44, -0.1);
+      M.log(t2, [t2[0], p[1] + tk, t2[2]], 0.11 * s, 0.1 * s, wd);
+    }
+    const bk = T5(lx, lz - d * 0.42), lf = T5(lx - w2 * 0.44, lz - 0.05), rt = T5(lx + w2 * 0.44, lz - 0.05);
+    M.box(bk[0], p[1] - 0.1, bk[2], w2 * 0.9, tk * 0.94, 0.08, yaw, "#9a7450", ZB40.wood);
+    for (const t2 of [lf, rt]) M.box(t2[0], p[1] - 0.1, t2[2], 0.08, tk * 0.94, d * 0.78, yaw, "#8c6846", ZB40.wood);
+    M.roof(p[0], p[1] + tk, p[2], w2 * 1.24, d * 1.3, 1.05 * s, yaw, "#d6c19a");
+    const fl = T5(lx, lz, 0.03);
+    M.box(fl[0], fl[1] - 0.1, fl[2], w2 * 0.86, 0.16, d * 0.78, yaw, "#d8bf74", ZB40.soil);
+  }
+  /* boulders at the other end */
+  for (let i = 0, n = 2 + (r() * 2 | 0); i < n; i++) {
+    const p = T5(-side * hw * (0.4 + r() * 0.45), -hd * (0.6 + r() * 0.26)), s = 0.45 + r() * 0.6;
+    M.rock(p[0], p[1], p[2], s * 1.3, s, s, e.seed + i * 19, st, r() * 3);
+  }
+  /* things to do */
+  const fx = -side * hw * 0.42, fz = -hd * 0.62, o = T5(fx, fz);
+  if (/^(gorilla|redpanda)$/.test(k)) {
+    const s = k === "redpanda" ? 0.7 : 1.15, V3 = [[-1.6, 0.2, 2.4], [1.5, 0.1, 3], [0.1, -0.9, 3.4], [-0.2, 0.9, 1.7]].map(([a, b, c]) => [T5(fx + a * s, fz + b * s, -0.1), c * s]);
+    for (const [p, l] of V3) M.log(p, [p[0], p[1] + l, p[2]], 0.13 * s, 0.1 * s, "#7a5836");
+    const T6 = V3.map(([p, l]) => [p[0], p[1] + l * 0.9, p[2]]);
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0], [0, 3], [3, 1]]) M.log(T6[a], T6[b], 0.075 * s, 0.07 * s, "#93703f", 5);
+    M.box(T6[2][0], T6[2][1], T6[2][2], 1.5 * s, 0.09, 1.2 * s, yaw, "#a07a4c");
+  } else if (/^(lion|tiger|leopard|snowleopard|cheetah)$/.test(k)) {
+    /* a raised deck to lie on, and a scratching trunk */
+    for (const [a, b] of [[-1, -0.6], [1, -0.6], [1, 0.6], [-1, 0.6]]) {
+      const p = T5(fx + a, fz + b, -0.1);
+      M.log(p, [p[0], o[1] + 0.95, p[2]], 0.1, 0.1, "#73522f", 5);
+    }
+    for (let i = 0; i < 6; i++) {
+      const p = T5(fx - 1.25, fz - 0.7 + i * 0.28), p2 = T5(fx + 1.25, fz - 0.7 + i * 0.28);
+      M.log([p[0], o[1] + 1.03, p[2]], [p2[0], o[1] + 1.03, p2[2]], 0.12, 0.12, i % 2 ? "#8b673f" : "#9a7549", 5);
+    }
+  } else if (k === "elephant" || k === "rhino") {
+    /* a tyre on a post and a heap of sand */
+    M.log([o[0], o[1] - 0.1, o[2]], [o[0], o[1] + 3.2, o[2]], 0.17, 0.13, wd);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * 6.283, b = (i + 1) / 9 * 6.283, y = o[1] + 1.35;
+      M.log([o[0] + Math.cos(a) * 0.52 * Math.cos(yaw), y + Math.sin(a) * 0.52, o[2] - Math.cos(a) * 0.52 * Math.sin(yaw)], [o[0] + Math.cos(b) * 0.52 * Math.cos(yaw), y + Math.sin(b) * 0.52, o[2] - Math.cos(b) * 0.52 * Math.sin(yaw)], 0.17, 0.17, "#26272a", 5, ZB40.soil);
+    }
+  } else if (k === "goat") {
+    [[0, 0, 0.62], [0.95, 0.1, 1.15], [-0.9, -0.2, 0.95]].forEach(([a, b, y]) => {
+      const p = T5(fx + a, fz + b, -0.1);
+      M.log(p, [p[0], p[1] + y, p[2]], 0.46, 0.44, "#86623c", 8);
+    });
+  } else if (q[4] === "rail" && !/^(flamingo|penguin|tortoise|capybara|seal)$/.test(k)) {
+    /* a hay rack */
+    for (const a of [-0.9, 0.9]) {
+      const p = T5(fx + a, fz, -0.1);
+      M.log(p, [p[0], p[1] + (k === "giraffe" ? 4 : 1.35), p[2]], 0.06, 0.06, wd, 5);
+    }
+    const y = o[1] + (k === "giraffe" ? 3.1 : 0.55);
+    M.box(o[0], y, o[2], 1.9, 0.5, 0.55, yaw, "#cdb25c", ZB40.thatch);
+    M.box(o[0], y - 0.08, o[2], 2, 0.12, 0.66, yaw, "#7a5836");
+  } else {
+    const a = T5(fx - 1.3, fz - 0.2, 0.18), b = T5(fx + 1.2, fz + 0.3, 0.26);
+    M.log(a, b, 0.26, 0.2, "#7d5b3a", 7);
+    M.log([a[0] * 0.55 + b[0] * 0.45, a[1] + 0.15, a[2] * 0.55 + b[2] * 0.45], T5(fx + 0.2, fz - 0.7, 0.95), 0.1, 0.05, "#7d5b3a", 5);
+  }
+}
+/* everything that stands still in one tile's share of a zoo: what lies flat or lets light through, and what's solid enough to throw a shadow */
+function zooBuild(W5, t2, Z5) {
+  const F3 = zooAcc40(Z5.ox, Z5.oz), S5 = zooAcc40(Z5.ox, Z5.oz), h = (x, z) => W5.elev.at(x, z), g = new THREE76.Group();
+  S5.soil = 0;
+  for (const e of Z5.enc) {
+    const q = ZOO_K[e.k], cs = Math.cos(e.yaw), sn = Math.sin(e.yaw), at = (lx, lz) => [e.x + lx * cs + lz * sn, e.z - lx * sn + lz * cs], r = mulberry(e.seed), base = ac40(ZOO_GROUND[q[3]]), dirt = ac40(q[3] === "snow" ? "#c9d6df" : "#a98f66"), O = zooShape40(e), n = O.length, lov = q[5] > 1, pool = q[5] ? { x: (r() - 0.5) * e.hw * (lov ? 0.3 : 0.8), z: lov ? -e.hd * 0.06 : -e.hd * 0.42, rx: e.hw * (lov ? 0.56 : 0.3), rz: e.hd * (lov ? 0.46 : 0.26) } : null;
+    e.pool = pool;
+    /* the ground, in rings, worn to earth where they walk and greener at the edges */
+    const R5 = [0, 0.34, 0.66, 0.88, 1], sl = q[3] === "mud" ? 165 : q[3] === "sand" ? 90 : q[3] === "snow" ? 0 : 60, pt = (i, k) => {
+      const [a, b] = O[i % n], lx = a * R5[k], lz = b * R5[k], [x, z] = at(lx, lz), wr = Math.max(0, 1 - R5[k] * 0.9) * (0.45 + 0.7 * hash4(e.seed + (i % n) * 7 + k * 91)) + (lz > e.hd * 0.55 ? 0.3 : 0), v = 0.84 + 0.26 * hash4(e.seed + (i % n) * 31 + k * 57), m = Math.min(0.75, wr);
+      return [[x, h(x, z) + 0.05, z], base.map((c, j) => (c + (dirt[j] - c) * m) * v), x, z];
+    };
+    F3.soil = sl;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
+      const A = pt(i, k), B2 = pt(i + 1, k), C5 = pt(i + 1, k + 1), D = pt(i, k + 1), uv = (p) => [(p[2] - e.x) / 5, zv40(ZB40.soil, 0.05 + 0.9 * Math.abs(((p[3] - e.z) / 3.2 % 2 + 2) % 2 - 1))], up = [0, 1, 0];
+      k ? F3.quad(A[0], B2[0], C5[0], D[0], [uv(A), uv(B2), uv(C5), uv(D)], [A[1], B2[1], C5[1], D[1]], [up, up, up, up]) : F3.tri(A[0], C5[0], D[0], up, [uv(A), uv(C5), uv(D)], A[1]);
+    }
+    if (pool) {
+      const [mx, mz] = at(pool.x, pool.z), ring = (f, y, c, soil) => {
+        F3.soil = soil;
+        const k = ac40(c), wob = (i) => 1 + 0.09 * Math.sin(i * 1.7 + e.seed % 7) + 0.06 * Math.sin(i * 0.9 + e.seed % 5), p = (i) => {
+          const a = i / 20 * Math.PI * 2, w2 = wob(i % 20), [x, z] = at(pool.x + Math.cos(a) * pool.rx * f * w2, pool.z + Math.sin(a) * pool.rz * f * w2);
+          return [x, h(x, z) + y, z];
+        };
+        for (let i = 0; i < 20; i++) {
+          const A = p(i), B2 = p(i + 1), u = (q9) => [(q9[0] - e.x) / 5, zv40(ZB40.soil, 0.05 + 0.9 * Math.abs(((q9[2] - e.z) / 3.2 % 2 + 2) % 2 - 1))], m = [mx, h(mx, mz) + y, mz];
+          F3.tri(m, B2, A, [0, 1, 0], [u(m), u(B2), u(A)], k);
+        }
+      };
+      ring(1.16, 0.075, q[3] === "snow" ? "#b9c7d0" : "#8c7f68", 40);
+      ring(1, 0.12, q[3] === "mud" ? "#5e7a62" : "#3f8fb0", 255);
+      F3.soil = 0;
+      for (let i = 0; i < 9; i++) {
+        const a = r() * 6.283, [x, z] = at(pool.x + Math.cos(a) * pool.rx * 1.18, pool.z + Math.sin(a) * pool.rz * 1.2);
+        if (Math.sin(a) > 0.45 && lov) continue;
+        q[3] === "snow" || r() < 0.45 ? S5.rock(x, h(x, z), z, 0.42, 0.3, 0.36, e.seed + i * 7, ZSTONE40[q[3]]) : F3.tuft(x, h(x, z), z, 1.1, 1.15, 1, e.seed + i, [1, 1, 1]);
+      }
+    }
+    F3.soil = 0;
+    /* what keeps them in: rock behind and glass in front for the ones with teeth, timber rails for the rest */
+    const wild = q[4] === "bars", C4 = ac40(ZSTONE40[q[3]]);
+    let run = 0;
+    for (let i = 0; i < n; i++) {
+      const [ax, az] = O[i], [bx2, bz] = O[(i + 1) % n], a = at(ax, az), b = at(bx2, bz), l = hyp2(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, nz = -(b[0] - a[0]) / l, front = (az + bz) / 2 > e.hd * 0.8, ha = h(...a), hb = h(...b), m = Math.max(1, Math.round(l / 2.3));
+      if (wild && !front) {
+        /* a rock face: up the inside, over the top, down the outside */
+        const V3 = (j, k) => {
+          const t3 = j / m, id = i + t3 >= n ? 0 : (i + t3) * 10 | 0, x = a[0] + (b[0] - a[0]) * t3, z = a[1] + (b[1] - a[1]) * t3, w2 = hash4(e.seed + id * 13 + k * 71), top = 2.35 + 0.85 * hash4(e.seed + id * 29), sd = Math.min(1, Math.max(0.35, (e.hd - az) / e.hd * 1.1)), [off, y] = [[-0.5, -0.15], [-0.28, top * 0.42], [0, top * sd], [0.55, top * sd * 0.94], [0.95, top * 0.4], [1.35, -0.2]][k], c5 = e.hw && 0;
+          /* pushed straight out from the middle of the yard, so corners meet */
+          const dx = x - e.x, dz = z - e.z, dl = hyp2(dx, dz) || 1, o = off + (k > 0 && k < 5 ? (w2 - 0.5) * 0.5 : 0) + c5;
+          return [x + dx / dl * o, h(x, z) + y, z + dz / dl * o];
+        };
+        for (let j = 0; j < m; j++) for (let k = 0; k < 5; k++) {
+          const v = 0.72 + 0.34 * hash4(e.seed + i * 3 + j * 17 + k * 5), A = V3(j, k), B2 = V3(j + 1, k), C5 = V3(j + 1, k + 1), D = V3(j, k + 1);
+          S5.quad(A, B2, C5, D, S5.band(ZB40.rock, (run + j) * 0.3, (run + j + 1) * 0.3, k / 5, (k + 1) / 5), C4.map((c) => c * v * (k === 0 ? 0.82 : 1)));
+        }
+        run += m;
+        continue;
+      }
+      const pc = wild ? "#9a7a55" : "#8f6d48", H3 = wild ? 2.35 : 1.3;
+      for (let j = 0; j < m; j++) {
+        const t3 = j / m, x = a[0] + (b[0] - a[0]) * t3, z = a[1] + (b[1] - a[1]) * t3, x2 = a[0] + (b[0] - a[0]) * (j + 1) / m, z2 = a[1] + (b[1] - a[1]) * (j + 1) / m, y = h(x, z), y2 = h(x2, z2);
+        S5.log([x, y - 0.1, z], [x, y + H3 + (wild ? 0.14 : 0.08), z], wild ? 0.1 : 0.075, wild ? 0.09 : 0.07, pc, wild ? 6 : 5);
+        if (wild) {
+          S5.box((x + x2) / 2, (y + y2) / 2 - 0.05, (z + z2) / 2, l / m, 0.42, 0.13, Math.atan2(-(z2 - z), x2 - x), "#a39c8f", ZB40.rock);
+          S5.log([x, y + H3 + 0.02, z], [x2, y2 + H3 + 0.02, z2], 0.075, 0.075, pc, 5);
+          F3.quad([x, y + 0.35, z], [x2, y2 + 0.35, z2], [x2, y2 + H3, z2], [x, y + H3, z], F3.band(ZB40.glass, (run + j) * 0.25 + 0.01, (run + j + 1) * 0.25 - 0.01), [2.4, 2.5, 2.6], [0, 1, 2, 3].map(() => [-nx * 0.3, 0.95, -nz * 0.3]));
+        } else for (const u of [0.38, 0.78, 1.18]) S5.log([x, y + u + (hash4(i * 7 + j + u * 10) - 0.5) * 0.05, z], [x2, y2 + u, z2], 0.052, 0.046, hash4(i + j * 3 + u) < 0.5 ? "#a27d54" : "#8c6a46", 4);
+      }
+      run += m;
+    }
+    zooDecor40(S5, e, q, at, h, r);
+    /* long grass at the edges, and what each of them likes to have growing */
+    const tk = e.k === "panda" ? 2 : q[3] === "mud" || e.k === "flamingo" ? 1 : 0;
+    if (q[3] !== "snow") for (let i = 0; i < 15; i++) {
+      const [a, b] = O[(6 + i * 7) % n], f = 0.8 + r() * 0.12;
+      if (b > e.hd * 0.5) continue;
+      const [x, z] = at(a * f, b * f), s = tk === 2 ? 1 : 0.6 + r() * 0.5;
+      F3.tuft(x, h(x, z), z, tk === 2 ? 1.7 : 1.2 * s, tk === 2 ? 2.7 : 0.95 * s, q[3] === "sand" && r() < 0.5 ? 0 : tk, e.seed + i * 3, q[3] === "sand" ? [1.12, 1.02, 0.8] : [1, 1, 1]);
+    }
+    /* where you stand: a strip of gravel out to the path, a leaning rail, a planted corner each side */
+    F3.soil = 100;
+    const ap = e.apr || 1.7, gv = ac40("#c4b596"), nA = Math.max(3, Math.round(e.hw / 2));
+    for (let i = 0; i < nA; i++) {
+      const p = (a, b) => {
+        const lx = (a / nA * 2 - 1) * e.hw * 0.9, lz = e.hd + 0.05 + b * ap, [x, z] = at(lx, lz);
+        return [x, h(x, z) + 0.045, z];
+      }, A = p(i, 1), B2 = p(i + 1, 1), C5 = p(i + 1, 0), D = p(i, 0), u = [0, 1, 0];
+      F3.quad(A, B2, C5, D, F3.band(ZB40.soil, i * 0.4, i * 0.4 + 0.4), gv, [u, u, u, u]);
+    }
+    F3.soil = 0;
+    for (const s of [-1, 1]) for (const f of [0.99, 1.1]) {
+      const [x, z] = at(s * e.hw * f, e.hd + (f > 1 ? -0.8 : 0.5));
+      if (!W5.onRoad(x, z, 0.5)) F3.tuft(x, h(x, z), z, 1.7, 1.15, 3, e.seed + s * 5 + f * 100 | 0);
+    }
+    /* its sign, on a slope at reading height */
+    {
+      const s = r() < 0.5 ? -1 : 1, [sx, sz] = at(s * e.hw * 0.5, e.hd + 0.5), sy = h(sx, sz), i = ZOO_KEYS.indexOf(e.k), u0 = i % 6 * 170 / ZTW40, v0 = 1 - Math.floor(i / 6) * 128 / ZTH40, P9 = (a, b, o) => [sx + a * 0.62 * cs + (o + (0.5 - b) * 0.42) * sn, sy + 0.86 + b * 0.76, sz - a * 0.62 * sn + (o + (0.5 - b) * 0.42) * cs], uv = [[u0 + 2e-3, v0 - 127 / ZTH40], [u0 + 168 / ZTW40, v0 - 127 / ZTH40], [u0 + 168 / ZTW40, v0 - 1 / ZTH40], [u0 + 2e-3, v0 - 1 / ZTH40]];
+      for (const a of [-0.5, 0.5]) S5.log([sx + a * cs, sy - 0.1, sz - a * sn], [sx + a * cs, sy + 1.2, sz - a * sn], 0.05, 0.045, "#6e4f30", 5);
+      F3.soil = 204;
+      F3.quad(P9(-1, 0, 0.06), P9(1, 0, 0.06), P9(1, 1, 0.06), P9(-1, 1, 0.06), uv, [1.06, 1.06, 1.06]);
+      F3.quad(P9(1, -0.05, 0.03), P9(-1, -0.05, 0.03), P9(-1, 1.05, 0.03), P9(1, 1.05, 0.03), F3.band(ZB40.wood, 0, 0.3), ac40("#6e4f30"));
+      F3.soil = 0;
+      e.sign = [sx, sz];
+    }
+    /* a bench at some of them */
+    if (r() < 0.34) {
+      const [bx2, bz] = at((r() - 0.5) * e.hw, e.hd + ap - 0.45), by = h(bx2, bz);
+      if (!W5.onRoad(bx2, bz, 0.35)) {
+        S5.box(bx2, by + 0.4, bz, 1.6, 0.07, 0.42, e.yaw, "#a5764a");
+        for (const a of [-0.62, 0.62]) S5.box(bx2 + a * cs, by - 0.05, bz - a * sn, 0.09, 0.46, 0.36, e.yaw, "#3d4144", ZB40.rock);
+      }
+    }
+  }
+  /* the wall round the zoo: wire on posts, open wherever a road or a path goes through */
+  for (const [ax, az, bx2, bz] of Z5.fence || []) {
+    const ya = h(ax, az), yb = h(bx2, bz), l = hyp2(bx2 - ax, bz - az);
+    F3.quad([ax, ya - 0.05, az], [bx2, yb - 0.05, bz], [bx2, yb + 2, bz], [ax, ya + 2, az], F3.band(ZB40.mesh, 0, l / 8), [1, 1, 1], [0, 1, 2, 3].map(() => [0, 1, 0]));
+    S5.box(ax, ya - 0.1, az, 0.09, 2.2, 0.09, 0, "#33463b", ZB40.rock, { flat: 1 });
+  }
+  if (Z5.gate) zooGate40(W5, Z5, F3, S5, h, g);
+  const mf = F3.mesh(), ms = S5.mesh();
+  if (mf) mf.receiveShadow = true, g.add(mf);
+  if (ms) ms.receiveShadow = ms.castShadow = true, g.add(ms);
+  g.position.set(Z5.ox, 0, Z5.oz);
+  W5.group.add(g);
+  g.userData.far = 380;
+  t2.meshes.push(g);
+  /* real trees and bushes: a few inside the wooded yards, some to hide the backs */
+  try {
+    const L = [], hot = Math.abs(W5.unproj(Z5.x, Z5.z)[0]) < 32;
+    for (const e of Z5.enc) {
+      const q = ZOO_K[e.k], cs = Math.cos(e.yaw), sn = Math.sin(e.yaw), r = mulberry(e.seed + 5), put = (lx, lz, sp2, s) => {
+        const x = e.x + lx * cs + lz * sn, z = e.z - lx * sn + lz * cs;
+        if (x >= t2.i * TILE && x < (t2.i + 1) * TILE && z >= t2.j * TILE && z < (t2.j + 1) * TILE) L.push({ x, z, r: r(), sp: sp2, s });
+      };
+      if (q[3] === "forest" && e.hw > 4) for (let i = 0, n = 2 + (r() * 2 | 0); i < n; i++) put((r() - 0.5) * e.hw * 1.5, -e.hd * (0.55 + r() * 0.35), r() < 0.45 ? "pine" : r() < 0.6 ? "birch" : "oak", 0.55 + r() * 0.35);
+      else if (q[3] === "savanna" && e.hw > 6 && r() < 0.6) put(-e.hw * 0.75 + r() * e.hw * 1.5, -e.hd * 0.8, hot ? "palm" : "oak", 0.5 + r() * 0.2);
+      for (let i = 0; i < 4; i++) {
+        const a = -1 + i * 0.66 + r() * 0.3, lx = a * e.hw, lz = -e.hd - 1.9 - r() * 0.7, x = e.x + lx * cs + lz * sn, z = e.z - lx * sn + lz * cs;
+        if (!W5.treeBlocked(x, z)) put(lx, lz, "bush", 0.8 + r() * 0.5);
+      }
+    }
+    if (L.length) W5.plant9(t2, L);
+  } catch (er) {
+    console.warn("[overpass] zoo plants", er);
+  }
+  return g;
+}
+/* the way in */
+function zooGate40(W5, Z5, F3, S5, h, g) {
+  const q = Z5.gate, cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), w2 = q.w, y = q.y, at = (lx, lz) => [q.x + lx * cs + lz * sn, q.z - lx * sn + lz * cs], o = q.out || 1;
+  for (const s of [-1, 1]) {
+    const [x, z] = at(s * w2, 0), hy = Math.min(y, h(x, z)) - 0.2;
+    /* stone piers, a thatched cap, and a flag */
+    S5.box(x, hy, z, 1.15, 3.9, 1.15, q.yaw, "#b9ae9b", ZB40.rock);
+    S5.box(x, hy + 3.9, z, 1.35, 0.18, 1.35, q.yaw, "#8f8676", ZB40.rock);
+    S5.roof(x, hy + 4.08, z, 1.75, 1.75, 0.95, q.yaw, "#d6c19a", ZB40.thatch, 0);
+    S5.log([x, hy + 4.9, z], [x, hy + 7.3, z], 0.035, 0.03, "#d8d8d8", 5, ZB40.rock);
+    const f = (a, b) => [x + a * cs, hy + 6.6 + b, z - a * sn + Math.sin(a * 3) * 0.08];
+    for (let i = 0; i < 4; i++) S5.quad(f(i * 0.3, 0), f(i * 0.3 + 0.3, 0), f(i * 0.3 + 0.3, 0.62), f(i * 0.3, 0.62), S5.band(ZB40.soil, 0, 0.1, 0.4, 0.6), ac40(i % 2 ? "#f3ead2" : s > 0 ? "#2f7d4a" : "#d9622b"));
+    /* a wing wall each side, with planting */
+    for (const a of [1.6, 3.2]) {
+      const [u, v] = at(s * (w2 + a), 0);
+      if (W5.onRoad(u, v, 0.8) || q.hut && hyp2(u - q.hut[0], v - q.hut[1]) < 2.2) continue;
+      S5.box(u, h(u, v) - 0.2, v, 1.6, 1.25, 0.4, q.yaw, "#b3a894", ZB40.rock);
+      const [u2, v2] = at(s * (w2 + a), o * 0.75);
+      F3.tuft(u2, h(u2, v2), v2, 1.6, 1.05, 3, a * 10 + s | 0);
+    }
+  }
+  /* the beam and the name */
+  const A = at(-w2, 0), B2 = at(w2, 0), by = y + 3.35;
+  for (const dy of [0, 1.15]) S5.log([A[0], by - 0.12 + dy, A[1]], [B2[0], by - 0.12 + dy, B2[1]], 0.17, 0.15, "#7a5836", 7);
+  const W3 = Math.min(w2 * 2 - 1.3, 6.2), H3 = W3 * 0.156, base = sign(zooGateSign(Z5.name), 1, 1, 0, 0, 0), V3 = [], U3 = [];
+  for (const s of [1, -1]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) V3.push(q.x - Z5.ox + a * s * W3 / 2 * cs + s * 0.19 * sn, by + 0.46 + b * H3 / 2, q.z - Z5.oz - a * s * W3 / 2 * sn + s * 0.19 * cs), U3.push((a + 1) / 2, (b + 1) / 2);
+  base.geometry.dispose();
+  base.geometry = new THREE76.BufferGeometry();
+  base.geometry.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(V3), 3));
+  base.geometry.setAttribute("uv", new THREE76.BufferAttribute(new Float32Array(U3), 2));
+  g.add(base);
+  S5.box(q.x, by - 0.02, q.z, W3 + 0.1, H3 + 0.12, 0.3, q.yaw, "#3d5a45", ZB40.wood);
+  /* turnstiles across the path */
+  const nT = Math.max(2, Math.round(w2 * 2 / 1.5));
+  for (let i = 0; i < nT; i++) {
+    const lx = -w2 + 0.75 + (w2 * 2 - 1.5) * i / (nT - 1), [x, z] = at(lx, 0), yy = h(x, z);
+    S5.box(x, yy - 0.05, z, 0.22, 1.02, 0.7, q.yaw, "#5f6a70", ZB40.rock);
+    S5.box(x, yy + 0.97, z, 0.26, 0.05, 0.76, q.yaw, "#2f7d4a", ZB40.wood);
+    if (i < nT - 1) for (const a of [0.2, 2.3, 4.4]) S5.log([x + 0.13 * cs, yy + 0.82, z - 0.13 * sn], [x + 0.13 * cs + Math.cos(a) * 0.2 * cs + 0.36 * cs, yy + 0.82 + Math.sin(a) * 0.34, z - 0.13 * sn - 0.36 * sn - Math.cos(a) * 0.2 * sn], 0.022, 0.022, "#c6ccd0", 5, ZB40.rock);
+  }
+  /* the ticket hut, its window facing whoever's walking up */
+  if (q.hut) {
+    const [x, z] = q.hut, hy = h(x, z), p = (a, b) => [x + a * cs + b * o * sn, z - a * sn + b * o * cs];
+    S5.box(x, hy - 0.15, z, 2.2, 2.6, 2, q.yaw, "#a8825a", ZB40.wood);
+    S5.roof(x, hy + 2.45, z, 3.1, 2.9, 1.05, q.yaw, "#d6c19a");
+    const [u, v] = p(0, 1.02);
+    S5.box(u, hy + 1.05, v, 1.5, 0.95, 0.05, q.yaw, "#1d272c", ZB40.rock);
+    const [u2, v2] = p(0, 1.18);
+    S5.box(u2, hy + 0.95, v2, 1.8, 0.07, 0.4, q.yaw, "#8c6846");
+    const bd = sign(zooPrice40(Z5), 1.5, 0.42, u2 - Z5.ox - sn * o * 0.1, hy + 2.22, v2 - Z5.oz - cs * o * 0.1, q.yaw + (o < 0 ? Math.PI : 0));
+    g.add(bd);
+  }
+}
+function zooGateSign(name) {
+  const nm = String(name || "City Zoo").toUpperCase().slice(0, 34);
+  return signTex("zoogate40:" + nm, (x, W3, H3) => {
+    const g = x.createLinearGradient(0, 0, 0, H3);
+    g.addColorStop(0, "#3a7a50"), g.addColorStop(1, "#1f4f33");
+    x.fillStyle = g;
+    x.fillRect(0, 0, W3, H3);
+    x.strokeStyle = "#f2d27a";
+    x.lineWidth = 6;
+    x.strokeRect(9, 9, W3 - 18, H3 - 18);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = "#fff8e2";
+    fitText(x, nm, W3 - 190, 78, void 0, 900);
+    x.fillText(nm, W3 / 2, H3 / 2 + 3);
+    x.font = "68px system-ui,sans-serif";
+    x.fillText("🦒", 58, H3 / 2);
+    x.fillText("🐘", W3 - 58, H3 / 2);
+  }, 1024, 160);
+}
+function zooPrice40(Z5) {
+  const p = zooCost40(Z5);
+  return signTex("zooprice40:" + p, (x, W3, H3) => {
+    x.fillStyle = "#1f4f33";
+    x.fillRect(0, 0, W3, H3);
+    x.fillStyle = "#fff8e2";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = "900 58px system-ui,sans-serif";
+    x.fillText("TICKETS $" + p, W3 / 2, 48);
+    x.font = "700 32px system-ui,sans-serif";
+    x.fillStyle = "#f2d27a";
+    x.fillText("Year pass, every zoo $" + ZPASS40, W3 / 2, 108);
+  }, 512, 144);
+}
+/* ================= THE BIG OUTLINES (31m) =================
+   Ask the map server about a small square and it only mentions a forest if the forest's EDGE passes through that square. A square deep in the
+   woods got nothing back, so it was drawn as an empty field; and forests mapped as several joined-up lines were never asked for at all. So the
+   large outlines are asked for separately, once for every couple of kilometres, and shared by all the squares inside them */
+var BIG40 = { cells: /* @__PURE__ */ new Map(), dLa: 0.02, bad: 0 };
+/* the closed rings a multi-part outline is made of */
+function rings40(members, inner) {
+  const near = (a, b) => Math.abs(a[0] - b[0]) < 2e-6 && Math.abs(a[1] - b[1]) < 2e-6, seg = (members || []).filter((m) => m.type === "way" && m.role === "inner" === inner && m.geometry).map((m) => m.geometry.filter(Boolean).map((p) => [p.lat, p.lon])).filter((g) => g.length > 1), out = [], ends = /* @__PURE__ */ new Map(), key2 = (p) => p[0].toFixed(5) + "," + p[1].toFixed(5), used = new Uint8Array(seg.length);
+  seg.forEach((s, i) => {
+    for (const p of [s[0], s[s.length - 1]]) (ends.get(key2(p)) || ends.set(key2(p), []).get(key2(p))).push(i);
+  });
+  for (let i = 0; i < seg.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    let r = seg[i].slice();
+    for (let go = 0; go < 4e3 && !near(r[0], r[r.length - 1]); go++) {
+      const e = r[r.length - 1], j = (ends.get(key2(e)) || []).find((q) => !used[q]);
+      if (j == null) break;
+      used[j] = 1;
+      const s = seg[j];
+      r = r.concat((near(s[0], e) ? s : s.slice().reverse()).slice(1));
+    }
+    /* a line or two missing: close it anyway if the gap's small next to its size */
+    if (r.length > 3 && (near(r[0], r[r.length - 1]) || Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) < 2e-3)) out.push(r);
+  }
+  return out;
+}
+/* fewer corners: drop any that sit within a couple of metres of the line through its neighbours */
+function slim40(R5) {
+  const out = [R5[0]], k = Math.cos(R5[0][0] * Math.PI / 180);
+  let a = R5[0];
+  for (let i = 1; i < R5.length - 1; i++) {
+    const p = R5[i], b = R5[i + 1], ux = (b[1] - a[1]) * k, uy = b[0] - a[0], l = Math.hypot(ux, uy) || 1e-9;
+    if (Math.abs(((p[1] - a[1]) * k * uy - (p[0] - a[0]) * ux) / l) > 1.8e-5 || Math.hypot((p[1] - a[1]) * k, p[0] - a[0]) > 1.4e-3) out.push(a = p);
+  }
+  return out;
+}
+var bigTags40 = (t2) => t2 && (treePlace(t2) && treePlace(t2) !== "residential");
+function bigParse40(els) {
+  const out = [];
+  for (const el of els || []) {
+    const t2 = el.tags;
+    if (!bigTags40(t2)) continue;
+    const zoo = t2.tourism === "zoo", full = el.type === "way" ? el.geometry && el.geometry.length > 3 ? [el.geometry.filter(Boolean).map((p) => [p.lat, p.lon])] : [] : rings40(el.members, false), R5 = full.filter((r) => r.length > 3).map(slim40).filter((r) => r.length > 3);
+    if (!R5.length) continue;
+    out.push({ id: el.type === "way" ? el.id : "r" + el.id, tags: { ...zoo ? { tourism: "zoo", name: t2.name, "name:en": t2["name:en"] } : { natural: t2.natural, landuse: t2.landuse, leisure: t2.leisure, wetland: t2.wetland, amenity: t2.amenity }, leaf_type: t2.leaf_type }, R: R5, H: el.type === "way" ? [] : rings40(el.members, true).map(slim40).filter((r) => r.length > 3) });
+  }
+  return out;
+}
+function bigCell40(la, lo) {
+  const dLa = BIG40.dLa, i = Math.floor(la / dLa), dLo = dLa / Math.max(0.15, Math.cos((i + 0.5) * dLa * Math.PI / 180)), j = Math.floor(lo / dLo), key2 = i + "," + j;
+  let C5 = BIG40.cells.get(key2);
+  if (C5 && (C5.list || performance.now() < C5.retry || C5.busy)) return C5;
+  C5 = C5 || { list: null, p: null, retry: 0, tries: 0 };
+  BIG40.cells.set(key2, C5);
+  if (BIG40.cells.size > 60) BIG40.cells.delete(BIG40.cells.keys().next().value);
+  const s = i * dLa, w2 = j * dLo, B2 = [s - 6e-3, w2 - 9e-3, s + dLa + 6e-3, w2 + dLo + 9e-3].map((v) => v.toFixed(5)).join(","), pts = [];
+  /* and a few pins inside it: "what am I standing in?" finds the outlines that go all the way round */
+  for (const a of [0.2, 0.5, 0.8]) for (const b of [0.2, 0.5, 0.8]) pts.push(`is_in(${(s + a * dLa).toFixed(5)},${(w2 + b * dLo).toFixed(5)})`);
+  const T5 = ['["natural"~"^(wood|scrub|heath|wetland)$"]', '["landuse"~"^(forest|orchard|cemetery)$"]', '["leisure"~"^(park|garden)$"]', '["tourism"="zoo"]'], q = `/*big32*/[out:json][timeout:25][maxsize:67108864];(${pts.join(";")};)->.a;(${T5.map((t2) => `rel${t2}(${B2})(if:count_members()<500);way${t2}(${B2})(if:length()>900);way(pivot.a)${t2};rel(pivot.a)${t2}(if:count_members()<900);`).join("")});out geom;`;
+  C5.busy = true;
+  C5.tries++;
+  C5.p = (async () => {
+    for (let n = 0; n < OVERPASS.length; n++) {
+      const url = OVERPASS[(n + C5.tries - 1) % OVERPASS.length];
+      try {
+        const c = new AbortController(), to = setTimeout(() => c.abort(), 26e3), r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: c.signal });
+        if (!r.ok) {
+          clearTimeout(to);
+          continue;
+        }
+        const j2 = await r.json();
+        clearTimeout(to);
+        if (j2.remark && /timed out|runtime error|out of memory/i.test(j2.remark) && !(j2.elements || []).length) continue;
+        C5.list = bigParse40(j2.elements);
+        C5.busy = false;
+        return C5.list;
+      } catch {
+      }
+    }
+    C5.busy = false;
+    C5.retry = performance.now() + Math.min(12e4, 15e3 * C5.tries);
+    return null;
+  })();
+  return C5;
+}
+/* cut an outline down to one square */
+function clip40(P, x0, z0, x1, z1) {
+  for (const [ax, v, s] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) {
+    const out = [];
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], ia = (a[ax] - v) * s >= 0, ib = (b[ax] - v) * s >= 0;
+      if (ia) out.push(a);
+      if (ia !== ib) {
+        const t2 = (v - a[ax]) / (b[ax] - a[ax]);
+        out.push([a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2]);
+      }
+    }
+    P = out;
+    if (P.length < 3) return null;
+  }
+  return P;
+}
+/* the big outlines that reach into a square: woods and parks as [areas], and any zoo the square's own data left out */
+function bigFor40(W5, t2, list, ways) {
+  const x0 = t2.i * TILE, z0 = t2.j * TILE, x1 = x0 + TILE, z1 = z0 + TILE, have = new Set(ways.map((w2) => String(w2.id))), out = [], zoos = [];
+  for (const o of list || []) {
+    if (have.has(String(o.id))) continue;
+    if (o.tags.tourism === "zoo") {
+      const g = o.R.reduce((a, b) => b.length > a.length ? b : a), P = g.map(([la, lo]) => W5.proj(la, lo));
+      if (clip40(P, x0, z0, x1, z1)) zoos.push({ id: o.id, tags: o.tags, geom: g });
+      continue;
+    }
+    const place = treePlace(o.tags);
+    if (!place) continue;
+    const id = nameHash(String(o.id)) | 0, m = 24;
+    for (const r of o.R) {
+      const P = clip40(r.map(([la, lo]) => W5.proj(la, lo)), x0 - m, z0 - m, x1 + m, z1 + m);
+      if (!P || Math.abs(polyArea2(P)) < 60) continue;
+      const H3 = [];
+      for (const h of o.H) {
+        const q = clip40(h.map(([la, lo]) => W5.proj(la, lo)), x0 - m, z0 - m, x1 + m, z1 + m);
+        if (q && Math.abs(polyArea2(q)) > 40) H3.push(q);
+      }
+      out.push({ id, place, wood: leafOf(o.tags), pts: P, holes: H3, big: 1 });
+    }
+  }
+  return { areas: out, zoos };
+}
+var inArea40 = (x, z, a) => pip3(x, z, a.pts) && !(a.holes && a.holes.some((h) => pip3(x, z, h)));
+/* the colour of the ground under them */
+function bigGround40(W5, t2, areas) {
+  let bb = null;
+  for (const a of areas) {
+    const b = bbOf(a.pts), c = a.place === "forest" ? "#6f9a5e" : a.place === "scrub" ? "#86a866" : a.place === "swamp" ? "#7fa88a" : a.place === "orchard" ? "#97bd6e" : a.place === "cemetery" ? "#8fb276" : "#9cc47e";
+    W5.areas.push({ poly: a.pts, holes: a.holes.length ? a.holes : null, col: new THREE33.Color(c), ...b, tile: t2.key, pri: false });
+    bb = bb ? { x0: Math.min(bb.x0, b.x0), x1: Math.max(bb.x1, b.x1), z0: Math.min(bb.z0, b.z0), z1: Math.max(bb.z1, b.z1) } : b;
+  }
+  return bb;
+}
+/* trees that turned up after the square was built (a slow map server, or the real tree map arriving late): stood in the gaps between what's there */
+function lateTrees40(W5, t2, ways, areas) {
+  if (W5.tiles.get(t2.key) !== t2 || t2.state !== "ready") return 0;
+  const L = [];
+  W5.growTrees(t2, { trees: [] }, L, areas, []);
+  if (!L.length) return 0;
+  const grid = /* @__PURE__ */ new Set(), k = (x, z) => Math.floor(x / 4) + "," + Math.floor(z / 4);
+  for (const ts of t2.treeSets || []) for (const [x, z] of ts.xz) for (const [a, b] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]]) grid.add(k(x + a, z + b));
+  const zoo = (W5.zoos || []).filter((q) => q.tile === t2.key), out = L.filter((q) => !grid.has(k(q.x, q.z)) && !W5.treeBlocked(q.x, q.z) && !W5.interiorAt(q.x, q.z, -1.8) && !zoo.some((Z5) => Z5.enc.some((e) => hyp2(e.x - q.x, e.z - q.z) < Math.max(e.hw, e.hd) * 0.8)));
+  if (out.length) W5.plant9(t2, out);
+  return out.length;
+}
+/* the whole of it, for one square: wait a moment for the outlines, and if they're slow, build without and fill in when they come */
+async function bigWait40(W5, t2, la, lo, ways, ms) {
+  const C5 = bigCell40(la, lo), got = C5.list || await Promise.race([C5.p, new Promise((r) => setTimeout(() => r(null), ms))]);
+  if (got) {
+    const B2 = bigFor40(W5, t2, got, ways);
+    for (const z of B2.zoos) ways.push(z);
+    ways.big40 = B2.areas;
+    return;
+  }
+  t2.bigLate = 1;
+  const late = (list) => {
+    if (!list || W5.tiles.get(t2.key) !== t2) return;
+    if (t2.state !== "ready") return void setTimeout(() => late(list), 1500);
+    const B2 = bigFor40(W5, t2, list, ways);
+    t2.areas40 = (t2.areas40 || []).concat(B2.areas);
+    try {
+      if (B2.areas.length) {
+        const bb = bigGround40(W5, t2, B2.areas);
+        bb && W5.refreshChunks(bb);
+        lateTrees40(W5, t2, ways, B2.areas);
+      }
+      if (B2.zoos.length) {
+        ways.push(...B2.zoos);
+        zooPlace(W5, t2, ways);
+      }
+    } catch (e) {
+      console.warn("[overpass] late outlines", e);
+    }
+  };
+  /* every server busy: have another go now and then, for as long as the square's still here */
+  const again = (p, n) => (p || Promise.resolve(null)).then((l) => {
+    if (l) return late(l);
+    n < 6 && setTimeout(() => {
+      if (W5.tiles.get(t2.key) !== t2) return;
+      const D = bigCell40(la, lo);
+      D.list ? late(D.list) : again(D.p, n + 1);
+    }, 17e3 * (n + 1));
+  });
+  again(C5.p, 0);
+}
+/* does the real tree map know about this forest? If nearly all of it's a blank there, it's a hole in the map, not a clearing */
+function bareForest40(W5, areas, trees, tx0, tz0) {
+  const F3 = areas.filter((a) => a.place === "forest" || a.place === "swamp");
+  if (!F3.length) return [];
+  const G4 = /* @__PURE__ */ new Set();
+  for (const q of trees) for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) G4.add(Math.floor(q.x / 8) + a + "," + (Math.floor(q.z / 8) + b));
+  let n = 0, e = 0;
+  for (let x = tx0 + 4; x < tx0 + TILE; x += 8) for (let z = tz0 + 4; z < tz0 + TILE; z += 8) {
+    if (!F3.some((a) => inArea40(x, z, a)) || W5.treeBlocked(x, z)) continue;
+    n++;
+    if (!G4.has(Math.floor(x / 8) + "," + Math.floor(z / 8))) e++;
+  }
+  return n > 14 && e > n * 0.72 ? F3 : [];
+}
+/* ---- admission: a day ticket for this zoo, or a year pass for all of them. Kept on this device ---- */
+var ZPASS40 = 60, ZTK_KEY40 = "overpass-zoo", ZT40 = { t: 0, warn: 0, out: 0, at: null, inn: null };
+var zooTk40 = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(ZTK_KEY40) || "null");
+    if (v && typeof v === "object") return { day: v.day && typeof v.day === "object" ? v.day : {}, pass: +v.pass || 0 };
+  } catch {
+  }
+  return { day: {}, pass: 0 };
+})();
+var zooDay40 = () => {
+  const d = new Date();
+  return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+};
+var zooCost40 = (Z5) => Z5 && Z5.small ? 6 : 15;
+var zooPaid40 = (Z5) => zooTk40.pass > Date.now() || zooTk40.day[Z5.key] === zooDay40();
+function zooBuy40(Z5, year) {
+  const c = year ? ZPASS40 : zooCost40(Z5);
+  if (zooPaid40(Z5) && !year) return false;
+  if (wallet() < c) {
+    toast(`${year ? "A year pass" : "A ticket"} is $${c}. You have $${(wallet() | 0).toLocaleString()}.`, 3e3);
+    return true;
+  }
+  pay(c);
+  if (year) zooTk40.pass = Date.now() + 365 * 864e5;
+  else {
+    const d = zooDay40();
+    for (const k in zooTk40.day) if (zooTk40.day[k] !== d) delete zooTk40.day[k];
+    zooTk40.day[Z5.key] = d;
+  }
+  try {
+    localStorage.setItem(ZTK_KEY40, JSON.stringify(zooTk40));
+  } catch {
+  }
+  ZT40.t = ZT40.warn = 0;
+  Audio2.chime && Audio2.chime(5);
+  hudMsg(year ? `YEAR PASS · EVERY ZOO · −$${c}` : `ONE TICKET · GOOD ALL DAY · −$${c}`, 2400);
+  return true;
+}
+/* which zoo you're in, and how far you are from its nearest way in */
+function zooHere40(x, z) {
+  for (const Z5 of world.zoos || []) if (Z5.poly && x > Z5.bb[0] && x < Z5.bb[1] && z > Z5.bb[2] && z < Z5.bb[3] && pip3(x, z, Z5.poly)) return Z5;
+  return null;
+}
+function zooGateNear40(x, z, r = 6.5) {
+  let best = null, bd = r;
+  for (const Z5 of world.zoos || []) if (Z5.gate) for (const p of [[Z5.gate.x, Z5.gate.z], Z5.gate.hut]) if (p) {
+    const d = hyp2(p[0] - x, p[1] - z);
+    if (d < bd) bd = d, best = Z5;
+  }
+  return best;
+}
+/* the zoo you could buy a ticket for from here: at the gate, or anywhere inside if you haven't got one */
+function zooSell40() {
+  if (!foot || foot.room || mode !== "world") return null;
+  const Z5 = zooGateNear40(foot.x, foot.z) || ZT40.inn;
+  return Z5 && !zooPaid40(Z5) ? Z5 : null;
+}
+function zooAdmit40(dt) {
+  if (!foot || foot.room || mode !== "world" || W2.sitP || W2.swingP) return;
+  /* the turnstiles turn for a ticket and stay put without one */
+  for (const Z5 of world.zoos || []) {
+    const q = Z5.gate;
+    if (!q || Math.abs(q.x - foot.x) > 9 || Math.abs(q.z - foot.z) > 9) continue;
+    const c = Math.cos(q.yaw), s = Math.sin(q.yaw), dx = foot.x - q.x, dz = foot.z - q.z, lx = dx * c - dz * s, lz = (dx * s + dz * c) * (q.out || 1);
+    if (Math.abs(lx) < q.w && Math.abs(lz) < 0.62 && ZT40.was > 0.3 && !zooPaid40(Z5)) {
+      foot.x = q.x + lx * c + 0.64 * (q.out || 1) * s;
+      foot.z = q.z - lx * s + 0.64 * (q.out || 1) * c;
+      if (performance.now() > (ZT40.say || 0)) ZT40.say = performance.now() + 5e3, toast(`🎟️ Tickets are $${zooCost40(Z5)}, or $${ZPASS40} for a year pass`, 3200);
+    } else ZT40.was = lz;
+  }
+  if ((ZT40.t0 = (ZT40.t0 || 0) - dt) > 0) return;
+  ZT40.t0 = 0.5;
+  const Z5 = zooHere40(foot.x, foot.z);
+  ZT40.inn = Z5;
+  if (!Z5 || zooPaid40(Z5) || police.stars > 0) return void (ZT40.t = ZT40.warn = 0);
+  ZT40.t += 0.5;
+  /* came in some other way: a word first, then a longer look, then the way out */
+  const w2 = ZT40.t > 50 ? 3 : ZT40.t > 32 ? 2 : ZT40.t > 3 ? 1 : 0;
+  if (w2 === ZT40.warn) return;
+  ZT40.warn = w2;
+  if (w2 === 1) toast(`🎟️ You haven't got a ticket for ${Z5.name}. Buy one here for $${zooCost40(Z5)}.`, 4200);
+  else if (w2 === 2) toast("🧢 A keeper has spotted you without a ticket and is on the way over", 3600);
+  else if (w2 === 3) {
+    let g = null, bd = 1e9;
+    for (const q of world.zoos || []) if (q.key === Z5.key && q.gate) {
+      const d = hyp2(q.gate.x - foot.x, q.gate.z - foot.z);
+      if (d < bd) bd = d, g = q.gate;
+    }
+    ZT40.t = 0, ZT40.warn = 0;
+    if (!g) return;
+    fadeSwap(() => {
+      foot.x = g.x + Math.sin(g.yaw) * (g.out || 1) * 4.5;
+      foot.z = g.z + Math.cos(g.yaw) * (g.out || 1) * 4.5;
+      ZT40.was = 4.5;
+    });
+    toast(`🧢 "Tickets first, please." The keeper walked you back to the gate.`, 4200);
+  }
+}
+/* a roar, for the big cats (it isn't in the horn shop) */
+HSHOPBY39.zlion = ["zlion", "Roar", "", () => [{ d: 1.7, f: [[0, 88], [0.35, 150], [0.9, 128], [1.7, 62]], w: "moo", a: 0.12, r: 0.4, nz: 0.4, gr: 0.45 }, { d: 1.6, f: [[0, 60], [0.35, 104], [1.6, 44]], w: "bray", fs: 0.5, v: 0.6, a: 0.15, r: 0.4, nz: 0.5, gr: 0.5 }]];
+/* ---- the animals ---- */
+var ZOO = { live: /* @__PURE__ */ new Map(), t: 0, was: "", in: "", f: 0, snd: 0 };
+var _zF40 = null, _zM40 = null, _zS40 = null, _zMx40 = null;
+/* how long it is, nose to rump: keeps it off the fence */
+var zooLen40 = (k) => {
+  const S2 = anSpec40(k);
+  return S2.l ? S2.l + 0.7 : k === "croc" ? 3.2 : k === "seal" ? 1.7 : k === "ostrich" ? 1.2 : 0.7;
+};
+var ZSWIM40 = /^(hippo|croc|flamingo|penguin|polar|seal|capybara)$/;
+/* where animal i of a yard is at time t (seconds since 1970): it strolls to a spot, stops there a while, strolls to the next. The same sum on
+   everybody's phone, so everybody sees the same thing */
+function zooAt(e, i, t2) {
+  const q = ZOO_K[e.k], T5 = 17 + hash4(e.seed + i * 91) * 11, off = hash4(e.seed + i * 17) * 100, c = Math.floor((t2 + off) / T5), u = (t2 + off) - c * T5, len = zooLen40(e.k), mx = Math.max(e.hw * 0.4, e.hw * 0.94 - len * 0.6), z1 = Math.max(e.hd * 0.3, e.hd * 0.94 - len * 0.6), swim = ZSWIM40.test(e.k), z0 = swim && e.pool ? e.pool.z - e.pool.rz * 0.7 : -e.hd * 0.3, spot = (n) => {
+    const a = hash4(e.seed * 3 + i * 7919 + n * 104729), b = hash4(e.seed * 5 + i * 6101 + n * 15485863 % 1e9);
+    let x = (a * 2 - 1) * mx, z = z0 + (z1 - z0) * b;
+    const p = e.pool;
+    if (p && !swim && ((x - p.x) / p.rx) ** 2 + ((z - p.z) / p.rz) ** 2 < 1.7) z = Math.min(z1, p.z + p.rz * 1.4);
+    return [x, z];
+  }, A = spot(c - 1), B2 = spot(c), d = hyp2(B2[0] - A[0], B2[1] - A[1]), w2 = Math.min(T5 * 0.82, d / q[6] + 0.8), k = w2 > 0 ? Math.min(1, u / w2) : 1, s = k < 1 ? k * k * (3 - 2 * k) * 0.35 + k * 0.65 : 1;
+  return { x: A[0] + (B2[0] - A[0]) * s, z: A[1] + (B2[1] - A[1]) * s, dx: B2[0] - A[0], dz: B2[1] - A[1], go: k < 1 && d > 0.3 ? Math.min(1, u / 0.5, (w2 - u) / 0.5) : 0, m: d * s, low: hash4(c * 31 + i * 7 + e.seed) < 0.62 && u - w2 > 0.6 && T5 - u > 1.1 };
+}
+/* how deep each one sits in the water */
+function zooDraft(k) {
+  const S2 = anSpec40(k);
+  return S2.hip ? S2.hip * (k === "hippo" ? 1.02 : 0.86) : { croc: 0.3, penguin: 0.36, seal: 0.32, flamingo: 0.4 }[k] || 0.3;
+}
+/* one mesh for each kind at each level of detail, however many of them there are */
+function zooHerd40(G4) {
+  if (G4.herd) return G4.herd;
+  const cap3 = 48, m = new THREE76.InstancedMesh(G4.geo, G4.mat, cap3);
+  m.instanceMatrix.setUsage(THREE76.DynamicDrawUsage);
+  const a = new THREE76.InstancedBufferAttribute(new Float32Array(cap3 * 4), 4);
+  a.setUsage(THREE76.DynamicDrawUsage);
+  G4.geo.setAttribute("aPh40", a);
+  m.customDepthMaterial = G4.dep;
+  m.frustumCulled = false;
+  m.receiveShadow = false;
+  m.userData.ani3 = true;
+  m.count = 0;
+  m.visible = false;
+  scene.add(m);
+  AN40.herd.set(m, 0);
+  return G4.herd = { m, a, n: 0, cap: cap3 };
+}
+var ZSND40 = { elephant: "elephant", goat: "goat", sheep: "sheep", wolf: "wolf", lion: "lion", tiger: "lion" };
 function zooStep(dt) {
-  const at = foot || player, on = mode === "world" && at && !(foot && foot.room);
+  const at = foot || player, on = mode === "world" && at && !(foot && foot.room), zs = world && world.zoos;
   if ((ZOO.t -= dt) <= 0) {
     ZOO.t = 0.5;
-    const want = /* @__PURE__ */ new Map(), R5 = vr.presenting ? 75 : 110;
-    if (on) for (const Z5 of world.zoos || []) for (const e of Z5.enc) if (Math.abs(e.x - at.x) < R5 && Math.abs(e.z - at.z) < R5) want.set(e.key, e);
-    for (const [k, v] of ZOO.live) if (want.get(k) !== v.e) {
-      zooFree(v);
-      ZOO.live.delete(k);
+    const R5 = vr.presenting ? 95 : S.quality === "high" ? 190 : LITE9 ? 90 : 130, want = /* @__PURE__ */ new Set();
+    if (on && zs) for (const Z5 of zs) for (const e of Z5.enc) if (Math.abs(e.x - at.x) < R5 && Math.abs(e.z - at.z) < R5) {
+      want.add(e.key);
+      let v = ZOO.live.get(e.key);
+      if (!v || v.e !== e) ZOO.live.set(e.key, v = { e, d: 0, a: Array.from({ length: e.n }, (_, i) => ({ yaw: null, gz: 0, am: 0, x: 0, y: 0, z: 0, sd: hash4(e.seed + i * 13), wT: i % 5, wd: 0 })) });
     }
-    /* nearest first; their pictures are painted a frame at a time */
-    ZOO.todo = [...want.values()].filter((e) => !ZOO.live.has(e.key)).sort((a, b) => hyp2(a.x - at.x, a.z - at.z) - hyp2(b.x - at.x, b.z - at.z));
+    for (const k of ZOO.live.keys()) if (!want.has(k)) ZOO.live.delete(k);
     /* a word when you walk in, and at each yard */
     if (on && foot) {
-      let near = null, bd = 5.5, inn = null;
-      for (const Z5 of world.zoos || []) {
-        for (const e of Z5.enc) {
-          const c = Math.cos(e.yaw), s = Math.sin(e.yaw), dx = foot.x - e.x, dz = foot.z - e.z, lx = Math.abs(dx * c - dz * s) - e.hw, lz = Math.abs(dx * s + dz * c) - e.hd, d = hyp2(Math.max(0, lx), Math.max(0, lz));
-          if (d < bd) bd = d, near = e;
-          if (d < 40) inn = Z5;
-        }
-        if (Z5.gate && hyp2(Z5.gate.x - foot.x, Z5.gate.z - foot.z) < 12) inn = Z5;
+      let near = null, bd = 5.5;
+      for (const { e } of ZOO.live.values()) {
+        const c = Math.cos(e.yaw), s = Math.sin(e.yaw), dx = foot.x - e.x, dz = foot.z - e.z, lx = Math.abs(dx * c - dz * s) - e.hw, lz = Math.abs(dx * s + dz * c) - e.hd, d = hyp2(Math.max(0, lx), Math.max(0, lz));
+        if (d < bd) bd = d, near = e;
       }
-      const nk = near ? near.key : "", zk = inn ? inn.key : "";
-      if (zk && zk !== ZOO.in) toast(`🎟️ Welcome to ${inn.name}`, 3200);
-      if (zk || !(world.zoos || []).length) ZOO.in = zk;
+      const inn = zooHere40(foot.x, foot.z), nk = near ? near.key : "", zk = inn ? inn.key : "";
+      if (zk && zk !== ZOO.in && zooPaid40(inn)) toast(`🎟️ Welcome to ${inn.name}`, 3200);
+      if (!zk || zooPaid40(inn)) ZOO.in = zk;
       if (nk !== ZOO.was) {
         ZOO.was = nk;
         if (near) hudMsg(`${ZOO_ICON[near.k]} ${fnName(near.k).toUpperCase()} · ${ZOO_K[near.k][7].toUpperCase()}`, 3e3);
+        ZOO.snd = 1.5;
+      }
+      /* some of them have something to say */
+      if (near && ZSND40[near.k] && (ZOO.snd -= 0.5) <= 0) {
+        ZOO.snd = 14 + Math.random() * 22;
+        try {
+          hornPlay39(ZSND40[near.k] === "lion" ? "zlion" : ZSND40[near.k], 0.4, "zoo");
+        } catch {
+        }
       }
     }
   }
-  if (ZOO.todo && ZOO.todo.length && (ZOO.pk = (ZOO.pk + 1) % 4) === 0) {
-    const e = ZOO.todo[0], S2 = fnSheet(e.k);
-    if (S2) {
-      ZOO.todo.shift();
-      if (!S2.tex) {
-        S2.tex = new THREE76.CanvasTexture(S2.c);
-        S2.tex.colorSpace = THREE76.SRGBColorSpace;
-        S2.tex.anisotropy = 4;
+  if (foot && zs && zs.length) zooAdmit40(dt);
+  if (!ZOO.live.size) {
+    for (const [m, k] of AN40.herd) if (k) m.visible = false, m.count = 0, AN40.herd.set(m, 0);
+    return;
+  }
+  AN40.uT.value = performance.now() / 1e3 % 3600;
+  anWork40(vr.presenting ? 1.5 : AN40.want.length > 5 ? 4.5 : 3);
+  if (!_zF40) _zF40 = new THREE76.Frustum(), _zM40 = new THREE76.Matrix4(), _zS40 = new THREE76.Sphere(), _zMx40 = new THREE76.Matrix4();
+  const cam9 = vr.presenting ? null : camera, now = Date.now() / 1e3, C5 = vr.presenting ? camera.getWorldPosition(_earP) : camera.position, hi = S.quality === "high" && !vr.presenting && !LITE9, N0 = hi ? 14 : 8, N1 = hi ? 46 : 30;
+  if (cam9) _zF40.setFromProjectionMatrix(_zM40.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  ZOO.f++;
+  for (const [m] of AN40.herd) AN40.herd.set(m, 0);
+  let vi = 0;
+  for (const v of ZOO.live.values()) {
+    const { e, a } = v, d0 = hyp2(e.x - C5.x, e.z - C5.z);
+    vi++;
+    if (cam9) {
+      _zS40.center.set(e.x, e.y + 1.5, e.z);
+      _zS40.radius = hyp2(e.hw, e.hd) + 3;
+      if (!_zF40.intersectsSphere(_zS40)) {
+        v.off = true;
+        continue;
       }
-      const v = { e, S: S2, a: [] };
-      for (let i = 0; i < e.n; i++) {
-        const map = S2.tex.clone();
-        map.repeat.set(1 / FN_FRAMES.length, 1);
-        map.needsUpdate = true;
-        const sp2 = new THREE76.Sprite(new THREE76.SpriteMaterial({ map, alphaTest: 0.4, depthWrite: true, fog: true })), k = 0.88 + hash4(e.seed + i * 13) * 0.2;
-        sp2.center.set(0.5, 10 / 256);
-        sp2.scale.set(S2.m * k, S2.m * k, 1);
-        scene.add(sp2);
-        v.a.push(sp2);
+    }
+    /* the ones across the park are worked out every third frame; they still walk smoothly on the graphics chip */
+    const lazy = d0 > 70 && !v.off && (ZOO.f + vi) % 3, c = Math.cos(e.yaw), s = Math.sin(e.yaw), S2 = anSpec40(e.k);
+    v.off = false;
+    for (let i = 0; i < a.length; i++) {
+      const A = a[i];
+      if (!lazy || A.yaw == null) {
+        const q = zooAt(e, i, now), st = lazy ? 1 : d0 > 70 ? dt * 3 : dt, po = e.pool, x = e.x + q.x * c + q.z * s, z = e.z - q.x * s + q.z * c, y = world.heightAt(x, z), pk = po ? 1 - ((q.x - po.x) / po.rx) ** 2 - ((q.z - po.z) / po.rz) ** 2 : 0;
+        if (--A.wT <= 0) A.wT = 20, A.wd = aniDepth(world, x, z);
+        const dr = zooDraft(e.k), wet = Math.max(0, Math.min(1, pk * 2.4)), lake = A.wd > 0.05 ? 0.25 + Math.min(A.wd, dr) : 0, wx = q.dx * c + q.dz * s, wz = -q.dx * s + q.dz * c, yw = Math.atan2(wx, wz), in2 = wet > 0.45 || lake > 0.4;
+        A.x = x, A.z = z, A.y = (Number.isFinite(y) ? y : e.y) + 0.05 - Math.max(lake, wet * dr * (0.97 + 0.03 * Math.sin(now * 2 + i)));
+        if (A.yaw == null) A.yaw = yw;
+        A.yaw += Math.atan2(Math.sin(yw - A.yaw), Math.cos(yw - A.yaw)) * Math.min(1, st * 3.2);
+        A.am += (q.go * (in2 ? 0.6 : 1) - A.am) * Math.min(1, st * 6);
+        A.gz += ((q.low && !in2 && hash4(e.seed + i * 3 + Math.floor(now / 20)) < (S2.low || 0.5) + 0.25 ? 1 : 0) - A.gz) * Math.min(1, st * 2.2);
+        A.ph = q.m / (S2.stride || 1);
       }
-      ZOO.live.set(e.key, v);
+      const dd = hyp3(A.x - C5.x, A.y + 1 - C5.y, A.z - C5.z), far = S2.hip > 1.5 ? 1.4 : S2.h < 0.035 ? 0.7 : 1, lod = dd < N0 * far ? 0 : dd < N1 * far ? 1 : 2, kd = e.k === "lion" && i > 0 ? "lioness" : e.k;
+      let G4 = null;
+      for (const l of lod === 0 ? [0, 1, 2] : lod === 1 ? [1, 2, 0] : [2, 1, 0]) if (G4 = l === lod || AN40.geo.has(kd + l) ? anGet40(kd, l, dd) : null) break;
+      if (!G4) continue;
+      const H3 = zooHerd40(G4), n = AN40.herd.get(H3.m);
+      if (n >= H3.cap) continue;
+      const k = 0.92 + A.sd * 0.16, E = H3.m.instanceMatrix.array, o = n * 16, cs = Math.cos(A.yaw) * k, sn = Math.sin(A.yaw) * k;
+      E[o] = cs, E[o + 1] = 0, E[o + 2] = -sn, E[o + 3] = 0, E[o + 4] = 0, E[o + 5] = k, E[o + 6] = 0, E[o + 7] = 0, E[o + 8] = sn, E[o + 9] = 0, E[o + 10] = cs, E[o + 11] = 0, E[o + 12] = A.x, E[o + 13] = A.y, E[o + 14] = A.z, E[o + 15] = 1;
+      const F3 = H3.a.array, p = n * 4;
+      F3[p] = A.ph - Math.floor(A.ph), F3[p + 1] = A.am, F3[p + 2] = A.gz, F3[p + 3] = A.sd;
+      if (n === 0) H3.m.castShadow = hi && lod === 0;
+      AN40.herd.set(H3.m, n + 1);
     }
   }
-  if (!ZOO.live.size) return;
-  _zoR.set(1, 0, 0).applyQuaternion(camera.quaternion);
-  const now = Date.now() / 1e3, fw = 1 / FN_FRAMES.length;
-  for (const { e, S: S2, a } of ZOO.live.values()) {
-    const c = Math.cos(e.yaw), s = Math.sin(e.yaw), far = hyp2(e.x - at.x, e.z - at.z) > 70;
-    /* the ones across the park move at half the rate */
-    if (far && (ZOO.pt = (ZOO.pt + 1) % 3)) continue;
-    a.forEach((sp2, i) => {
-      const q = zooAt(e, i, now), x = e.x + q.x * c + q.z * s, z = e.z - q.x * s + q.z * c, y = world.heightAt(x, z);
-      /* in their pool they sink in up to the belly; a lake that runs through a yard counts too */
-      const po = e.pool, dr = zooDraft(e.k, S2.m) * (sp2.scale.x / S2.m), pk = po ? 1 - ((q.x - po.x) / po.rx) ** 2 - ((q.z - po.z) / po.rz) ** 2 : 0, u4 = sp2.userData;
-      if ((u4.wT = (u4.wT ?? i % 5) - 1) <= 0) u4.wT = 20, u4.wd = aniDepth(world, x, z);
-      const wet = Math.max(0, Math.min(1, pk * 2.6)), lake = u4.wd > 0.05 ? 0.25 + Math.min(u4.wd, dr) : 0;
-      sp2.position.set(x, (Number.isFinite(y) ? y : e.y) + 0.05 - Math.max(lake, wet * dr * (0.97 + 0.03 * Math.sin(now * 2 + i))), z);
-      const wx = q.dx * c + q.dz * s, wz = -q.dx * s + q.dz * c, side = wx * _zoR.x + wz * _zoR.z;
-      if (Math.abs(side) > 0.15 * hyp2(wx, wz)) sp2.userData.flip = side < 0;
-      const f = q.go ? 2 + Math.floor(q.m / (S2.m * 0.3) * 4) % 4 : q.low ? 1 : 0, m = sp2.material.map;
-      m.repeat.x = sp2.userData.flip ? -fw : fw;
-      m.offset.x = sp2.userData.flip ? (f + 1) * fw : f * fw;
-      const u3 = sp2.userData.a3 || (sp2.userData.a3 = { kind: "zoo", id: e.k, m: S2.m, s: sp2.scale.x / S2.m, roll: 0 });
-      u3.pose = q.go ? "walk" : q.low && wet < 0.3 && !lake ? "graze" : "stand";
-      u3.wet = wet > 0.5 || lake > 0.4;
-      u3.k = q.m / (S2.m * 0.3) % 1;
-      u3.yaw = Math.atan2(wx, wz);
-    });
+  for (const [m, n] of AN40.herd) {
+    m.visible = n > 0;
+    m.count = n;
+    if (n) m.instanceMatrix.needsUpdate = true, m.geometry.attributes.aPh40.needsUpdate = true;
   }
 }
 /* ---------- animals in 3D up close. Far off they stay as painted pictures; within about thirty metres each one is swapped for a real
@@ -167806,10 +169336,6 @@ function a3Step(dt) {
       const go = d.state === "run" || d.sp > 3;
       add2(d.sprite, d.x, d.y, d.z, R5, { kind: "deer", id: d.look, pitch: !d.dead && d.wet === 2 ? -0.13 : 0, pose: d.dead ? "stand" : d.wet === 2 ? "walk" : go ? "run" : d.sp > 0.2 ? "walk" : d.state === "graze" ? "graze" : "stand", k: d.k || 0, yaw: d.yaw, s: d.s ?? d.sprite.scale.x / 2.61, roll: d.dead ? d.mat.rotation : 0, up: d.dead && d.vy === 0 ? 0.18 : 0 });
     }
-    for (const v2 of ZOO.live.values()) v2.a.forEach((sp2) => {
-      const u = sp2.userData;
-      if (u.a3) add2(sp2, sp2.position.x, sp2.position.y, sp2.position.z, R5 * 1.15, u.a3);
-    });
     if (squirrels) for (const s of squirrels.list) add2(s.sprite, s.x, s.y, s.z, R5 * 0.7, { kind: "sq", id: s.coat, pose: s.sp > 0.6 ? "run" : "sit", k: s.k / 4, yaw: s.yaw, s: s.sz, roll: 0 });
     if (birds) for (const f of birds.flocks) for (const b of f.birds) {
       const u = b.mat.map.offset.x, fr2 = Math.round((b.flip ? u * 5 - 1 : u * 5));
