@@ -9915,6 +9915,136 @@ function browSkin(S2, key2, F3, fv) {
 /* ---------- hair that moves. Every corner of a hairstyle knows how loose it is (nothing at the scalp, everything at the tips), and the shape carries three
    ready-made pushes: sideways, backwards and ruffled. One little spring a head says how much of each, so it costs no extra triangles, no extra draws and
    next to no thinking: the graphics chip just adds them up. HAIR9_MV.on is the switch in the settings ---------- */
+/* ---------- HD textures (01b): food that looks cooked, drinks with real-looking liquid in, hair made of strands. One switch in the settings turns it all off.
+   Nothing's simulated and nothing's drawn twice: it's two small sheets of detail, made once on the device, and some sums on the spots you can see ---------- */
+var HD45 = { on: true, u: { value: 1 }, b: false, fd: null, hr: null };
+function hdSet45(on) {
+  HD45.on = !!on && !HD45.bad;
+  HD45.u.value = HD45.on ? 1 : 0;
+}
+/* one of these wouldn't build on this device: back to the simple look for everything, for good */
+function hdOut45() {
+  if (HD45.bad) return false;
+  HD45.bad = true;
+  hdSet45(false);
+  for (const m of HAIR9_M) if (m) m.needsUpdate = true;
+  for (const k in FDM || {}) FDM[k].needsUpdate = true;
+  return true;
+}
+/* a run of numbers that looks random and is the same everywhere */
+var rnd45 = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
+/* hair: 512 x 128, a few hundred strands laid over each other. r how light, g which strand, b how far up the pile, a the tapered ends */
+function hairTex45(T3) {
+  if (HD45.hr) return HD45.hr;
+  const W3 = 512, H3 = 128, r = rnd45(4177), L = new Float32Array(W3 * H3).fill(0.1), G = new Float32Array(W3 * H3).fill(0.5), B2 = new Float32Array(W3 * H3), A = new Float32Array(W3 * H3).fill(1);
+  for (let i = 0; i < 760; i++) {
+    const up = i / 760, x0 = r() * W3, lk = Math.sin(x0 * 0.0982 + 1) * 5 + Math.sin(x0 * 0.0368) * 7, w2 = 0.75 + r() * 1.25, lt = 0.22 + 0.62 * r() * (0.4 + 0.6 * up) + up * 0.16, id = r(), a = r() * 6.28, m = 1.5 + r() * 3, sl = (r() - 0.5) * 7, k0 = r() < 0.45 ? r() * 0.7 : 0, k1 = 0.83 + r() * 0.2;
+    for (let y = 0; y < H3; y++) {
+      const v = y / (H3 - 1);
+      if (v < k0) continue;
+      const q = Math.min(1, (v - k0) * 9 + (k0 ? 0 : 1)), x = x0 + lk * Math.sin(v * 3.1) + m * Math.sin(a + v * 5.2) + sl * v, tp = v > k1 - 0.16 ? Math.max(0, (k1 - v) / 0.16) : 1, hw = w2 * (0.35 + 0.65 * tp) * (0.5 + 0.5 * q);
+      for (let p = Math.floor(x - hw); p <= x + hw; p++) {
+        const d = Math.abs(p + 0.5 - x) / hw;
+        if (d > 1) continue;
+        const n = y * W3 + ((p % W3) + W3) % W3, e = 1 - d * d;
+        if (v > 0.8) A[n] = Math.max(A[n] === 1 ? 0 : A[n], Math.min(0.97, tp * 6));
+        L[n] = lt * (0.5 + 0.5 * e);
+        G[n] = id;
+        B2[n] = Math.min(1, 0.25 + up * 0.75) * (0.55 + 0.45 * e) * q;
+      }
+    }
+  }
+  for (let y = Math.ceil(0.82 * H3); y < H3; y++) for (let x = 0; x < W3; x++) if (A[y * W3 + x] === 1) A[y * W3 + x] = 0;
+  const D = new Uint8Array(W3 * H3 * 4);
+  for (let i = 0; i < W3 * H3; i++) D[i * 4] = L[i] * 255, D[i * 4 + 1] = G[i] * 255, D[i * 4 + 2] = B2[i] * 255, D[i * 4 + 3] = A[i] * 255;
+  return HD45.hr = sheet45(T3, D, W3, H3, false);
+}
+function sheet45(T3, D, w2, h, both) {
+  const t2 = new T3.DataTexture(D, w2, h);
+  t2.wrapS = T3.RepeatWrapping;
+  if (both) t2.wrapT = T3.RepeatWrapping;
+  t2.magFilter = T3.LinearFilter;
+  t2.minFilter = T3.LinearMipmapLinearFilter;
+  t2.generateMipmaps = true;
+  t2.anisotropy = 4;
+  t2.needsUpdate = true;
+  return t2;
+}
+/* food: 256 x 256, goes on for ever each way. r crumb and pores, g lumps, b fibres, a drops of wet */
+function foodTex45(T3) {
+  if (HD45.fd) return HD45.fd;
+  const S4 = 256, r = rnd45(911), ch = [0, 1, 2, 3].map(() => new Float32Array(S4 * S4)), noise = (n, sx = 1, sy = 1) => {
+    const g = Float32Array.from({ length: n * n }, r), at = (x, y) => g[(y % n) * n + x % n], o = new Float32Array(S4 * S4);
+    for (let y = 0; y < S4; y++) for (let x = 0; x < S4; x++) {
+      const u = x / S4 * n * sx % n, v = y / S4 * n * sy % n, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b);
+      o[y * S4 + x] = (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q;
+    }
+    return o;
+  }, n8 = noise(8), n16 = noise(16), n32 = noise(32), n64 = noise(64), n128 = noise(128), dab = (c, n, r0, r1, f) => {
+    for (let i = 0; i < n; i++) {
+      const x = r() * S4, y = r() * S4, R5 = r0 + (r1 - r0) * r() ** 2.2, k = r();
+      for (let j = -Math.ceil(R5); j <= R5; j++) for (let q = -Math.ceil(R5); q <= R5; q++) {
+        const d = Math.sqrt(q * q + j * j) / R5;
+        if (d < 1) {
+          const e = ((Math.floor(y + j) + S4) % S4) * S4 + (Math.floor(x + q) + S4) % S4;
+          ch[c][e] = f(ch[c][e], d, k);
+        }
+      }
+    }
+  };
+  for (let i = 0; i < S4 * S4; i++) ch[0][i] = 0.5 + 0.22 * n32[i] + 0.2 * n64[i] + 0.16 * n128[i] - 0.08, ch[1][i] = 0.3 * n16[i] + 0.2 * n32[i], ch[3][i] = 0;
+  dab(0, 620, 1.5, 7, (o, d) => Math.min(o, o * (0.28 + 0.72 * d * d)));
+  dab(1, 900, 4, 15, (o, d, k) => Math.max(o, (0.35 + 0.5 * k) * Math.sqrt(1 - d * d) + 0.25 * d * o));
+  dab(3, 300, 2, 9, (o, d, k) => Math.max(o, Math.sqrt(1 - d * d) * (0.35 + 0.65 * k)));
+  for (let i = 0; i < 420; i++) {
+    /* fibres, all going more or less one way, and the odd vein across */
+    const x0 = r() * S4, l = 40 + r() * 170, y0 = r() * S4, k = 0.35 + 0.65 * r(), a = r() * 6.3, br = i % 9 === 0 ? 0.9 : 0;
+    for (let y = 0; y < l; y++) {
+      const x = x0 + 3 * Math.sin(a + y * 0.045) + br * y, e = (Math.floor(y0 + y) % S4) * S4, f = Math.sin(y / l * 3.1416);
+      for (let p = -1; p <= 1; p++) {
+        const n = e + (Math.floor(x + p) % S4 + S4) % S4;
+        ch[2][n] = Math.max(ch[2][n], k * f * (p ? 0.5 : 1));
+      }
+    }
+  }
+  const D = new Uint8Array(S4 * S4 * 4);
+  for (let i = 0; i < S4 * S4; i++) for (let c = 0; c < 4; c++) D[i * 4 + c] = Math.max(0, Math.min(255, (c === 1 ? ch[1][i] * 0.85 + 0.15 * n8[i] : ch[c][i]) * 255));
+  return HD45.fd = sheet45(T3, D, S4, S4, true);
+}
+/* ---- hair: strands that catch the light along their length, a little light coming through the edges, and two thin layers of loose ones over the top.
+   Layers say which they are in the sheet's own numbers (2, 4 and 6 added on), so with the switch off they fold away to nothing ---- */
+function hairSh45(sh, T3, depth) {
+  sh.uniforms.uHD = HD45.u;
+  sh.uniforms.tH45 = { value: hairTex45(T3) };
+  sh.vertexShader = "uniform float uHD; varying float vL45; varying vec3 vU45;\n" + sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vL45 = floor(uv.y * 0.5 + 0.001); vMapUv.y -= 2.0 * vL45; vU45 = normalMatrix * vec3(0.0, 1.0, 0.0);").replace("#include <project_vertex>", `  if (vL45 > 0.5 ${depth || HD45.bad ? "" : "&& uHD < 0.5"}) transformed = vec3(0.0);\n#include <project_vertex>`);
+  if (depth || HD45.bad) return;
+  sh.fragmentShader = "uniform float uHD; uniform sampler2D tH45; varying float vL45; varying vec3 vU45; float cv45 = 1.0; vec4 h45 = vec4(1.0); vec3 t45 = vec3(0.0, 1.0, 0.0);\n" + sh.fragmentShader.replace("#include <map_fragment>", `
+  if (uHD > 0.5) {
+    h45 = texture2D(tH45, vMapUv + vec2(vL45 * 0.37, 0.0));
+    float e45 = vL45 < 0.5 ? 1.0 : clamp((h45.b - (vL45 > 2.5 ? 0.55 : 0.44 + 0.13 * vL45)) / max(fwidth(h45.b), 0.04) + 0.5, 0.0, 1.0);
+    diffuseColor.rgb *= (0.10 + 1.12 * h45.r + 0.03 * vL45) * mix(vec3(1.1, 0.98, 0.88), vec3(0.92, 1.0, 1.08), h45.g);
+    cv45 = clamp((h45.a - 0.5) / max(fwidth(h45.a), 0.06) + 0.5, 0.0, 1.0) * e45;
+    if (cv45 < 0.3) discard;
+  } else {
+#include <map_fragment>
+    if (diffuseColor.a < 0.45) discard;
+  }
+  diffuseColor.a = 1.0;`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+  if (uHD > 0.5) { vec3 s45 = cross(normal, vU45); t45 = normalize(vU45 - normal * dot(vU45, normal) + s45 * (h45.g - 0.5) * 0.35 + 1e-4); normal = normalize(normal + normalize(s45 + 1e-4) * (h45.g - 0.5) * 0.5); }`).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  if (uHD > 0.5) roughnessFactor = 0.92;").replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+  if (uHD > 0.5) {
+    /* two lights along each strand: a small pale one, and a wider one in the hair's own colour a bit further down. Whether the sun's reaching it comes off the sum already done */
+    vec3 V = normalize(vViewPosition), L = directionalLights[0].direction, sc = directionalLights[0].color, c = diffuseColor.rgb, k = c / max(0.04, max(c.r, max(c.g, c.b))), H = normalize(L + V);
+    float nl = dot(normal, L), j = h45.g - 0.5, full = dot(c * sc, vec3(1.0)) * max(nl, 0.06) * RECIPROCAL_PI, sh9 = clamp(dot(reflectedLight.directDiffuse, vec3(1.0)) / max(1e-4, full), 0.0, 1.0); sh9 = mix(0.35, sh9, smoothstep(0.02, 0.12, nl));
+    float d1 = dot(normalize(t45 + normal * (0.10 + j * 0.34)), H), d2 = dot(normalize(t45 - normal * (0.14 - j * 0.44)), H), lit = smoothstep(-0.12, 0.45, nl) * (0.2 + 0.8 * h45.b) * sh9;
+    reflectedLight.directSpecular *= 0.35;
+    reflectedLight.directSpecular += sc * lit * (0.05 * pow(max(0.0, 1.0 - d1 * d1), 90.0) + 0.15 * k * (0.10 + 1.6 * c) * pow(max(0.0, 1.0 - d2 * d2), 14.0));
+    /* and some of it comes round the edge, and through the thin bits */
+    float bk = pow(max(0.0, dot(-V, L)), 3.0) * (1.0 - abs(dot(normal, V)));
+    reflectedLight.directDiffuse += sc * c * sh9 * (0.05 * smoothstep(-0.5, 0.1, nl) * smoothstep(0.5, 0.0, nl) + 0.3 * bk);
+  }
+#endif`).replace("#include <opaque_fragment>", "#include <opaque_fragment>\n  gl_FragColor.a = cv45;");
+}
 var HAIR9_MV = { on: true };
 function hairTick9() {
   const I = this.morphTargetInfluences, u = this.userData.h9;
@@ -9999,12 +10129,12 @@ function strandTex9(){
 var hairMat9 = (one) => HAIR9_M[one] || (HAIR9_M[one] = new THREE12.MeshStandardMaterial({
   vertexColors:true, ...(one===1?{}:{map:strandTex9(),alphaTest:0.45,color:new THREE12.Color(1.60,1.60,1.60)}),
   roughness:0.665,side:one===1?THREE12.FrontSide:THREE12.DoubleSide
-}));
+}), one === 1 || (HAIR9_M[one].onBeforeCompile = (sh) => hairSh45(sh, THREE12), HAIR9_M[one].customProgramCacheKey = () => "hair45" + !!HD45.bad, HAIR9_M[one].alphaToCoverage = true), HAIR9_M[one]);
 var H9P = Math.PI;
 function hairKit(S2, o) {
   /* W: how loose each corner is; hang: 1 while we're making something that hangs; top9: where it starts to */
   const W3 = [];
-  let hang = 0, top9 = 0.03;
+  let hang = 0, top9 = 0.03, sh45 = 0;
   const UV9 = [];
   let uv9 = [1, 0.72];
   const P = [], N2 = [], C2 = [], I = [], lin = (h) => {
@@ -10030,7 +10160,7 @@ function hairKit(S2, o) {
         const u=i/nu,v=j/nv;
         // Keep seams closed. Spread strand tips only over the last rows.
         UV9.push(u*uv9[0]+(q[5]||0)+0.17*Math.sin(b0*0.37),
-          (q[6] ?? .035+v*.69+(uv9[1]-.725)*fr(uv9[2]||.8,1,v)));
+          (q[6] ?? .035+v*.69+(uv9[1]-.725)*fr(uv9[2]||.8,1,v))+2*sh45);
       }
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
@@ -10050,6 +10180,28 @@ function hairKit(S2, o) {
       const l = Math.hypot(T3[k * 3], T3[k * 3 + 1], T3[k * 3 + 2]) || 1;
       N2.push(T3[k * 3] / l, T3[k * 3 + 1] / l, T3[k * 3 + 2] / l);
     }
+  };
+  /* loose hairs: thin slips that leave the surface, go with the grain and curl back. ln: how long; each has a couple of strands on it */
+  const fly45 = (at, nu, nv, n, ln, wrap, v0, v1) => {
+    const was = uv9, h9 = hang;
+    for (let k = 0; k < n; k++) {
+      const u = (k * 0.618034) % 1, v = v0 + (v1 - v0) * Math.sqrt(nz(k, 31)), I2 = (q) => q * nu, g = (a, b) => at(I2(a), b * nv, a, b), p = g(u, v), b = g(u, Math.min(1, v + 0.05)), c = g(wrap ? (u + 0.015) % 1 : Math.min(1, u + 0.015), v), d = [b[0] - p[0], b[1] - p[1], b[2] - p[2]], e = [c[0] - p[0], c[1] - p[1], c[2] - p[2]], l = Math.hypot(...d) || 1, m = Math.hypot(...e) || 1;
+      for (let q = 0; q < 3; q++) d[q] /= l, e[q] /= m;
+      const N3 = [e[1] * d[2] - e[2] * d[1], e[2] * d[0] - e[0] * d[2], e[0] * d[1] - e[1] * d[0]], sg = N3[0] * p[0] + N3[1] * p[1] * 0.6 + N3[2] * p[2] < 0 ? -1 : 1, L = ln * (0.6 + 0.9 * nz(k, 5)), up = 0.06 + 0.34 * nz(k, 6) ** 2, sd = (nz(k, 7) - 0.5) * 1.1, W9 = 2e-3 + 12e-4 * nz(k, 8), u0 = nz(k, 9) * 3;
+      sh45 = 3;
+      hang = h9;
+      uv9 = [0.02, 0.725];
+      const n0 = N2.length;
+      grid(1, 4, (i, j, x, t2) => {
+        const o = L * up * Math.sin(t2 * 2.3) * sg, f = L * t2, s = (x - 0.5) * W9 * (1 - 0.35 * t2) + sd * f * 0.35 * t2;
+        return [p[0] + d[0] * f + e[0] * s + N3[0] * (o - 6e-4 * sg), p[1] + d[1] * f + e[1] * s + N3[1] * (o - 6e-4 * sg), p[2] + d[2] * f + e[2] * s + N3[2] * (o - 6e-4 * sg), mul(p[3], 1.06), p[4], u0, 0.16 + 0.82 * t2];
+      }, false, false);
+      /* lit like the hair they came off, not like little flags */
+      for (let q = n0; q < N2.length; q += 3) N2[q] = N3[0] * sg, N2[q + 1] = N3[1] * sg, N2[q + 2] = N3[2] * sg;
+    }
+    sh45 = 0;
+    uv9 = was;
+    hang = h9;
   };
   const EDGE = {
     crop: [[0, 0.78], [0.5, 0.84], [0.85, 1], [1.02, 1.36], [1.22, 1.72], [1.42, 1.62], [1.55, 1.33], [1.85, 1.6], [2.2, 1.98], [H9P, 2.08]],
@@ -10093,7 +10245,7 @@ function hairKit(S2, o) {
       hang = 0;
       uv9 = [5, q.fade || q.strip || q.shave ? .735 : .969, .89];
       K.last = { top, side, back, N: N9, sw, curl };
-      grid(nu, nv, (i, j, u, v) => {
+      const at45 = (i, j, u, v) => {
         const az = (u * 2 - 1) * H9P, aa = Math.abs(az), cz = Math.cos(az), front = Math.max(0, cz);
         let E2 = (q.ear ? edgeAt(q.e, az) + (edgeAt(q.e2 || "back", az) - edgeAt(q.e, az)) * fr(0.35, 1.0, az * q.ear) * fr(2.9, 2.4, aa) : edgeAt(q.e, az)) + (q.dn || 0) * fr(1.7, 2.4, aa), loose = 0;
         const cl2 = Math.sin(az * N9 * 0.5 + sw), jag = q.jag ?? 0.035;
@@ -10149,11 +10301,17 @@ function hairKit(S2, o) {
           col3 = mix(col3, mix(mul(HC, 0.85), SK, q.bk ?? 0.6), bald);
         }
         if (q.c) col3 = q.c({ az, b, v, p, lk, bald, c, aa }, col3) || col3;
-        const l = Math.hypot(...p) || 1, k = 1 + Math.max(6e-4, t2) / l;
+        const l = Math.hypot(...p) || 1, k = 1 + (Math.max(6e-4, t2) + (sh45 ? sh45 * (curl ? 3e-3 : 17e-4 + Math.min(1e-3, top * 0.05)) * fr(1, 0.86, v) * fr(0, 0.06, v) * (1 - bald) - 1e-3 * (bald + (1 - fr(1, 0.9, v))) : 0)) / l;
         return [p[0] * k + ox, p[1] * k + oy, p[2] * k + oz, col3, (curl || top > 0.03) && !hat ? Math.min(0.13, Math.max(0, t2 - 8e-3) * 2) : 0,
           flow+sw*.54*v+(q.part ? .60*Math.tanh((p[0]-q.part[0]*.09)*40)*(1-v)*front : .14*Math.sin(az+1.5)*(1-v))+
           (curl ? .059*Math.sin(az*7+v*16):0)];
-      }, true, false);
+      };
+      grid(nu, nv, at45, true, false);
+      if (!lo && !hat) {
+        for (sh45 = 1; sh45 < 3; sh45++) grid(nu, nv, at45, true, false);
+        sh45 = 0;
+        fly45(at45, nu, nv, curl ? 90 : 120, (curl ? 0.012 : 9e-3) + Math.min(0.02, (top + side) * 0.7), 1, 0.3, q.fade || q.strip || q.shave ? 0.5 : 0.93);
+      }
     },
     /* the part that hangs. len: how far below the ears' level; a0: how far round to the front it starts; wave/wk; wide; flip: ends turn out; tuck: ends turn in; x: longer on one side; lay: shorter towards the front */
     fall(q = {}) {
@@ -10162,7 +10320,7 @@ function hairKit(S2, o) {
       uv9 = [4, .999, q.blunt ? .91 : .76];
       const nu = lo ? 26 : q.nu || 42, nv = ((lo ? 0.7 : 1) * (q.nv || (q.wave ? 16 : 10)) | 0) + (lo ? 1 : 3), zB = Math.max(0.106, -scalp(H9P, 1.45, CP9.back)[2]), a0 = q.a0 ?? 0.95, rx = F4.rx + (q.off ?? 0.013), CP = K.last || { top: 0.013, side: 0.011, back: 0.011, N: 15, sw: 0 }, N9 = q.N || 11, wk = q.wk || 62;
       /* (passers-by get melted into one piece, so theirs has an inside of its own; everybody else's is just drawn from both sides) */
-      for (const inside of lo ? [false, true] : [false]) grid(nu, nv, (i, j, u, v) => {
+      const at45 = (i, j, u, v) => {
         const az = a0 + u * ((q.a1 ?? H9P * 2 - a0) - a0), c = Math.cos(az), s = Math.sin(az), sd = bp(Math.abs(c), 0.05, 0.3), id = Math.round(u * N9), az9 = az > H9P ? az - H9P * 2 : az, lk = 0.5 + 0.5 * Math.cos(az9 * CP.N + CP.sw * 3 + nz(Math.round(az9 * CP.N / 6.283), 2) * 0.9), len = q.len ?? 0.27;
         let ln = Math.min(len, len > 0.17 ? 0.155 + (len - 0.155) * (1 - sd) * (c > 0 ? 0.8 : 1) : len) * (0.94 + 0.09 * nz(id, 5) + 0.05 * (lk - 0.5));
         if (q.lay) ln *= 1 - q.lay * fr(-0.2, 0.55, c);
@@ -10196,8 +10354,19 @@ function hairKit(S2, o) {
         }
         R5[5]=.048*Math.sin(az*4+v*4)+.035*Math.sin(az*7-v*2)+(q.wave ? .04*Math.sin(y*wk+az*2):0);
         R5[5]=R5[5]*blend+(offset+2+.036*Math.sin(az*3+3.2*crownV)+.052*Math.sin(az*5-1.6*crownV))*(1-blend);
+        if (sh45 === 1) {
+          const q1 = Math.hypot(R5[0], R5[2]) || 1, k1 = 1 + 24e-4 * fr(0.1, 0.4, v) / q1;
+          R5[0] *= k1, R5[2] *= k1;
+        }
         return R5;
-      }, false, inside);
+      };
+      for (const inside of lo ? [false, true] : [false]) grid(nu, nv, at45, false, inside);
+      if (!lo) {
+        sh45 = 1;
+        grid(nu, nv, at45, false, false);
+        sh45 = 0;
+        fly45(at45, nu, nv, 40, 0.03, 0, 0.18, 0.55);
+      }
     },
     /* rings along a curve: [x, y, z, radius]. plait: how many crossings; flat; n sides, m rings */
     tail(pts, q = {}) {
@@ -11050,7 +11219,7 @@ function hairMesh9(S2, key2, id, o) {
   const go = g.morphAttributes.position, m = new THREE12.Mesh(g, hairMat9(o.lo ? 1 : go ? 2 : 0));
   if (go) {
     m.userData.h9 = { t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, a: 0, b: 0, va: 0, vb: 0, r: 0, k: id.length * 1.7 + (o.hc.charCodeAt(2) || 0), wind: o.wind ? 1 : 0 };
-    m.customDepthMaterial = HAIR9_M[3] || (HAIR9_M[3] = new THREE12.MeshDepthMaterial({ map:strandTex9(),alphaTest:.45,depthPacking: THREE12.RGBADepthPacking, side: THREE12.DoubleSide }));
+    m.customDepthMaterial = HAIR9_M[3] || (HAIR9_M[3] = new THREE12.MeshDepthMaterial({ map:strandTex9(),alphaTest:.45,depthPacking: THREE12.RGBADepthPacking, side: THREE12.DoubleSide }), HAIR9_M[3].onBeforeCompile = (sh) => hairSh45(sh, THREE12, 1), HAIR9_M[3].customProgramCacheKey = () => "hairD45" + !!HD45.bad, HAIR9_M[3]);
     m.onBeforeRender = hairTick9;
   }
   return m;
@@ -96298,10 +96467,54 @@ void main() {
   for (int i = 0; i < 7; i++) { acc += texture2D(tSrc, p).rgb * w; ws += w; w *= fall; p += st; }
   gl_FragColor = vec4(acc / ws * (uStep > 0.05 ? 1.6 : 1.0), 1.0);
 }`;
+/* ---- depth of field (01c). A quarter-size copy where every dot knows how far out of focus it is, spread over a disc, then put back only where it's blurred.
+   What's sharp is left out of the blur, so you don't smear into what's behind you ---- */
+var DOFA46 = `uniform sampler2D tSrc, tDepth; uniform vec2 uTexel; uniform vec3 uZ; uniform vec4 uDof; varying vec2 vUv;
+float coc(vec2 p) { float d = texture2D(tDepth, p).r, z = uZ.x > 0.0 ? max(exp2(d * uZ.x) - 1.0, 0.01) : 1.0 / max(uZ.y - d * uZ.z, 1e-5), c = (z - uDof.y) / (z * uDof.y) * uDof.x; return clamp(c < 0.0 ? -c * uDof.z : c, 0.0, 1.0); }
+void main() {
+  vec3 s = vec3(0.0); float a = 0.0;
+  for (int i = 0; i < 4; i++) { vec2 p = vUv + uTexel * vec2(i < 2 ? -1.0 : 1.0, i == 0 || i == 2 ? -1.0 : 1.0); float k = coc(p); vec3 c = min(texture2D(tSrc, p).rgb, vec3(5.0)); s += c * k; a += k; }
+  gl_FragColor = vec4(s, a) * 0.25;
+}`;
+var DOFB46 = `uniform sampler2D tSrc; uniform vec2 uR; varying vec2 vUv;
+void main() {
+  vec4 s = texture2D(tSrc, vUv); float w = 1.0; float me = s.a;
+  for (int i = 1; i <= TAPS; i++) { float f = float(i), r = sqrt(f / float(TAPS)), t = f * 2.39996; vec4 q = texture2D(tSrc, vUv + vec2(cos(t), sin(t)) * r * uR * max(me, 0.35));
+    /* a dot only reaches as far as its own blur */
+    float k = smoothstep(r * max(me, 0.35) - 0.25, r * max(me, 0.35) + 0.05, q.a) * (1.0 + 0.6 * dot(q.rgb, vec3(0.33)) / max(q.a, 0.05)); s += q * k; w += k; }
+  gl_FragColor = s / w;
+}`;
+var DOFC46 = `uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
+void main() { vec2 h = uTexel * 0.5; gl_FragColor = (texture2D(tSrc, vUv + h) + texture2D(tSrc, vUv - h) + texture2D(tSrc, vUv + vec2(h.x, -h.y)) + texture2D(tSrc, vUv + vec2(-h.x, h.y))) * 0.25; }`;
+function dofRun46(P, cam, w2, h, low) {
+  const U = P.uF.uDof.value, on = P.dof.k > 0.01 && P.rtScene.depthTexture;
+  U.set(on ? P.dof.k * 3.4 : 0, P.dof.f, P.dof.n, 0);
+  if (!on) return;
+  const r = P.r, far = cam.far || 2e3, near = cam.near || 0.1;
+  if (r.capabilities.logarithmicDepthBuffer) P.uF.uZ.value.set(Math.log2(far + 1), 0, 0);
+  else P.uF.uZ.value.set(0, 1 / near, 1 / near - 1 / far);
+  if (!P.dofA) {
+    const qw = Math.max(1, w2 >> 2), qh = Math.max(1, h >> 2), o = { type: THREE35.HalfFloatType, format: THREE35.RGBAFormat, colorSpace: THREE35.LinearSRGBColorSpace, minFilter: THREE35.LinearFilter, magFilter: THREE35.LinearFilter, depthBuffer: false };
+    P.dofA = new THREE35.WebGLRenderTarget(qw, qh, o);
+    P.dofB = new THREE35.WebGLRenderTarget(qw, qh, o);
+  }
+  const A = P.mDofA.uniforms, B2 = P.mDofB.uniforms, C2 = P.mDofC.uniforms, R5 = 0.009 + 0.008 * P.dof.k;
+  A.tSrc.value = P.rtScene.texture;
+  A.tDepth.value = P.rtScene.depthTexture;
+  A.uTexel.value.set(1 / w2, 1 / h);
+  P.pass(P.mDofA, P.dofA);
+  B2.tSrc.value = P.dofA.texture;
+  B2.uR.value.set(R5 * h / w2, R5);
+  P.pass(P.mDofB, P.dofB);
+  C2.tSrc.value = P.dofB.texture;
+  C2.uTexel.value.set(1 / P.dofB.width, 1 / P.dofB.height);
+  P.pass(P.mDofC, P.dofA);
+  P.uF.tDof.value = P.dofA.texture;
+}
 /* the last pass. STYLE is fixed when it's built, so each look only carries its own sums */
 var FINAL = `precision highp sampler3D;
 uniform sampler2D tScene, tBloom, tRays; uniform sampler3D tCube; uniform vec3 uRayCol, uTint; uniform vec2 uTexel, uRes; uniform float uBloom, uVig, uGrain, uCA, uSharp, uTime, uBlur, uUnder, uDrunk; varying vec2 vUv;
-uniform sampler2D tDepth; uniform vec3 uZ; uniform float uLine, uInk, uCEdge, uBands, uHasDepth, uPix, uGr32;
+uniform sampler2D tDepth; uniform vec3 uZ; uniform float uLine, uInk, uCEdge, uBands, uHasDepth, uPix, uGr32; uniform sampler2D tDof; uniform vec4 uDof;
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
@@ -96371,6 +96584,12 @@ void main() {
 #if STYLE == 1 || STYLE == 2
   c = mix(c, (a + b + e2 + f) * 0.25, 0.5); // smooth out the small stuff: flat colours want flat paint
 #endif
+#endif
+#if STYLE != 4
+  if (uDof.x > 0.0 && uHasDepth > 0.5) {
+    float dz = texture2D(tDepth, U).r, z = uZ.x > 0.0 ? max(exp2(dz * uZ.x) - 1.0, 0.01) : 1.0 / max(uZ.y - dz * uZ.z, 1e-5), co = (z - uDof.y) / (z * uDof.y) * uDof.x; co = clamp(co < 0.0 ? -co * uDof.z : co, 0.0, 1.0);
+    vec4 q = texture2D(tDof, U); c = mix(c, q.rgb / max(q.a, 1e-3), smoothstep(0.03, 0.3, co) * step(0.004, q.a));
+  }
 #endif
   // light on light: glow is laid over the picture, never past white
   vec3 gl9 = texture2D(tBloom, U).rgb * uBloom * uTint + texture2D(tRays, U).rgb * uRayCol;
@@ -96450,7 +96669,12 @@ var Post = class {
     this.mDown = mk(DOWN2, { tSrc: { value: null }, uTexel: { value: new THREE35.Vector2() } });
     this.mUp = mk(UP2, { tSrc: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE35.Vector2() }, uMix: { value: 1 } });
     const V9 = (v = 0) => ({ value: v }), THREE9 = THREE35;
-    this.uF = { tScene: V9(null), tBloom: V9(null), tRays: V9(null), tCube: V9(null), tDepth: V9(null), uRayCol: V9(new THREE9.Color(0, 0, 0)), uTint: V9(new THREE9.Vector3(1, 1, 1)), uTexel: V9(new THREE9.Vector2()), uRes: V9(new THREE9.Vector2()), uZ: V9(new THREE9.Vector3()), uBloom: V9(), uVig: V9(), uGrain: V9(), uCA: V9(), uSharp: V9(), uTime: V9(), uBlur: V9(), uUnder: V9(), uDrunk: V9(), uLine: V9(1), uInk: V9(), uCEdge: V9(), uBands: V9(4), uHasDepth: V9(), uPix: V9(4), uGr32: V9(1) };
+    this.uF = { tScene: V9(null), tBloom: V9(null), tRays: V9(null), tCube: V9(null), tDepth: V9(null), uRayCol: V9(new THREE9.Color(0, 0, 0)), uTint: V9(new THREE9.Vector3(1, 1, 1)), uTexel: V9(new THREE9.Vector2()), uRes: V9(new THREE9.Vector2()), uZ: V9(new THREE9.Vector3()), uBloom: V9(), uVig: V9(), uGrain: V9(), uCA: V9(), uSharp: V9(), uTime: V9(), uBlur: V9(), uUnder: V9(), uDrunk: V9(), uLine: V9(1), uInk: V9(), uCEdge: V9(), uBands: V9(4), uHasDepth: V9(), uPix: V9(4), uGr32: V9(1), tDof: V9(null), uDof: V9(new THREE9.Vector4()) };
+    this.dof = { k: 0, f: 8, n: 1 };
+    this.mDofA = mk(DOFA46, { tSrc: V9(null), tDepth: V9(null), uTexel: V9(new THREE35.Vector2()), uZ: this.uF.uZ, uDof: this.uF.uDof });
+    this.mDofB = mk(DOFB46, { tSrc: V9(null), uR: V9(new THREE35.Vector2()) });
+    this.mDofB.defines = { TAPS: LOW_END() ? 16 : 28 };
+    this.mDofC = mk(DOFC46, { tSrc: V9(null), uTexel: V9(new THREE35.Vector2()) });
     /* one last pass for each kind of picture, built when it's first wanted */
     this.finals = {};
     this.final = (st) => {
@@ -96495,6 +96719,7 @@ var Post = class {
         this.noDepth = true;
       }
     }
+    this.dofA = this.dofB = null;
     this.chain = [];
     this.src9 = null;
     let cw2 = Math.max(1, w2 >> 2), ch = Math.max(1, h >> 2);
@@ -96517,13 +96742,14 @@ var Post = class {
     const r = this.r, L = LOOKS[look] || LOOKS.cinematic;
     r.getDrawingBufferSize(this._v);
     const w2 = this._v.x | 0, h = this._v.y | 0;
-    const wantD = !!(L.st && L.ink > 0);
+    const wantD = !!(L.st && L.ink > 0) || this.dof.k > 0 && L.st !== 4 && !this.noDepth;
     if (w2 !== this.w || h !== this.h || low !== this.q || wantD !== this.dq || !this.rtScene) this.alloc(w2, h, low, wantD);
     const prevRT = r.getRenderTarget(), prevAuto = r.autoClear;
     r.setRenderTarget(this.rtScene);
     r.clear();
     r.render(scene2, camera2);
     r.autoClear = true;
+    dofRun46(this, camera2, w2, h, low);
     const C2 = this.chain;
     const glow = L.bloom * (this.glow32 ?? 1) > 0;
     if (glow) {
@@ -96606,6 +96832,7 @@ var Post = class {
       this.rayA.dispose();
       this.rayB.dispose();
     }
+    if (this.dofA) this.dofA.dispose(), this.dofB.dispose(), this.dofA = this.dofB = null;
     if (this.rtScene) this.rtScene.dispose();
     if (this.chain) for (const c of this.chain) {
       c.down.dispose();
@@ -117123,7 +117350,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2027.01.01a";
+var GAME_VER = "2027.01.01c";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -117145,7 +117372,7 @@ var touchDevice = COARSE_MQ.matches;
 var headsetDev = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent);
 var lowDev = touchDevice || headsetDev || LITE9 > 0;
 BS("1 settings & progress");
-var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, relief9: true, hdri: true, noise32: true, sss: true, rim: true, decals: true, treeWind: true, gerst: true, tone: "aces", expo: 1, grade: 1, glow: 1, wetRoads: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
+var S = { eatSnd: false, padLook: "normal", padInv: false, needs: true, hairMove: true, hdTex: true, dof: 0, realBus: false, moon: "real", pedalHold: false, plushAuto: true, grass3d: true, relief9: true, hdri: true, noise32: true, sss: true, rim: true, decals: true, treeWind: true, gerst: true, tone: "aces", expo: 1, grade: 1, glow: 1, wetRoads: true, clawGrip: "fair", footFP: false, realSea: true, refl: "live", shadows: "full", bldDist: "auto", balloons: false, roofPhotos: "off", realTrees: true, satGround: true, lookRecenter: true, realClouds: true, storyMp: true, paint: 0, music: true, master: 0.8, musicVol: 0.55, sfx: 0.8, units: "kmh", cam: 0, quality: touchDevice ? "low" : "high", unlockAll: false, infNitro: false, autoCruise: false, steerUi: "buttons", trees: "all", winds: "all", style: "normal", viewDist: 620, viewAuto: true, infGas: false, infHealth: false, flyCars: false, waterDrive: false, police: true, policePenalty: true, teleport: false, livePlanes: true, npcPlanes: true, clouds: true, timeMode: "game", headlights: "auto", handling3: "weighty", assist: true, flyClouds: true, gfxAuto: true, gfxLvl: -1, fpsCap: touchDevice ? 60 : 0, name: "", model: "coupe", avatar: null, avatarNet: null };
 var SETTINGS_KEY = "osm.settings.v1";
 var SETTINGS_SKIP = /* @__PURE__ */ new Set(["name", "model", "paint", "avatar", "avatarNet"]);
 try {
@@ -117969,6 +118196,11 @@ function fx32Step(dt) {
 renderer.debug.onShaderError = (gl2, prog, vs, fs) => {
   const info = (q) => (gl2.getShaderInfoLog(q) || "").slice(0, 600), src = (q) => gl2.getShaderSource(q) || "", mine = /32\b/.test(src(vs)) || /32\b/.test(src(fs));
   console.error("[light] a shader wouldn't build:", gl2.getProgramInfoLog(prog), info(vs), info(fs));
+  if (/uHD|vK45/.test(src(vs) + src(fs)) && !HD45.bad) return setTimeout(() => {
+    if (!hdOut45()) return;
+    scene.traverse((o) => o.material && /45/.test(o.material.customProgramCacheKey ? String(o.material.customProgramCacheKey()) : "") && (o.material.needsUpdate = true));
+    toast("This device can't do the HD textures, so they're off", 4e3);
+  }, 0);
   if (mine && !FX32.bad) setTimeout(() => {
     if (!fx32Out(scene)) return;
     fx32Set();
@@ -132484,7 +132716,7 @@ function open36Html() {
   }
   const T = [["classic", "Road sign", "The usual one, at your time of day"], ...Object.entries(A.K).map(([k, q]) => [k, q.n, q.sub]), ["video", "My video", o.vn ? escapeHtml(o.vn) : "Any clip from this device"], ["shuffle", "Surprise me", "A different one each time"]], K4 = A.K[o.k], pv = { classic: "linear-gradient(#10214a,#e2475a 62%,#ffab45)", video: "#0f131c", shuffle: "linear-gradient(120deg,#ff2e88,#7a3cff 50%,#25d9ff)" };
   const inn = { classic: '<svg viewBox="0 0 160 90" width="100%" height="100%"><path d="M0 62h160v28H0z" fill="#17131f"/><path d="M76 62h8l34 28H42z" fill="#2b2e36"/><path d="M80 64v5M80 73v8" stroke="#ffc533" stroke-width="2"/><path d="M46 40v24M114 40v24" stroke="#b9bfc8" stroke-width="3"/><rect x="26" y="18" width="108" height="30" rx="5" fill="#00693e" stroke="#f4f7f0" stroke-width="2"/><text x="80" y="38.500" text-anchor="middle" font-family="OvI,Overpass,system-ui,sans-serif" font-weight="800" font-size="16" fill="#fff">OVERPASS</text></svg>', video: "🎬", shuffle: "🔀" };
-  return `<style>[data-settings] .op36g{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;margin-top:12px}[data-settings] .op36g button{display:flex;flex-direction:column;gap:2px;padding:7px 7px 9px;border-radius:14px;border:2px solid var(--line-2,rgba(255,255,255,.16));background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;touch-action:manipulation}[data-settings] .op36g button.on{border-color:var(--accent,#ff5a3c);background:rgba(255,255,255,.09)}[data-settings] .op36g i{display:grid;place-items:center;aspect-ratio:16/9;border-radius:9px;overflow:hidden;margin-bottom:5px;background-size:cover;background-position:center;font-style:normal;font-size:30px}[data-settings] .op36g b{font-size:var(--t-sm,.9rem)}[data-settings] .op36g small{opacity:.7;font-size:var(--t-xs,.75rem);line-height:1.25;overflow-wrap:anywhere}[data-settings] .op36r{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:10px}[data-settings] .op36r .dt{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.22);padding:0;cursor:pointer}[data-settings] .op36r .dt.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent,#ff5a3c)}[data-settings] .op36r .b9{min-height:44px;padding:0 15px;border-radius:12px;border:1px solid var(--line-2,rgba(255,255,255,.2));background:rgba(255,255,255,.07);color:inherit;font:inherit;font-weight:700;cursor:pointer}[data-settings] .op36r .b9.go{background:var(--accent,#ff5a3c);border-color:transparent;color:#fff}</style>` + `<h4>What plays when the game starts</h4><div class="op36r">${K4 ? Object.entries(K4.cols).map(([k, c]) => `<button class="dt ${o.cols[o.k] === k ? "on" : ""}" data-o36c="${k}" title="${c[0]}" aria-label="${c[0]}" aria-pressed="${o.cols[o.k] === k}" style="background:${open36Dot(o.k, c[1])}"></button>`).join("") : ""}${o.k === "classic" ? "" : `<button class="b9 go" data-o36="play">▶ Watch it</button><button class="b9" data-o36="snd">${o.snd ? "🔊 Sound on" : "🔇 Sound off"}</button>`}<button class="b9" data-o36="up">🎬 ${o.vn ? "Change my video" : "Use my own video"}</button>${o.vn ? `<button class="b9" data-o36="del">🗑️ Remove it</button>` : ""}</div><p class="note" data-o36say role="status" style="margin:8px 0 0;min-height:1.2em"></p><div class="op36g">${T.map(([k, n, s]) => `<button data-o36k="${k}" class="${o.k === k ? "on" : ""}" aria-pressed="${o.k === k}"><i ${A.K[k] ? `data-th="${k}|${o.cols[k]}"` : ""} style="background:${pv[k] || "#10131a"}">${inn[k] || ""}</i><b>${n}</b><small>${s}</small></button>`).join("")}</div><div class="set" hidden><label>Opening animation<small class="sub">What plays when the game starts</small></label><div class="seg">${T.filter((q) => q[0] !== "video" || o.vn).map(([k, n]) => `<button data-seg="open36" data-v="${k}" class="${o.k === k ? "on" : ""}">${n}</button>`).join("")}</div></div><p class="note" style="opacity:.6;margin-top:12px">Tap or press any key to skip it. Browsers often keep the first sound of a page quiet until you've touched it, so the opening may play without. Installed as an app, it usually has its sound.</p>`;
+  return `<style>[data-settings] .op36g{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;margin-top:12px}[data-settings] .op36g button{display:flex;flex-direction:column;gap:2px;padding:7px 7px 9px;border-radius:14px;border:2px solid var(--line-2,rgba(255,255,255,.16));background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;touch-action:manipulation}[data-settings] .op36g button.on{border-color:var(--accent,#ff5a3c);background:rgba(255,255,255,.09)}[data-settings] .op36g i{display:grid;place-items:center;aspect-ratio:16/9;border-radius:9px;overflow:hidden;margin-bottom:5px;background-size:cover;background-position:center;font-style:normal;font-size:30px}[data-settings] .op36g b{font-size:var(--t-sm,.9rem)}[data-settings] .op36g small{opacity:.7;font-size:var(--t-xs,.75rem);line-height:1.25;overflow-wrap:anywhere}[data-settings] .op36r{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:10px}[data-settings] .op36r .dt{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.22);padding:0;cursor:pointer}[data-settings] .op36r .dt.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent,#ff5a3c)}[data-settings] .op36r .b9{min-height:44px;padding:0 15px;border-radius:12px;border:1px solid var(--line-2,rgba(255,255,255,.2));background:rgba(255,255,255,.07);color:inherit;font:inherit;font-weight:700;cursor:pointer}[data-settings] .op36r .b9.go{background:var(--accent,#ff5a3c);border-color:transparent;color:#fff}</style>` + `<h4>What plays when the game starts</h4><div class="op36r">${K4 ? Object.entries(K4.cols).map(([k, c]) => `<button class="dt ${o.cols[o.k] === k ? "on" : ""}" data-o36c="${k}" title="${c[0]}" aria-label="${c[0]}" aria-pressed="${o.cols[o.k] === k}" style="background:${open36Dot(o.k, c[1])}"></button>`).join("") : ""}${o.k === "classic" ? "" : `<button class="b9 go" data-o36="play">▶ Watch it</button><button class="b9" data-o36="snd">${o.snd ? "🔊 Sound on" : "🔇 Sound off"}</button>`}<button class="b9" data-o36="up">🎬 ${o.vn ? "Change my video" : "Use my own video"}</button>${o.vn ? `<button class="b9" data-o36="del">🗑️ Remove it</button>` : ""}</div><div class="op36r">${o.k === "classic" || !A.dress ? "" : `<button class="b9 ${o.th ? "go" : ""}" data-o36="th" aria-pressed="${o.th}">🎨 ${o.th ? "Menu and loading screens match it" : "Menu and loading screens: the usual ones"}</button>`}</div><p class="note" data-o36say role="status" style="margin:8px 0 0;min-height:1.2em"></p><div class="op36g">${T.map(([k, n, s]) => `<button data-o36k="${k}" class="${o.k === k ? "on" : ""}" aria-pressed="${o.k === k}"><i ${A.K[k] ? `data-th="${k}|${o.cols[k]}"` : ""} style="background:${pv[k] || "#10131a"}">${inn[k] || ""}</i><b>${n}</b><small>${s}</small></button>`).join("")}</div><div class="set" hidden><label>Opening animation<small class="sub">What plays when the game starts</small></label><div class="seg">${T.filter((q) => q[0] !== "video" || o.vn).map(([k, n]) => `<button data-seg="open36" data-v="${k}" class="${o.k === k ? "on" : ""}">${n}</button>`).join("")}</div></div><p class="note" style="opacity:.6;margin-top:12px">Tap or press any key to skip it. Browsers often keep the first sound of a page quiet until you've touched it, so the opening may play without. Installed as an app, it usually has its sound.</p>`;
 }
 function open36Dot(k, c) {
   const [a, b] = { road: [0, 2], map: [0, 5], orbit: [1, 4], neon: [1, 2], dash: [0, 2], toy: [0, 3] }[k] || [0, 1];
@@ -132594,6 +132826,7 @@ function open36Bind(el) {
     const a = b.dataset.o36;
     if (a === "play") open36Watch();
     else if (a === "snd") re((o) => o.snd = !o.snd);
+    else if (a === "th") re((o) => o.th = !o.th);
     else if (a === "up") open36Video();
     else if (a === "del") idbSet("open:video", null), re((o) => (o.vn = "", o.k === "video" && (o.k = "classic")));
   });
@@ -132698,7 +132931,7 @@ function renderSettings() {
       sound: tog("music", "Music") + rng8("master", "Master volume") + rng8("musicVol", "Music volume") + rng8("sfx", "Effects volume") + rng8("windVol", "Wind volume") + rng8("waterVol", "Water volume") + rng8("rainVol", "Rain volume") + h4("Eating") + tog("eatSnd", "Eating sounds", "Crunching, chewing and slurping. Off unless you want it") + h4("Sound check") + `<div class="set"><label>Listen to each sound<small class="sub">Play any of them, and put back the old one if you liked it more. The recorded ones (doors, crashes, horns, screams, splashes, nitro and buttons) are as they were</small></label><button class="toggle" data-sndopen aria-pressed="${!!W2.sndOpen}" aria-label="Show the sound check"></button></div>` + (W2.sndOpen ? Audio2.check.map(([k, n]) => `<div class="set"><label>${n}</label><div class="seg"><button data-snd="${k}:p" aria-label="Play ${n}">▶ Play</button><button data-snd="${k}:1" class="${Audio2.isNew(k) ? "on" : ""}">New</button><button data-snd="${k}:0" class="${Audio2.isNew(k) ? "" : "on"}">${k === "steps" ? "Off" : "Old"}</button></div></div>`).join("") : ""),
       controls: padRow() + seg("steerUi", "Touch steering", [["buttons", "◀ ▶ buttons"], ["wheel", "Steering wheel"]], "The on-screen controls") + layoutRow() + tog("pedalHold", "Hold to pedal", "Bicycles: hold the gas instead of tapping it") + tog("footFP", "First person on foot", "See through your own eyes when you walk. Also the 👁 button, V on a keyboard, or Y on a gamepad") + seg("padLook", "Controller look speed", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]], "The right stick") + tog("padInv", "Flip controller up and down", "Push the right stick up to look down") + tog("lookRecenter", "Looking around snaps back", "Goes back to straight ahead when you let go. Off: it stays put, double-tap to centre"),
       driving: seg("cam", "Camera", [[0, "Chase"], [1, "Far"], [2, "Hood"], [3, "Cockpit"]]) + seg("units", "Speed units", [["kmh", "km/h"], ["mph", "mph"]]) + seg("handling3", "Handling", [["weighty", "Weighty (GTA IV style)"], ["classic", "Classic arcade"]]) + tog("assist", "Driving assists", "Traction and stability control") + tog("autoCruise", "Auto drive holds its own speed", "Cruise control. Off: you control the speed with gas and brake") + seg("headlights", "Headlights", [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) + tog("mirror", "Working rear-view mirror", "In the cockpit view and in VR"),
-      graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("fx", "Colour grade", FX_LIST, "The look of the whole picture") + seg("grade", "How strong", [[0.35, "A touch"], [0.7, "Medium"], [1, "Full"]], "How much of the colour grade goes on") + seg("glow", "Glow (bloom)", [[0, "Off (faster)"], [0.6, "Soft"], [1, "Normal"], [1.7, "Strong"]], "Lamps, screens and sunlight spill light. Needs a colour grade on") + seg("tone", "Tone mapping", TONES32.map((q) => [q[0], q[1]]), "How bright light is fitted onto your screen. The first change takes a moment") + seg("expo", "Exposure", [[0.8, "Darker"], [1, "Normal"], [1.2, "Brighter"]]) + h4("Light and surfaces") + tog("hdri", "Sky light (HDRI)", "The real sky's colours light the world from every side") + tog("sss", "Light through skin and leaves", "Subsurface scattering: leaves glow with the sun behind them, skin warms at the edge of a shadow") + tog("rim", "Rim light", "People and animals catch the sky round their edges") + tog("noise32", "Weathered surfaces", "Patches, stains, cracks and streaks on roads, pavements and walls, never the same twice") + tog("decals", "Bullet holes and footprints", "Holes in walls, scorch marks, and tracks in snow and grass") + tog("treeWind", "Wind in the trees", "They blow as hard as the wind does at that place in real life, and the same way. Off: they stand still") + tog("gerst", "Rolling waves (Gerstner)", "Sharp crests and long troughs, like the sea. Off: plain swell") + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
+      graphics: h4("Speed") + liteRow9() + gfxRow() + seg("quality", "Graphics", [["low", "Fast"], ["high", "Pretty"]]) + resRow + seg("fpsCap", "Frame rate limit", [[30, "30 fps"], [60, "60 fps"], [0, "Max"]]) + seg("shadows", "Shadows", [["full", "Every frame"], ["fast", "Every few frames (faster)"], ["off", "Off (fastest)"]]) + seg("refl", "Reflections on cars", [["live", "Live: reflects the world"], ["static", "Static (faster)"]], "Only with Pretty graphics") + tog("hmirror", "Working house mirrors", "Over the dresser and every bathroom sink. Off runs faster") + tog("perfHud", "Show performance stats", "Frame rate, what's taking the time, draw calls") + h4("How far you see") + viewRow() + tog("viewAuto", "Auto draw distance", "Pulls it in when the frame rate drops. Great for flying") + seg("bldDist", "Distant buildings", [["auto", "Hide far ones if it slows"], ["near", "Only nearby ones (fastest)"], ["full", "Always draw them"]]) + h4("Look") + tog("hdTex", "HD textures", "Hair made of strands, food with crumbs and grease, and drinks that slop about in the glass. Costs very little. Off goes back to the simple look") + tog("hairMove", "Hair that moves", "Your hair and your friends' swings, bounces and blows back as you move. Costs next to nothing. Off keeps it still") + seg("dof", "Depth of field", [[0, "Off (faster)"], [0.5, "Soft"], [1, "Film"]], "You stay sharp and the distance goes soft, like a camera. Needs a colour grade that isn't Off. Not used in VR") + seg("fx", "Colour grade", FX_LIST, "The look of the whole picture") + seg("grade", "How strong", [[0.35, "A touch"], [0.7, "Medium"], [1, "Full"]], "How much of the colour grade goes on") + seg("glow", "Glow (bloom)", [[0, "Off (faster)"], [0.6, "Soft"], [1, "Normal"], [1.7, "Strong"]], "Lamps, screens and sunlight spill light. Needs a colour grade on") + seg("tone", "Tone mapping", TONES32.map((q) => [q[0], q[1]]), "How bright light is fitted onto your screen. The first change takes a moment") + seg("expo", "Exposure", [[0.8, "Darker"], [1, "Normal"], [1.2, "Brighter"]]) + h4("Light and surfaces") + tog("hdri", "Sky light (HDRI)", "The real sky's colours light the world from every side") + tog("sss", "Light through skin and leaves", "Subsurface scattering: leaves glow with the sun behind them, skin warms at the edge of a shadow") + tog("rim", "Rim light", "People and animals catch the sky round their edges") + tog("noise32", "Weathered surfaces", "Patches, stains, cracks and streaks on roads, pavements and walls, never the same twice") + tog("decals", "Bullet holes and footprints", "Holes in walls, scorch marks, and tracks in snow and grass") + tog("treeWind", "Wind in the trees", "They blow as hard as the wind does at that place in real life, and the same way. Off: they stand still") + tog("gerst", "Rolling waves (Gerstner)", "Sharp crests and long troughs, like the sea. Off: plain swell") + seg("style", "Visual style", STYLES2, "Flat screen only, not in VR"),
       vr: (xrState === "yes" ? "" : vrRow()) + vrRows + seg("handLook", "VR hands", HAND_LOOKS.map((l) => [l[0], l[1]])),
       world: h4("Buses") + tog("realBus", "Real bus timetables", blNote()) + h4("Time and sky") + timeSetting9(seg) + seg("moon", `Moon · ${moonName()}, ${Math.round(moonS.lit * 100)}% lit`, [["real", "Tonight's real moon"], ["game", "The game's own"]], S.moon === "game" ? "Goes through every phase over eight game nights" : moonS.src === "net" ? "Live data from MET Norway" : "Worked out from today's date (no live data right now)") + (weather ? seg("weather", `Weather · ${escapeHtml(weather.describe(S.weather))}`, [["real", "Real (live)"], ["off", "Off"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]]) : "") + seg("season", `Seasons · ${escapeHtml(seasons.name(S.season))}`, [["real", "Real (live)"], ["off", "Off"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]) + tog("clouds", "Clouds") + tog("realClouds", "Clouds match the real sky", "Live cloud cover: none when it's clear") + tog("flyClouds", "Low clouds you can fly through", "At 1,000 ft") + h4("Trees, ground and buildings") + tog("realSea", "The real sea", "Oceans and seas from the map's coastlines. Applies to new areas") + seg("trees", "Trees", [["all", "Real + filled in"], ["real", "Only real mapped trees"]], "Applies to new areas") + tog("realTrees", "Real tree map", "Every tree where it really stands, at its real height (Meta / WRI canopy map)") + seg("winds", "Windmills", [["all", "Real + a few extra"], ["real", "Only real mapped ones"], ["off", "Off"]], "Applies to new areas") + tog("wetRoads", "Wet roads", "Puddles, reflections and raindrop rings on streets and pavements when it rains") + tog("relief9", "Surface depth", "Nearby soil, gravel, pavement and textured walls catch the light") + tog("grass3d", "3D grass", "Real blades around you on foot and at low speed") + tog("satGround", "Satellite ground colours", "Fields, bare earth and car parks as they really are (Sentinel-2)") + seg("roofPhotos", "Real roofs", [["off", "Off"], ["usgs", "USA · USGS"], ["esri", "Worldwide · Esri"]], "Aerial photos on the map buildings' roofs") + `<p class="note" data-realdata>${realDataStatus()}</p>` + h4("In the air") + tog("livePlanes", "Live 747s", "Real 747s flying right now pass over World Drive (airplanes.live and adsb.lol). Shoot one to tag it for +747") + tog("npcPlanes", "NPC 747s", "Made-up flights for when there's no live data. With both 747 options off, little prop planes fly over instead: +250 each") + tog("balloons", "Balloons to pop", "Floating around the world. Off runs smoother"),
       game: h4("Unlimited") + tog("infNitro", "Unlimited nitrous", "World Drive and multiplayer") + tog("infGas", "Unlimited gas", "World Drive and multiplayer") + tog("infHealth", "Unlimited health", "World Drive and multiplayer. The host's setting covers everyone") + h4("Food and drink") + tog("needs", "Hunger and thirst", "Food and water bars that run down slowly. Eat and drink to fill them, run out and you lose a little health. Off: the bars go away") + h4("Police and money") + tog("police", "Police", "Crimes earn a wanted level, up to five stars, and cops come after you") + tog("policePenalty", "Lose cash for wrecks and busts", "1,000 when your car is destroyed, 250 when you get busted") + tog("teleportCost", `Teleporting costs $${TELEPORT_COST.toLocaleString()}`, "Off: teleport anywhere for free") + h4("Plushies") + tog("plushAuto", "Send plushies straight home", "What you win goes on the plushie display in your nearest house. Off: they go in your bag, and you take them home in the trunk like groceries") + seg("clawGrip", "Claw machines", [["fair", "Fair: down to your aim"], ["real", "Real arcade: weak grip most goes"]]) + h4("Federation") + fedRow() + h4("Story") + tog("unlockAll", "Unlock all story races") + storyRow(),
@@ -134224,6 +134457,7 @@ function hatRemote9(from, j) {
 }
 function hatStep9(dt) {
   HAIR9_MV.on = S.hairMove !== false;
+  if (HD45.on !== (S.hdTex !== false && !HD45.bad)) hdSet45(S.hdTex !== false);
   const O2 = W2.hatOff;
   if (O2) {
     O2.t += dt;
@@ -150996,6 +151230,355 @@ function foodStep(dt) {
     }
   }
 }
+/* ---- food. Each piece knows what it's made of (bread, meat, batter, leaf, cheese, something wet, something creamy, paper), and gets its own pores, grain, grease and shine off the one sheet ---- */
+var FK45 = { bread: 1, meat: 2, fry: 3, leaf: 4, cheese: 5, wet: 6, cream: 7, paper: 8 };
+function kind45(c, k, n) {
+  const t2 = kind245(c, k);
+  /* one flat sheet in a bright colour is a box, not a slice of something */
+  return n === 1 && (t2 === 6 || t2 === 4) ? 8 : t2;
+}
+function kind245(c, k) {
+  /* nobody said, so go by the colour (it's in the light's own numbers, not the screen's) */
+  const q = (v) => Math.pow(Math.max(0, v), 0.4545), r = q(c[0]), g = q(c[1]), b = q(c[2]), hi = Math.max(r, g, b), lo = Math.min(r, g, b), s = hi ? (hi - lo) / hi : 0;
+  if (s < 0.14) return hi > 0.85 ? 7 : 0;
+  if (b === hi) return 0;
+  if (g === hi) return 4;
+  const h = g === hi ? 90 : 60 * (g - b) / (hi - lo);
+  if (b > g) return 6;
+  if (h < 17) return hi < 0.42 ? 2 : 6;
+  if (hi < 0.5) return 2;
+  if (h > 41 && s > 0.55 && hi > 0.9) return k === "g" ? 5 : 3;
+  return s < 0.3 ? 7 : k === "g" && s > 0.6 ? 5 : 1;
+}
+/* dark where things sit close together: worked out once, when it's made */
+function shade45(L) {
+  const S4 = 35e-4, at = new Set(), key = (x, y, z) => Math.floor(x / S4) * 1e6 + Math.floor(y / S4) * 1e3 + Math.floor(z / S4);
+  let n = 0;
+  for (const k of ["m", "g"]) {
+    const P = L[k][0];
+    n += P.length / 3;
+    for (let i = 0; i < P.length; i += 9) {
+      const a = [P[i], P[i + 1], P[i + 2]], b = [P[i + 3], P[i + 4], P[i + 5]], c = [P[i + 6], P[i + 7], P[i + 8]], l = Math.max(hyp3(a[0] - b[0], a[1] - b[1], a[2] - b[2]), hyp3(a[0] - c[0], a[1] - c[1], a[2] - c[2])), m = Math.min(6, Math.max(1, Math.ceil(l / S4)));
+      for (let u = 0; u <= m; u++) for (let v = 0; v <= m - u; v++) {
+        const p = u / m, q = v / m, w2 = 1 - p - q;
+        at.add(key(a[0] * w2 + b[0] * p + c[0] * q, a[1] * w2 + b[1] * p + c[1] * q, a[2] * w2 + b[2] * p + c[2] * q));
+      }
+    }
+  }
+  if (n > 9e4) return;
+  const D = [[0, 1, 0], [0.8, 0.5, 0.2], [-0.6, 0.5, 0.6], [-0.2, 0.5, -0.8], [0.9, 0, -0.4], [-0.9, 0, -0.3], [0.1, 0, 0.99], [0.4, -0.7, -0.5], [-0.3, -0.7, 0.6]], memo = /* @__PURE__ */ new Map();
+  for (const k of ["m", "g"]) {
+    const [P, N, C2] = L[k], T3 = L[k][4];
+    for (let i = 0; i < P.length; i += 3) {
+      const mk = Math.round(P[i] * 2e3) * 4e6 + Math.round(P[i + 1] * 2e3) * 2e3 + Math.round(P[i + 2] * 2e3) + Math.round(N[i + 1] * 2) * 0.13 + Math.round(N[i] * 2) * 0.017;
+      let o = memo.get(mk);
+      if (o === void 0) {
+        /* (a sheet has no right side: whichever's the more open is the one you can see) */
+        let a = 0, b = 0, na = 0, nb = 0;
+        for (const d of D) {
+          const f = d[0] * N[i] + d[1] * N[i + 1] + d[2] * N[i + 2], s = f < 0 ? -1 : 1;
+          if (Math.abs(f) < 0.25) continue;
+          for (let e = 0; e < 2; e++) {
+            const sg = e ? -s : s;
+            let hit = 0;
+            for (const t2 of [7e-3, 0.0105, 0.015]) if (at.has(key(P[i] + d[0] * sg * t2, P[i + 1] + d[1] * sg * t2, P[i + 2] + d[2] * sg * t2))) {
+              hit = 1 - t2 * 22;
+              break;
+            }
+            e ? (b += hit, nb++) : (a += hit, na++);
+          }
+        }
+        memo.set(mk, o = Math.min(a / (na || 1), b / (nb || 1)));
+      }
+      const q = 1 - (T3[i / 3] === 8 ? 0.45 : 0.8) * Math.min(1, o * 1.25);
+      C2[i] *= q ** 0.85;
+      C2[i + 1] *= q;
+      C2[i + 2] *= q * (0.9 + 0.1 * q);
+    }
+  }
+}
+function foodSh45(sh) {
+  if (HD45.bad) return;
+  sh.uniforms.uHD = HD45.u;
+  sh.uniforms.tD45 = { value: foodTex45(THREE76) };
+  sh.vertexShader = "attribute float aT45; varying float vT45; varying vec3 vP45, vN45;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vT45 = aT45; vP45 = position; vN45 = normal;");
+  sh.fragmentShader = "uniform float uHD; uniform sampler2D tD45; varying float vT45; varying vec3 vP45, vN45; float h45 = 0.0; vec3 g45 = vec3(0.0);\n" + sh.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+  if (uHD > 0.5 && vT45 > 0.5) {
+    vec3 an = abs(vN45); vec2 q = an.y > max(an.x, an.z) * 0.9 ? vP45.xz : an.x > an.z ? vP45.zy : vP45.xy; vec3 c = diffuseColor.rgb;
+    vec4 a = texture2D(tD45, q * 21.0), b = texture2D(tD45, q * 7.3 + 0.37); int k = int(vT45 + 0.5);
+    if (k == 1) { float s = b.g * 0.6 + b.r * 0.4; c *= mix(vec3(0.72, 0.6, 0.46), vec3(1.1, 1.09, 1.06), smoothstep(0.1, 0.62, s)) * (0.74 + 0.42 * a.r); roughnessFactor = mix(0.62, 0.9, a.r); h45 = a.r * 0.5 + b.g * 0.35; g45 = c * 0.12; }
+    else if (k == 2) { c *= mix(vec3(0.5, 0.42, 0.4), vec3(1.5, 1.34, 1.22), a.g * 0.75 + 0.25 * b.g) * (0.8 + 0.3 * a.r); roughnessFactor = mix(0.24, 0.72, smoothstep(0.25, 0.7, b.r)); h45 = a.g * 1.3 + a.r * 0.4; }
+    else if (k == 3) { float s = a.g * 0.7 + b.g * 0.3; c *= mix(vec3(0.62, 0.45, 0.3), vec3(1.2, 1.14, 1.0), smoothstep(0.12, 0.75, s)) * (0.84 + 0.26 * a.r); roughnessFactor = mix(0.34, 0.74, b.r); h45 = a.g * 1.25 + b.g * 0.8 + a.r * 0.3; g45 = c * 0.08; }
+    else if (k == 4) { float v = max(a.b, b.b * 0.8); c *= mix(vec3(0.8, 0.86, 0.72), vec3(1.5, 1.35, 1.3), v * 0.7) * (0.84 + 0.3 * b.g); roughnessFactor = 0.3 + 0.25 * b.r; h45 = v * 0.5 + b.g * 0.7; g45 = c * vec3(0.55, 0.6, 0.25); }
+    else if (k == 5) { c *= 0.93 + 0.12 * b.g; roughnessFactor = 0.26 + 0.3 * b.r; h45 = b.g * 0.16 + a.r * 0.05; g45 = c * vec3(0.42, 0.34, 0.2); }
+    else if (k == 6) { c *= (0.82 + 0.34 * a.r) * (0.88 + 0.22 * b.g); roughnessFactor = 0.12 + 0.24 * b.r; h45 = b.g * 0.35 + smoothstep(0.2, 0.9, a.a) * 0.3; g45 = c * 0.35; }
+    else if (k == 7) { c *= 0.9 + 0.1 * a.r + 0.06 * b.g; roughnessFactor = mix(0.38, 0.75, b.r); h45 = b.g * 0.5 + a.r * 0.18; g45 = c * 0.25; }
+    else { c *= 0.95 + 0.06 * a.b + 0.04 * (b.r - 0.5); roughnessFactor = min(0.9, roughnessFactor + 0.06 * a.b); h45 = a.b * 0.10; }
+    diffuseColor.rgb = k == 8 || k == 1 ? c : max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.16));
+  }`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+  if (uHD > 0.5 && vT45 > 0.5) { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition), ra9 = cross(sy, normal), rb9 = cross(normal, sx); float dt = dot(sx, ra9); vec3 g = sign(dt) * (dFdx(h45) * ra9 + dFdy(h45) * rb9) * 0.00085; normal = normalize(abs(dt) * normal + g); }`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+  if (uHD > 0.5) { /* a slice of cheese or a leaf glows when the light's behind it */
+    vec3 am = reflectedLight.indirectDiffuse; reflectedLight.directDiffuse += g45 * min(directionalLights[0].color * 0.32, am * 3.0 + 0.02) * clamp(0.55 - dot(normal, directionalLights[0].direction), 0.0, 1.2); }
+#endif`);
+}
+/* ---- drinks. The glass works out where the drink is behind the spot you're looking at: how deep it is there, whether you're seeing its top, the froth, a bubble or some ice.
+   The level's found from which way is down, so it stays flat however you tilt it, and one little spring lets it slop about. One draw, however much is going on ----
+   c: the colour when it's deep; p: when it's thin; k: how quickly it gets dark; m: how cloudy (1 you can't see through it); fz fizz; fm froth (m); ice; t: what's on top, and how far down it goes; gl: tint of the glass, how much */
+var LQ45 = (() => {
+  const cup = (c, p, k, o = {}) => ({ s: "cup", c, p, k, cold: 1, ...o }), bot = (c, p, k, o = {}) => ({ s: "bottle", c, p, k, cold: 0.45, ...o }), COLA = ["#1a0703", "#a8501c", 75], beer = (c, p, k, o = {}) => ({ s: "pint", c, p, k, fz: 1, fm: 0.014, cold: 1, ...o });
+  return {
+    cola: cup(...COLA, { fz: 1, ice: 3, cl: "#d3221b" }), qcola: cup(...COLA, { fz: 1, ice: 3, cl: "#1f5fa8" }), pcola: cup(...COLA, { fz: 1, ice: 3, cl: "#0e7c47" }), cas_soda: cup(...COLA, { fz: 1, ice: 3, cl: "#d3221b" }), fountain: cup("#e07a10", "#ffd27a", 34, { fz: 1, ice: 3, cl: "#0a7d2c" }),
+    sweettea: cup("#7a300a", "#e8a04a", 34, { ice: 3 }), is_ling: cup("#8a0c1e", "#f26a78", 46, { ice: 2, fz: 0.6 }), is_pear: cup("#a8b43a", "#eef2b0", 22, { ice: 2, fz: 0.6 }),
+    sd_cold: cup("#160803", "#8a4a20", 70, { ice: 3, t: ["#e6c9a2", 0.55], m: 0.15 }), sd_pink: cup("#f0386a", "#ffc2d2", 26, { ice: 3, t: ["#ffe2c0", 0.5] }), frapp: cup("#8a5a36", "#b98a5e", 90, { m: 1, t: ["#e8d2b4", 0.45] }),
+    shake: cup("#f08cae", "#f9bcd0", 90, { m: 1, t: ["#fff0f4", 0.3] }), qshake: cup("#6b3a20", "#8a5230", 90, { m: 1, t: ["#c89a78", 0.3] }), gym_shake: cup("#6b3a20", "#8a5230", 90, { m: 1, t: ["#c89a78", 0.3] }), bj_shake: cup("#6b3a20", "#8a5230", 90, { m: 1, t: ["#f0e0d0", 0.4] }),
+    bw_slush: cup("#0c7be0", "#9adcff", 50, { m: 0.55, t: ["#e8f8ff", 0.35] }), jb_punch: cup("#f05a10", "#ffcf7a", 32, { ice: 2, t: ["#ffd23a", 0.5] }), jb_float: cup("#c8780c", "#ffdf8a", 40, { fz: 1, t: ["#fff6e0", 0.45], m: 0.25 }),
+    water: bot("#8cc8e6", "#eaf6fb", 2.2, { lv: 0.86 }), jb_water: bot("#8cc8e6", "#eaf6fb", 2.2, { lv: 0.86 }), sparkling: bot("#8cc8e6", "#eaf6fb", 2.2, { fz: 1, lv: 0.86 }),
+    lager: bot("#b86a08", "#ffd070", 26, { fz: 0.5, fm: 6e-3, gl: ["#8a4a14", 0.62] }), piwo: bot("#b07a10", "#ffe08a", 26, { fz: 0.5, fm: 6e-3, gl: ["#3f7d2e", 0.55] }), oranzada: bot("#f06a08", "#ffc26a", 30, { fz: 1 }), bkompot: bot("#6e0c1e", "#e8586a", 44), kompot: bot("#6e0c1e", "#e8586a", 44),
+    kefir: bot("#f2f2ec", "#fbfbf6", 200, { m: 1 }), schorle: bot("#d08a1a", "#ffe29a", 20, { fz: 1 }), mi_herb: bot("#6a8a1c", "#dcea9a", 22, { fz: 1 }), is_elder: bot("#c8b83a", "#f6f2c0", 14),
+    bar_ipa: beer("#d07a10", "#ffd98a", 24), bar_stout: beer("#0a0403", "#4a1c0a", 190, { fm: 0.019, ft: "#e2c398", fz: 0 }), bar_cider: beer("#d09a1c", "#ffeaa0", 18, { fm: 4e-3 }), bar_soda: beer("#a8d4e6", "#eef8fb", 2, { fm: 0, ice: 3 }),
+    jb_storm: beer("#3a1c52", "#b98ad8", 40, { fm: 0, fz: 0, ice: 3, t: ["#e07a3a", 0.5] }), jb_vine: beer("#d8341e", "#ffb09a", 30, { fm: 0, fz: 0, ice: 3, t: ["#ffb52e", 0.55] }), jb_sting: beer("#7c9410", "#e6f0a0", 26, { fm: 3e-3, fz: 0.7, ice: 3 }),
+    rx_cough: bot("#5a0812", "#d83a4a", 60, { gl: ["#a8561a", 0.35], cold: 0 }),
+    bar_wine: { s: "wine", c: "#3a0412", p: "#b81e3c", k: 75 }, bar_shot: { s: "shot", c: "#c88a1a", p: "#ffe2a0", k: 40 }, bar_marg: { s: "cone", c: "#b8c83a", p: "#eaf29a", k: 42, m: 0.4, cold: 1, ice: 2, salt: 1 }, bar_martini: { s: "cone", c: "#d8e4c8", p: "#f6faf2", k: 5, cold: 1, olive: 1 }, cas_martini: { s: "cone", c: "#1fae5e", p: "#b8f5d0", k: 24, cold: 1, olive: 1 }, cas_jackpot: { s: "rocks", c: "#a84c08", p: "#ffc46a", k: 34, ice: 1 }
+  };
+})();
+/* the glasses: [radius, height] from the rim down. y: where the drink's bottom is, and its usual top; o: open at the top */
+var GL45 = {
+  pint: { pr: [[0.0392, 0.07], [0.039, 0.05], [0.0372, 0.03], [0.0305, -0.06], [0.0295, -0.066], [0, -0.066]], y: [-0.058, 0.05], o: 1 },
+  wine: { pr: [[0.028, 0.07], [0.0345, 0.052], [0.037, 0.036], [0.034, 0.018], [0.022, 4e-3], [6e-3, -3e-3], [38e-4, -0.01], [36e-4, -0.052], [8e-3, -0.058], [0.031, -0.062], [0.031, -0.0635], [0, -0.0635]], y: [-1e-3, 0.034], o: 1 },
+  shot: { pr: [[0.0215, 0.028], [0.0178, -0.026], [0.017, -0.028], [0, -0.028]], y: [-0.019, 0.0225], o: 1 },
+  cone: { pr: [[0.05, 0.06], [6e-3, 0.012], [35e-4, 5e-3], [33e-4, -0.043], [9e-3, -0.05], [0.031, -0.054], [0.031, -0.0555], [0, -0.0555]], y: [0.0125, 0.0525], o: 1 },
+  rocks: { pr: [[0.0365, 0.04], [0.0335, -0.038], [0.0325, -0.04], [0, -0.04]], y: [-0.031, 0.024], o: 1 }
+};
+/* a wine glass has no corners: three more points between each two of these */
+GL45.wine.pr = (() => {
+  const p = GL45.wine.pr, o = [], g = (i, c) => p[Math.max(0, Math.min(8, i))][c];
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {
+    const t2 = j / 4, f = (c) => 0.5 * (2 * g(i, c) + (g(i + 1, c) - g(i - 1, c)) * t2 + (2 * g(i - 1, c) - 5 * g(i, c) + 4 * g(i + 1, c) - g(i + 2, c)) * t2 * t2 + (3 * g(i, c) - g(i - 1, c) - 3 * g(i + 1, c) + g(i + 2, c)) * t2 * t2 * t2);
+    o.push([Math.max(3e-3, f(0)), f(1)]);
+  }
+  return [...o, ...p.slice(8)];
+})();
+function vesGeo45(pr, open) {
+  const n = 40, P = [], N = [], K9 = [], I = [], sm = [];
+  for (let j = 0; j < pr.length; j++) {
+    const nx = (a, b) => {
+      const dr = b[0] - a[0], dy = b[1] - a[1], l = Math.sqrt(dr * dr + dy * dy) || 1;
+      return [-dy / l, dr / l];
+    }, a = j ? nx(pr[j - 1], pr[j]) : null, b = j < pr.length - 1 ? nx(pr[j], pr[j + 1]) : null;
+    sm.push([a || b, b || a]);
+  }
+  for (let j = 0; j < pr.length - 1; j++) {
+    /* rounded where the sides meet gently, a crisp edge where they don't */
+    const e = (q) => {
+      const [a, b] = sm[q], x = a[0] + b[0], y = a[1] + b[1], l = Math.sqrt(x * x + y * y) || 1;
+      return a[0] * b[0] + a[1] * b[1] > 0.55 ? [x / l, y / l] : q === j ? b : a;
+    }, n0 = e(j), n1 = e(j + 1), b0 = P.length / 3;
+    for (const [q, m] of [[pr[j], n0], [pr[j + 1], n1]]) for (let i = 0; i <= n; i++) {
+      const t2 = i / n * Math.PI * 2, s = Math.sin(t2), c = Math.cos(t2);
+      P.push(s * q[0], q[1], c * q[0]);
+      N.push(s * m[0], m[1], c * m[0]);
+      K9.push(0);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = b0 + i, c = a + n + 1;
+      I.push(a, c, a + 1, a + 1, c, c + 1);
+    }
+  }
+  if (open) {
+    const b0 = P.length / 3, [r, y] = pr[0];
+    P.push(0, y, 0);
+    N.push(0, 1, 0);
+    K9.push(1);
+    for (let i = 0; i <= n; i++) {
+      const t2 = i / n * Math.PI * 2;
+      P.push(Math.sin(t2) * r * 0.985, y, Math.cos(t2) * r * 0.985);
+      N.push(0, 1, 0);
+      K9.push(1);
+      if (i) I.push(b0, b0 + i, b0 + i + 1);
+    }
+  }
+  const g = new THREE76.BufferGeometry();
+  g.setAttribute("position", new THREE76.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE76.Float32BufferAttribute(N, 3));
+  g.setAttribute("aK45", new THREE76.Float32BufferAttribute(K9, 1));
+  g.setIndex(I);
+  g.computeBoundingSphere();
+  return g;
+}
+var LQF45 = `
+  float a45 = 1.0, sp45 = 1.0, dr45 = 0.0; vec3 c45 = vec3(0.0), em45 = vec3(0.0);
+  {
+    vec3 P = vP45, rd = normalize(vR45), up = normalize(vU45 + uSl45); bool mouth = vK45 > 0.5;
+    vec3 N0 = normalize(vN45); float R = mouth ? uY45.w : max(length(P.xz), 0.003), lv = uLv45, yb = uY45.x;
+    float y = P.y + 0.0006 * uRp45 * sin(P.x * 190.0 + uT45 * 9.0) * cos(P.z * 170.0 - uT45 * 7.0);
+    float sd = dot(vec3(P.x, y - lv, P.z), up), rn = dot(rd, up);
+    /* how far to the other side */
+    float a = max(1e-4, dot(rd.xz, rd.xz)), b = dot(P.xz, rd.xz), far = (-b + sqrt(max(0.0, b * b - a * (dot(P.xz, P.xz) - R * R)))) / a;
+    if (!mouth) far = max(0.0, -2.0 * b / a);
+    if (rd.y < -1e-4) far = min(far, max(0.0, (yb - P.y) / rd.y));
+    if (rd.y > 1e-4) far = min(far, max(0.0, (uY45.z - P.y) / rd.y));
+    bool solid = !mouth && P.y < yb; float foam = uF45.y, thick = 0.0, t0 = 0.0, top = 0.0, edge = 0.0, fo = 0.0;
+    if (!solid) {
+      if (sd < 0.0) { thick = rn > 1e-4 ? min(far, -sd / rn) : far; edge = smoothstep(0.0011, 0.0002, -sd); }
+      else if (sd < foam) fo = 1.0;
+      else if (rn < -1e-4) { float tp = (foam - sd) / rn; if (tp < far) { if (foam > 0.0) fo = 1.3; else { t0 = tp; thick = far - tp; top = 1.0; } } }
+    }
+    float in45 = thick > 0.0 ? 1.0 : 0.0, T = exp(-uF45.x * thick), h01 = clamp((P.y + rd.y * t0 - yb) / max(0.01, lv - yb), 0.0, 1.0), an = atan(P.x, P.z);
+    vec4 n1 = texture2D(tD45, vec2(an * 0.32, P.y * 9.0 + uT45 * 0.006)), n2 = texture2D(tD45, vec2(an * 0.64 + n1.g * 0.35, P.y * 5.0 - uT45 * 0.01) + 0.4);
+    /* the colour it is, deep or thin; what's on top trailing down into it in wisps */
+    vec3 col = mix(uCp45, uCd45, 1.0 - T);
+    float mixT = uTp45.w > 0.0 ? smoothstep(1.0 - uTp45.w, 1.0, h01 + (n2.g - 0.45) * 0.75 * uTp45.w * smoothstep(0.15, 0.6, h01)) : 0.0;
+    col = mix(col, uTp45.rgb, mixT);
+    float al = in45 * max(1.0 - T, max(uF45.z, mixT * 0.8)); al = max(al, in45 * 0.16);
+    col *= 1.0 + 0.10 * (n1.g - 0.4) * uF45.z;
+    /* clear drinks turn what's behind them upside down: the sky comes off the surroundings, no second look at the world */
+#ifdef ENVMAP_TYPE_CUBE_UV
+    { vec3 q = refract(rd, N0, 0.752); vec3 ex = P + rd * far; vec3 Ne = normalize(vec3(ex.x, 0.0, ex.z) + 1e-5), q2 = refract(q, -Ne, 1.33); if (dot(q2, q2) < 0.1) q2 = q;
+      vec3 bg = textureCubeUV(envMap, normalize((uM45 * vec4(q2, 0.0)).xyz), 0.22).rgb * envMapIntensity;
+      float cl = in45 * (1.0 - uF45.z) * (0.46 + 0.3 * min(1.0, uF45.x * 0.05)) * (0.25 + 0.75 * T) * (1.0 - top); em45 += bg * mix(uCp45, uCd45, 1.0 - T) * cl; al = max(al, cl + (1.0 - cl) * al); }
+#endif
+    /* the line it makes up the glass */
+    col = mix(col, uCp45 * 1.15 + 0.08, edge * 0.55 * (1.0 - uF45.z)); col = mix(col, uCd45 * 0.8, smoothstep(0.0011, 0.0019, -sd) * smoothstep(0.0036, 0.0019, -sd) * 0.3 * in45);
+    if (top > 0.5) { col = mix(col, uCp45, 0.25); vec3 tp = P + rd * t0; col *= 0.9 + 0.2 * smoothstep(R * 0.6, R, length(tp.xz)); col += 0.12 * pow(1.0 - abs(rn), 3.0); al = max(al, 0.35); }
+    /* ice: three cubes, bobbing */
+    if (uF45.w > 0.5 && !solid && fwidth(P.y) < 0.004) {
+      float best = far, lit = 0.0;
+      for (int i = 0; i < 3; i++) { if (float(i) >= uF45.w) break; float fi = float(i), an2 = fi * 2.2 + 0.6, hs = min(0.0135, uY45.w * 0.38);
+        vec3 c = vec3(sin(an2) * uY45.w * 0.42, lv - hs * (0.25 + 1.15 * step(1.5, fi)) + 0.0012 * sin(uT45 * 1.7 + fi * 2.0) * (0.3 + uRp45), cos(an2) * uY45.w * 0.42); if (uF45.w < 1.5) c.xz *= 0.15, hs *= 1.25;
+        c += vec3(uSl45.x, 0.0, uSl45.z) * -0.006; c.y = max(c.y, yb + hs);
+        float ca = cos(an2 * 1.7), sa = sin(an2 * 1.7), cb = cos(0.35 + fi), sb = sin(0.35 + fi); vec3 o = P - c, d = rd;
+        o.xz = mat2(ca, sa, -sa, ca) * o.xz; d.xz = mat2(ca, sa, -sa, ca) * d.xz; o.xy = mat2(cb, sb, -sb, cb) * o.xy; d.xy = mat2(cb, sb, -sb, cb) * d.xy;
+        vec3 iv = 1.0 / (d + sign(d + 1e-6) * 1e-5), q0 = (-hs * sign(iv) - o) * iv, q1 = (hs * sign(iv) - o) * iv; float tn = max(q0.x, max(q0.y, q0.z)), tx = min(q1.x, min(q1.y, q1.z));
+        if (tn < tx && tx > 0.0 && tn < best) { best = max(tn, 0.0); vec3 hp = (o + d * max(tn, 0.0)) / hs, ah = abs(hp); float e2 = max(min(ah.x, ah.y), min(max(ah.x, ah.y), ah.z)); vec3 fn = step(vec3(max(q0.x, max(q0.y, q0.z)) - 1e-6), q0);
+          lit = 0.42 + 0.35 * fn.y + 0.16 * fn.x + 0.5 * smoothstep(0.78, 0.97, e2) + 0.18 * smoothstep(0.5, 0.0, length(hp.xy)); } }
+      if (best < far) { float w = exp(-uF45.x * 0.8 * (sd < 0.0 ? best : max(0.0, best - t0) * top)) * (1.0 - 0.8 * mixT); col = mix(col, mix(vec3(0.86, 0.95, 1.0), uCp45, 0.35 * in45) * lit, w * 0.8); al = max(al, w * (0.34 + 0.55 * lit)); em45 *= 1.0 - 0.6 * w; }
+    }
+    /* bubbles: some on the glass, some on their way up */
+    if (uFz45 > 0.0 && in45 > 0.5 && top < 0.5 && !mouth) {
+      vec2 g = vec2(an * R * 620.0, P.y * 620.0); float fw = fwidth(g.y);
+      if (fw < 1.2) for (int i = 0; i < 2; i++) { vec2 q = g * (i == 0 ? 1.0 : 0.62); q.y -= uT45 * (i == 0 ? 0.0 : 7.0); vec2 c = floor(q); float ra9 = fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5), rb9 = fract(ra9 * 57.3); float rr2 = 0.08 + 0.24 * rb9 * rb9, d = length(fract(q) - 0.5 - (vec2(rb9, ra9) - 0.5) * 0.4);
+        float on = step(1.0 - 0.2 * uFz45, ra9) * smoothstep(1.2, 0.5, fw), ring = smoothstep(rr2 + 0.08, rr2, d) * (0.25 + 0.75 * smoothstep(rr2 * 0.45, rr2, d)); col = mix(col, uCp45 * 0.7 + 0.35, ring * on * 0.45); al = max(al, ring * on * 0.6); }
+      float fl = smoothstep(0.004, 0.0, -sd) * step(0.35, n1.a) * uFz45; col = mix(col, uCp45 + 0.15, fl * 0.5);
+    }
+    if (fo > 0.5) { vec2 q = fo > 1.1 ? (P + rd * ((foam - sd) / rn)).xz * 26.0 : vec2(an * R * 26.0, P.y * 26.0); vec4 f = texture2D(tD45, q), f2 = texture2D(tD45, q * 2.3 + 0.3); col = uFt45 * (1.15 + 0.3 * f.r + 0.2 * f2.g) * (fo > 1.1 ? 1.04 : mix(0.86, 1.0, smoothstep(0.0, foam, sd))); al = 1.0; em45 = vec3(0.0); }
+    /* the glass: nothing but its edges, and the far side seen through the near one */
+    float fr = pow(1.0 - min(1.0, abs(dot(rd, N0))), 3.0); vec3 fx = P + rd * far; float fe = pow(1.0 - min(1.0, abs(dot(rd, normalize(vec3(fx.x, 0.0, fx.z) + 1e-5)))), 2.0) * 0.14 * (1.0 - al);
+    vec3 gc = mix(vec3(0.82, 0.9, 0.94), uGl45.rgb, step(0.01, uGl45.a));
+    if (mouth) { fr = 0.0; fe *= 0.5; sp45 = top * 0.8 + (fo > 0.5 ? 0.15 : 0.0); }
+    float ga = solid ? 0.09 + 0.5 * fr : 0.05 + 0.42 * fr + fe; if (mouth) ga = fe;
+    col = mix(col, col * uGl45.rgb * 2.2, uGl45.a * 0.85); em45 *= mix(vec3(1.0), uGl45.rgb * 1.6, uGl45.a); ga = max(ga, mouth ? 0.0 : uGl45.a);
+    col = max(vec3(0.0), mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 1.0 + 0.35 * in45 * (1.0 - uF45.z)));
+    a45 = ga + al * (1.0 - ga); c45 = (gc * ga * (1.0 - uGl45.a * 0.5) + col * al * (1.0 - ga)) / max(a45, 1e-3);
+    /* cold: it's sweating */
+    if (uCo45 > 0.0 && !mouth && !solid) { float cw = uCo45 * smoothstep(0.004, -0.01, sd - foam); dr45 = smoothstep(0.38, 1.0, texture2D(tD45, vec2(an * R * 19.0, P.y * 19.0)).a) * cw; float mist = cw * 0.045 * (0.4 + n1.r); c45 = mix(c45, vec3(0.9), mist * (1.0 - smoothstep(0.1, 0.5, dr45))); a45 = max(a45, mist * 1.5); }
+  }
+  diffuseColor.rgb = c45;`;
+function liqMat45(q, ves) {
+  const C2 = (h) => new THREE76.Color(h), fillY = (f) => ves.y[0] + (ves.y[1] - ves.y[0]) * f, U = {
+    uHD: HD45.u, tD45: { value: foodTex45(THREE76) }, uT45: { value: 0 }, uM45: { value: new THREE76.Matrix4() }, uLv45: { value: fillY(1) }, uRp45: { value: 0 }, uSl45: { value: new THREE76.Vector3() }, uCo45: { value: q.cold || 0 }, uFz45: { value: q.fz || 0 },
+    uY45: { value: new THREE76.Vector4(ves.y[0], ves.y[1], ves.pr[0][1], ves.r) }, uCd45: { value: C2(q.c) }, uCp45: { value: C2(q.p) }, uF45: { value: new THREE76.Vector4(q.k, q.fm || 0, q.m || 0, q.ice || 0) }, uFt45: { value: C2(q.ft || "#fff3dc") },
+    uTp45: { value: new THREE76.Vector4(0, 0, 0, 0) }, uGl45: { value: new THREE76.Vector4(0, 0, 0, 0) }
+  };
+  if (q.t) {
+    const c = C2(q.t[0]);
+    U.uTp45.value.set(c.r, c.g, c.b, q.t[1]);
+  }
+  if (q.gl) {
+    const c = C2(q.gl[0]);
+    U.uGl45.value.set(c.r, c.g, c.b, q.gl[1]);
+  }
+  const m = reg(new THREE76.MeshStandardMaterial({ transparent: true, premultipliedAlpha: true, roughness: 0.07, metalness: 0 }), 1);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = "attribute float aK45; varying vec3 vP45, vN45, vR45, vU45; varying float vK45; \n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vP45 = position; vN45 = normal; vK45 = aK45; vR45 = position - (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vU45 = normalize(vec3(modelMatrix[0][1], modelMatrix[1][1], modelMatrix[2][1]));");
+    sh.fragmentShader = "varying vec3 vP45, vN45, vR45, vU45; varying float vK45; uniform mat4 uM45; uniform sampler2D tD45; uniform float uT45, uLv45, uRp45, uCo45, uFz45; uniform vec3 uSl45, uCd45, uCp45, uFt45; uniform vec4 uY45, uF45, uTp45, uGl45;\n" + sh.fragmentShader.replace("#include <color_fragment>", LQF45).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+  if (dr45 > 0.02) { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition), ra9 = cross(sy, normal), rb9 = cross(normal, sx); float dt = dot(sx, ra9); vec3 g = sign(dt) * (dFdx(dr45) * ra9 + dFdy(dr45) * rb9) * 0.0011; normal = normalize(abs(dt) * normal + g); }`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+  /* light comes through a drink as well as landing on it */
+  { float w = 0.5 - 0.5 * dot(normal, directionalLights[0].direction); vec3 am = reflectedLight.indirectDiffuse; em45 += diffuseColor.rgb * min(directionalLights[0].color * 0.22, am * 2.5 + 0.02) * w * (1.0 - 0.5 * uF45.z) + diffuseColor.rgb * am * 0.25; }
+#endif`).replace("#include <opaque_fragment>", `vec3 spc = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+  gl_FragColor = vec4((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * a45 + em45 + spc * sp45, max(a45, min(1.0, dot(spc, vec3(0.3)) * sp45)));`).replace("#include <premultiplied_alpha_fragment>", "");
+  };
+  m.customProgramCacheKey = () => "liq45";
+  m.userData.U = U;
+  m.userData.fy = fillY;
+  return m;
+}
+/* the spring in the drink: worked out just before it's drawn, for drinks that are really on the screen */
+var _lq45 = new THREE76.Vector3(), _lqM = new THREE76.Matrix4();
+function liqTick45(r, s, c, g, m) {
+  const o = this.userData.q45, U = m.userData.U;
+  if (!o || !U) return;
+  const now = performance.now(), dt = (now - o.t) / 1e3;
+  if (dt < 4e-3) return;
+  const e = this.matrixWorld.elements, x = e[12], y = e[13], z = e[14];
+  U.uT45.value = now / 1e3 % 600;
+  const P = o.p = o.p && o.p.parent ? o.p : this.parent, fi = P && P.userData.fill45 != null ? P.userData.fill45 : 1;
+  o.f += (fi - o.f) * Math.min(1, dt * 2.2);
+  U.uLv45.value = m.userData.fy(o.f);
+  if (dt < 0.25 && Math.abs(x - o.x) + Math.abs(y - o.y) + Math.abs(z - o.z) < 2) {
+    const vx = (x - o.x) / dt, vz = (z - o.z) / dt, vy = (y - o.y) / dt, cl2 = (v) => Math.max(-30, Math.min(30, v)), ax = cl2((vx - o.vx) / dt), az = cl2((vz - o.vz) / dt), h = Math.min(dt, 0.033), k = 190 / (0.6 + o.k), dm = 3.4 + o.th * 9;
+    o.vx = vx, o.vz = vz;
+    for (let i = 0; i < 2; i++) {
+      o.da += (-k * o.a - dm * o.da + ax * 5.5) * h * 0.5;
+      o.db += (-k * o.b - dm * o.db + az * 5.5) * h * 0.5;
+      o.a = Math.max(-0.5, Math.min(0.5, o.a + o.da * h * 0.5));
+      o.b = Math.max(-0.5, Math.min(0.5, o.b + o.db * h * 0.5));
+    }
+    const am = Math.min(1, Math.abs(o.da) * 0.22 + Math.abs(o.db) * 0.22 + Math.min(0.5, Math.abs(vy) * 0.25));
+    o.r += (am * (1 - o.th) - o.r) * Math.min(1, dt * (am > o.r ? 9 : 1.6));
+  } else o.a = o.b = o.da = o.db = o.vx = o.vz = o.r = 0;
+  o.t = now, o.x = x, o.y = y, o.z = z;
+  U.uRp45.value = o.r;
+  /* (the lean's worked out in the world and turned into the cup's own directions) */
+  _lq45.set(o.a, 0, o.b).transformDirection(_lqM.copy(this.matrixWorld).invert()).multiplyScalar(Math.sqrt(o.a * o.a + o.b * o.b));
+  U.uSl45.value.copy(_lq45);
+}
+/* a drink's glass, ready to hang on the rest of it */
+function liqMesh45(V) {
+  const m = new THREE76.Mesh(V.g, liqMat45(V.q, V));
+  m.material.userData.U.uM45.value = m.matrixWorld;
+  m.userData.q45 = { t: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, a: 0, b: 0, da: 0, db: 0, r: 0, f: 1, k: V.r * 20, th: V.q.m > 0.9 ? 0.85 : 0 };
+  m.onBeforeRender = liqTick45;
+  m.renderOrder = 2;
+  return m;
+}
+/* what the kits ask for: this item's recipe, and somewhere to put its glass */
+function vessel45(K, pr, o = {}) {
+  const q = K.lq, lvl = q.lv ?? 0.9, y0 = o.y0 ?? pr[pr.length - 1][1] + 3e-3, y1 = o.y1 ?? y0 + (pr[0][1] - y0) * lvl;
+  K.ves = { q, pr, r: o.r ?? Math.max(...pr.map((e) => e[0])), y: [y0, y1], g: vesGeo45(pr, o.o) };
+}
+function glass45(K) {
+  const q = K.lq, G4 = q && GL45[q.s];
+  if (!G4) return false;
+  vessel45(K, G4.pr, { y0: G4.y[0], y1: G4.y[1], o: G4.o, r: q.s === "cone" ? 0.04 : G4.pr[0][0] });
+  const [r, y] = G4.pr[0];
+  /* the rim */
+  K.surf(36, 4, (u, v) => {
+    const a = u * 6.28319, b = v * 6.28319;
+    return [Math.sin(a) * (r + Math.cos(b) * 7e-4), y + Math.sin(b) * 9e-4, Math.cos(a) * (r + Math.cos(b) * 7e-4)];
+  }, q.salt ? (u, v) => fdN(Math.round(u * 90), Math.round(v * 4)) > 0.35 ? "#ffffff" : "#e6ebee" : "#eef5f8", { k: "g", t: 0 });
+  if (q.salt) for (let i = 0; i < 90; i++) {
+    const a = i * 0.0698 + fdN(i) * 0.03;
+    K.box(13e-4, 13e-4, 13e-4, "#ffffff", { x: Math.sin(a) * (r + (fdN(i, 2) - 0.5) * 2e-3), y: y + (fdN(i, 3) - 0.3) * 2e-3, z: Math.cos(a) * (r + (fdN(i, 4) - 0.5) * 2e-3), ry: i, rx: i * 2, k: "g", t: 0 });
+  }
+  if (q.olive) K.tube([[-0.034, 0.05, 0], [0.036, 0.077, 0]], 9e-4, "#c9a24a", { k: "g", t: 0 }, 6, 3), K.ball(7e-3, 7e-3, 82e-4, "#77902c", { x: 2e-3, y: 0.064, k: "g", t: 6 }, 14), K.ball(24e-4, 24e-4, 2e-3, "#c8281c", { x: 2e-3, y: 0.0645, z: 74e-4, k: "g", t: 6 }, 8);
+  if (q.s === "cone" && q.salt) K.lathe([[0, 2e-3], [0.0135, 2e-3], [0.015, 0], [0.0135, -2e-3], [0, -2e-3]], (u, v) => v < 0.45 || v > 0.6 ? Math.abs(Math.sin(u * 25.13)) < 0.2 ? "#f2f8d8" : "#b9d85a" : "#5f9a2a", { x: 0.05, y: 0.06, rz: 1.35, t: 6, k: "g" }, 32);
+  return true;
+}
+/* how full: 1 down to nearly nothing as you go through it */
+function liqFill45(P, n, nb) {
+  if (P) P.userData.fill45 = Math.max(0.05, 1 - Math.min(1, n / Math.max(1, nb)) * 0.95);
+}
+/* a friend's: a sip every time it goes up to their mouth */
+function liqFar45(d, up) {
+  const P = d.foodProp;
+  if (!P || !P.userData.lq45) return;
+  const hi = up > -0.3;
+  if (hi && !P.userData.hi45) P.userData.fill45 = Math.max(0.08, (P.userData.fill45 ?? 1) - 0.13);
+  P.userData.hi45 = hi;
+}
 /* ---------- food models: every item is shaped point by point (domed buns with seeds, frilly lettuce, melting cheese, crusts, foil,
    cups with lids and straws), coloured per point, then joined into one or two meshes and kept, so each thing you hold costs a
    draw call or two however detailed it is ---------- */
@@ -151056,8 +151639,10 @@ function FdKit() {
       N.push(n || [0, 1, 0]);
       C2.push(fdRgb(typeof col3 === "function" ? col3(u, v, p) : col3));
     }
+    const k45 = HD45.b ? o.t ?? K.tag ?? col3.t45 ?? kind45(C2[C2.length * 0.45 | 0], o.k || "m", nu * nv) : 0, t45 = HD45.b && (B2[4] || (B2[4] = []));
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
+      if (t45) t45.push(k45, k45, k45, k45, k45, k45);
       /* o.flat: one colour per little face, for crisp printed stripes */
       const fc = o.flat && typeof col3 === "function" ? fdRgb(col3((i + 0.5) / nu, (j + 0.5) / nv, P[a])) : null;
       for (const q of [a, b, d, a, d, c]) {
@@ -151080,12 +151665,12 @@ function FdKit() {
       }
     },
     /* turned on a lathe: pr = [[radius, height], ...] top to bottom; bump(u, v) scales the radius */
-    lathe: (pr, col3, o = {}, n = 18, bump = null) => surf(n, pr.length - 1, (u, v) => {
+    lathe: (pr, col3, o = {}, n = 18, bump = null) => surf(HD45.b && !o.flat && typeof col3 !== "function" ? Math.min(44, Math.round(n * 1.5)) : n, pr.length - 1, (u, v) => {
       const q = Math.max(0, Math.min(1, v)) * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(q)), k = q - i, a = u * TAU, r = (pr[i][0] + (pr[i + 1][0] - pr[i][0]) * k) * (bump ? bump(u, v) : 1);
       return [Math.sin(a) * r, pr[i][1] + (pr[i + 1][1] - pr[i][1]) * k, Math.cos(a) * r];
     }, col3, o),
     /* an egg shape; b = how lumpy */
-    ball: (rx, ry, rz, col3, o = {}, n = 12, b = 0, sd = 0) => surf(n, Math.max(4, Math.round(n * 0.6)), (u, v) => {
+    ball: (rx, ry, rz, col3, o = {}, n = 12, b = 0, sd = 0) => surf(n = HD45.b && rx + ry + rz > 0.012 ? Math.min(30, Math.round(n * 1.6)) : n, Math.max(4, Math.round(n * 0.6)), (u, v) => {
       const a = u * TAU, t2 = v * Math.PI, x = Math.sin(a) * Math.sin(t2), y = Math.cos(t2), z = Math.cos(a) * Math.sin(t2), k = 1 + b * fdB(x * 3 + sd, y * 3 + sd * 2, z * 3 - sd);
       return [x * rx * k, y * ry * k, z * rz * k];
     }, col3, o),
@@ -151135,7 +151720,7 @@ function FdKit() {
     }, col3 || "#ffb928", { k: "g", ...o })
   };
   /* ---- the building blocks ---- */
-  K.crust = (a, b) => (u, v, p) => fdMix(a, b, 0.5 + 0.5 * fdB(p[0] * 60, p[1] * 60, p[2] * 60));
+  K.crust = (a, b) => Object.assign((u, v, p) => fdMix(a, b, 0.5 + 0.5 * fdB(p[0] * 60, p[1] * 60, p[2] * 60)), { t45: 3 });
   K.bunTop = (r, y, seeds = 26, sx = 1, c = ["#e6b266", "#b8742f"]) => {
     const pr = [];
     for (let i = 0; i <= 9; i++) {
@@ -151220,13 +151805,17 @@ function FdKit() {
     for (let i = 0; i < 24; i++) {
       K.it();
       const x = ((i % 8 + 0.5) / 8 - 0.5) * W3 * 0.66, z = (Math.floor(i / 8) - 1) * 6e-3, h = 0.062 + fdN(i, 1) * 0.028, t2 = fdN(i, 5);
-      K.box(66e-4, h, 66e-4, (u, v, p) => fdMix(t2 > 0.7 ? "#e8b23e" : "#f8cf5e", "#c98a2c", v > 0.5 ? 0 : 0.35), { x, y: 0.022 + fdN(i, 2) * 0.014 + z * -0.5, z, rz: (fdN(i, 3) - 0.5) * 0.24 - x * 4.5, rx: (fdN(i, 4) - 0.5) * 0.3, ry: fdN(i, 6) });
+      K.box(66e-4, h, 66e-4, (u, v, p) => fdMix(t2 > 0.7 ? "#e8b23e" : "#f8cf5e", "#c98a2c", v > 0.5 ? 0 : 0.35), { t: 1, x, y: 0.022 + fdN(i, 2) * 0.014 + z * -0.5, z, rz: (fdN(i, 3) - 0.5) * 0.24 - x * 4.5, rx: (fdN(i, 4) - 0.5) * 0.3, ry: fdN(i, 6) });
     }
   };
   /* a takeaway cup. o: h height, hot (domed sip lid, sleeve), dome (clear dome, cream), straw colour, logo */
   K.cup = (c, o = {}) => {
     const h = o.h || 0.13, R5 = o.r || 0.037, r0 = R5 * 0.76, y0 = -h / 2, wall = (v) => R5 + (r0 - R5) * v;
-    K.lathe([[R5, h / 2], [wall(0.25), h * 0.25], [wall(0.5), 0], [wall(0.75), -h * 0.25], [r0, y0], [r0 * 0.92, y0 + 3e-3], [0, y0 + 3e-3]], typeof c === "function" ? c : (u, v) => o.band && v > 0.2 && v < 0.6 ? o.band : c, { k: o.hot ? "m" : "g", flat: !!o.band || o.flat }, 24);
+    const c45 = K.lq && !o.hot;
+    if (c45) {
+      vessel45(K, [[R5, h / 2 - 2e-3], [wall(0.25), h * 0.25], [wall(0.5), 0], [wall(0.75), -h * 0.25], [r0, y0], [r0 * 0.94, y0 - 1e-3], [0, y0 - 1e-3]], { y0: y0 + 2e-3, y1: o.dome ? h / 2 - 3e-3 : h * 0.34, r: wall(0.45) });
+      if (K.lq.cl) for (const [v, t2] of [[0.8, 5e-3], [0.9, 16e-4]]) K.lathe([[wall(v) + 4e-4, h * (0.5 - v) + t2 / 2], [wall(v) + 4e-4, h * (0.5 - v) - t2 / 2]], K.lq.cl, { k: "g", t: 0 }, 40);
+    } else K.lathe([[R5, h / 2], [wall(0.25), h * 0.25], [wall(0.5), 0], [wall(0.75), -h * 0.25], [r0, y0], [r0 * 0.92, y0 + 3e-3], [0, y0 + 3e-3]], typeof c === "function" ? c : (u, v) => o.band && v > 0.2 && v < 0.6 ? o.band : c, { k: o.hot ? "m" : "g", flat: !!o.band || o.flat }, 24);
     if (o.sleeve) K.lathe([[wall(0.22) + 1e-3, h * 0.28], [wall(0.24) + 22e-4, h * 0.26], [wall(0.72) + 22e-4, -h * 0.22], [wall(0.74) + 1e-3, -h * 0.24]], o.sleeve, {}, 24);
     if (o.logo) for (const s of [1, -1]) {
       const zz = wall(0.4) + (o.sleeve ? 36e-4 : 16e-4);
@@ -151236,12 +151825,12 @@ function FdKit() {
       }, (u, v) => v > 0.7 ? o.logo[1] || "#ffffff" : o.logo[0], { ry: s > 0 ? 0 : Math.PI, k: "g" });
     }
     if (o.dome) {
-      K.ball(R5 * 0.93, R5 * 0.55, R5 * 0.93, o.cream || "#fffaf0", { y: h / 2 + 4e-3 }, 16, 0.05, 1);
+      K.ball(R5 * 0.93, R5 * 0.55, R5 * 0.93, o.cream || "#fffaf0", { t: 7, y: h / 2 + 4e-3 }, 16, 0.05, 1);
       for (let i = 0; i < 3; i++) K.surf(20, 5, (u, v) => {
         const a = u * TAU, b = v * TAU, q = R5 * (0.62 - i * 0.2);
         return [Math.sin(a) * (q + Math.cos(b) * 7e-3), Math.sin(b) * 6e-3 + a * 1e-3, Math.cos(a) * (q + Math.cos(b) * 7e-3)];
-      }, o.cream || "#fffaf0", { y: h / 2 + 0.018 + i * 8e-3 });
-      if (o.cherry) K.ball(8e-3, 8e-3, 8e-3, "#d3122a", { y: h / 2 + 0.048, k: "g" }, 10);
+      }, o.cream || "#fffaf0", { t: 7, y: h / 2 + 0.018 + i * 8e-3 });
+      if (o.cherry) K.ball(8e-3, 8e-3, 8e-3, "#d3122a", { t: 6, y: h / 2 + 0.048, k: "g" }, 10);
       K.lathe([[R5 * 1.05, h / 2 + 4e-3], [R5 * 1.07, h / 2], [R5 * 1.03, h / 2 - 4e-3]], "#e9f1f4", { k: "g" }, 24);
     } else if (o.hot) {
       K.lathe([[0, h / 2 + 9e-3], [R5 * 0.78, h / 2 + 9e-3], [R5 * 0.84, h / 2 + 0.014], [R5 * 0.95, h / 2 + 0.013], [R5 * 1.02, h / 2 + 4e-3], [R5 * 1.09, h / 2 + 2e-3], [R5 * 1.08, h / 2 - 5e-3], [R5, h / 2 - 5e-3]], o.lid || "#f7f6f2", { k: "g" }, 24);
@@ -151249,7 +151838,7 @@ function FdKit() {
     } else K.lathe([[0, h / 2 + 6e-3], [R5 * 0.86, h / 2 + 6e-3], [R5 * 0.92, h / 2 + 9e-3], [R5 * 1.06, h / 2 + 5e-3], [R5 * 1.08, h / 2 - 2e-3], [R5, h / 2 - 4e-3]], o.lid || "#eef3f6", { k: "g" }, 24);
     if (o.straw) {
       const y1 = h / 2;
-      K.tube([[4e-3, y1 - 5e-3, 0], [6e-3, y1 + 0.04, 0], [7e-3, y1 + 0.062, 0], [0.02, y1 + 0.083, 0]], 31e-4, (u, v) => Math.floor(v * 16) % 2 ? o.straw : "#ffffff", { k: "g" }, 8, 24, false);
+      K.tube([...c45 ? [[-8e-3, -y1 + 8e-3, -3e-3], [-2e-3, 0, -1e-3]] : [], [4e-3, y1 - 5e-3, 0], [6e-3, y1 + 0.04, 0], [7e-3, y1 + 0.062, 0], [0.02, y1 + 0.083, 0]], 31e-4, (u, v) => Math.floor(v * 16) % 2 ? o.straw : "#ffffff", { k: "g" }, 8, 24, false);
     }
   };
   /* a wrap: tortilla rolled round its filling, cut open at the top, the bottom half in printed paper */
@@ -151302,7 +151891,8 @@ function FdKit() {
   };
   /* turned bottles, cans, jars; label = [colour, from, to] of the height */
   K.bottle = (pr, c, o = {}) => {
-    K.lathe(pr, (u, v, p) => c, { k: "g" }, 20);
+    if (K.lq) vessel45(K, pr, { y0: pr[pr.length - 1][1] + 3e-3, y1: pr[pr.length - 1][1] + (pr[0][1] - pr[pr.length - 1][1]) * (K.lq.lv ?? 0.84) });
+    else K.lathe(pr, (u, v, p) => c, { k: "g" }, 20);
     if (o.label) {
       const [lc, y0, y1, r, lc2] = o.label;
       K.lathe([[r, y1], [r, y0]], (u, v) => lc, {}, 24);
@@ -151334,12 +151924,24 @@ function FdKit() {
       return c;
     }, { k: "g", flat: 1 });
   };
+  /* what each helper makes, for the close-up detail */
+  if (HD45.b) for (const [f, t2] of [["bunTop", 1], ["bunBot", 1], ["patty", 2], ["fried", 3], ["toms", 6], ["bacon", 2], ["sauce", 6], ["leaf", 4], ["cheese", 5], ["fries", 8], ["tray", 8], ["can", 0], ["bag", 0], ["bottle", 0]]) {
+    const g = K[f];
+    g && (K[f] = (...a) => {
+      const w2 = K.tag;
+      K.tag = t2;
+      g(...a);
+      K.tag = w2;
+    });
+  }
   K.flush = () => {
     const out = [];
+    if (HD45.b) shade45(L);
     for (const k of ["m", "g"]) {
       if (!L[k][0].length) continue;
       const g = new THREE76.BufferGeometry();
       ["position", "normal", "color"].forEach((n, i) => g.setAttribute(n, new THREE76.BufferAttribute(new Float32Array(L[k][i]), 3)));
+      if (L[k][4]) g.setAttribute("aT45", new THREE76.BufferAttribute(new Float32Array(L[k][4]), 1));
       const Q = (L[k][3] || []).map(([a, b]) => [a, b < 0 ? L[k][0].length / 3 : b]).filter(([a, b]) => b > a);
       if (Q.length) g.userData.it = Q;
       out.push([k, g]);
@@ -151722,7 +152324,7 @@ var FD_SHAPES = {
     K.surf(90, 3, (u, v) => {
       const a = u * 6.2832 * 3.1, r = 6e-3 + u * 0.04, q = v < 0.5 ? 0.019 : -0.016;
       return [Math.sin(a) * (r + (v > 0.2 && v < 0.8 ? 5e-3 : 0)), v < 0.34 ? 0.017 : v < 0.67 ? 0.019 : q, Math.cos(a) * (r + (v > 0.2 && v < 0.8 ? 5e-3 : 0))];
-    }, (u, v) => v < 0.2 ? "#6b3512" : fdMix("#e2a85a", "#b8742f", v));
+    }, (u, v) => v < 0.2 ? "#6b3512" : fdMix("#e2a85a", "#b8742f", v), { t: 1 });
     K.surf(30, 6, (u, v) => [Math.sin(u * 6.2832) * v * 0.042 * (1 + 0.12 * Math.sin(u * 31)), 0.0225 - 5e-3 * v * v + 1e-3 * Math.sin(v * 19), Math.cos(u * 6.2832) * v * 0.042 * (1 + 0.12 * Math.sin(u * 31))], "#fff8ea", { k: "g" });
   },
   s32_sushi: (K) => {
@@ -151936,26 +152538,49 @@ function mealKit(K, m) {
 }
 function fdBuild(id) {
   const K = FdKit(), g = GROC_BY[id], m = MEAL_BY[id];
+  K.lq = HD45.b && LQ45[id] || null;
+  if (HD45.b) {
+    const it = wicItem(id);
+    if (it && it.kind === "drink" || id === "cologne") K.tag = 0;
+  }
+  if (HD45.b && g && /^(carton|box|eggs)$/.test(g.shape || "")) K.tag = 8;
+  if (HD45.b && g && /^(bag|can|jar|tube|jug|bottle|tub)$/.test(g.shape || "")) K.tag = 0;
   if (m) mealKit(K, m);
+  else if (K.lq && GL45[K.lq.s]) glass45(K);
   else if (FD_SHAPES[id]) FD_SHAPES[id](K);
   else if (g && !g.cloth) grocKit(K, g);
   else return null;
-  return K.flush();
+  const L = K.flush();
+  L.ves = K.ves;
+  return L;
 }
 var fdHas = (id) => !!(MEAL_BY[id] || FD_SHAPES[id] && id[0] !== "_" || GROC_BY[id] && !GROC_BY[id].cloth);
 function fdModel(id) {
-  let L = FDG.get(id);
+  const hd = HD45.on, k45 = hd ? id + "~" : id;
+  let L = FDG.get(k45);
   if (!L) {
-    L = fdBuild(id) || [];
-    FDG.set(id, L);
+    HD45.b = hd;
+    try {
+      L = fdBuild(id) || [];
+    } finally {
+      HD45.b = false;
+    }
+    FDG.set(k45, L);
   }
-  if (!FDM) FDM = { m: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE76.DoubleSide }), g: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, side: THREE76.DoubleSide }) };
+  fdMats32();
   const G4 = new THREE76.Group();
   for (const [k, geo4] of L) {
     const o = new THREE76.Mesh(geo4.userData.it ? itemGeo32(geo4) : geo4, FDM[k]);
     o.castShadow = true;
     G4.add(o);
   }
+  if (L.ves) {
+    const o = liqMesh45(L.ves);
+    o.castShadow = true;
+    G4.add(o);
+    G4.userData.lq45 = o;
+  }
+  G4.userData.hd45 = hd;
   const m = MEAL_BY[id];
   if (m) {
     const n = m.meal.length;
@@ -152433,8 +153058,8 @@ function biteSetup9(P, it) {
   const ax = box ? 1 : s.x > s.z * 1.08 && s.x > s.y * 0.95 ? 0 : s.y > s.z * 1.15 && s.y > s.x * 1.15 ? 1 : 2, fl = ax === 2 && /slice/.test(id), len = [s.x, s.y, s.z][ax], oth = [[s.z, s.y], [s.x, s.z], [s.x, s.y]][ax];
   const U = { uB9: { value: new THREE76.Vector4(-1, len, Math.max(0.01, oth[0] / 2), Math.max(0.01, oth[1] / 2)) }, uB9i: { value: new THREE76.Color(BITE_IN9[id] || "#f3dcae") }, uB9k: { value: BITE_IN9[id] ? 0.94 : box ? 0.25 : 0.62 }, uB9c: { value: new THREE76.Vector3(0, 0, 1) } };
   P.traverse((o) => {
-    if (!o.isMesh || Array.isArray(o.material)) return;
-    const m = o.material.clone(), to = { value: new THREE76.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld) };
+    if (!o.isMesh || Array.isArray(o.material) || o.userData.q45) return;
+    const fd45 = FDM && (o.material === FDM.m || o.material === FDM.g), m = o.material.clone(), to = { value: new THREE76.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld) };
     m.side = THREE76.DoubleSide;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, { uB9m: to });
@@ -152456,8 +153081,9 @@ function biteSetup9(P, it) {
       diffuseColor.rgb = mix(diffuseColor.rgb, uB9i, uB9k) * (0.86 + 0.16 * g9);
     } else if (q9.z < cut9 + 0.0022) diffuseColor.rgb = mix(diffuseColor.rgb, uB9i, 0.75);
   }`).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  if (in9) normal = normalize(vViewPosition);");
+      if (fd45) foodSh45(sh);
     };
-    m.customProgramCacheKey = () => "bite9" + ax + (box ? "b" : "") + (fl ? "f" : "");
+    m.customProgramCacheKey = () => "bite9" + ax + (box ? "b" : "") + (fl ? "f" : "") + (fd45 ? "h" : "");
     o.material = m;
   });
   P.position.copy(keep[0]);
@@ -152541,7 +153167,7 @@ function crumbStep9(dt) {
   if (CR9.t <= 0) CR9.o.visible = false;
 }
 function holdFood(d, id, hp) {
-  if (d.foodProp && d.foodProp.userData.id !== id) {
+  if (d.foodProp && (d.foodProp.userData.id !== id || d.foodProp.userData.hd45 != null && d.foodProp.userData.hd45 !== HD45.on)) {
     d.foodProp.parent && d.foodProp.parent.remove(d.foodProp);
     d.foodProp = null;
   }
@@ -152628,6 +153254,7 @@ function foodPose(d, dt) {
   p32 ? eatArms(d) : d.setArms(_wa2);
   holdFood(d, food.pass ? null : food.held, _wa2[0]);
   if (d.foodProp && food.held) {
+    liqFill45(d.foodProp, food.eat ? food.eat.n + (food.eat.t > 0 && eatLift > 0.9 ? 0.5 : 0) : 0, food.eat ? food.eat.nb : 1);
     const it9 = food.eat ? food.eat.it : wicItem(food.held);
     /* got ready as soon as it's in your hand, so the first bite doesn't stutter */
     if (!d.foodProp.userData.B9 && biteable9(it9) && !eatHeld(eatSty(it9))) try {
@@ -152686,6 +153313,7 @@ var EAT_G = /* @__PURE__ */ new Map();
 function eatBit(k) {
   let m = EAT_G.get(k);
   if (m) return m;
+  HD45.b = true;
   const K = FdKit(), cr = K.crust("#e6a845", "#ab6320");
   let len = 0.03;
   if (k === "fry") {
@@ -152730,6 +153358,7 @@ function eatBit(k) {
   } else if (k === "chop") for (const s of [-1, 1]) K.tube([[s * 55e-4, 0, 2e-3], [s * 0.007, 2e-3, -0.09], [s * 0.011, 6e-3, -0.2]], (t2) => 17e-4 + 14e-4 * t2, "#b9742f", {}, 6, 8);
   else len = 0.02, K.ball(0.0115, 85e-4, 0.0105, k, { z: 4e-3, y: 3e-3, k: "g" }, 10, 0.18, 3);
   const L = K.flush();
+  HD45.b = false;
   if (k === "slice") for (const q of L) q[1].translate(0, 0, 0.078);
   EAT_G.set(k, m = { L, len });
   return m;
@@ -152755,7 +153384,10 @@ function eatShow(d, slot, k) {
   return o;
 }
 function fdMats32() {
-  if (!FDM) FDM = { m: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE76.DoubleSide }), g: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, side: THREE76.DoubleSide }) };
+  if (!FDM) {
+    FDM = { m: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE76.DoubleSide }), g: new THREE76.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, side: THREE76.DoubleSide }) };
+    for (const k in FDM) FDM[k].onBeforeCompile = foodSh45, FDM[k].customProgramCacheKey = () => "food45" + !!HD45.bad;
+  }
   return FDM;
 }
 /* a model whose last bits can be left out: the same points, with the loose pieces put at the end of the list */
@@ -153147,6 +153779,7 @@ function eatShapes() {
     K.lathe([[0.02, 0.016], [0.021, 0.017], [0.017, -9e-3], [0, -9e-3]], "#f4f4f2", { x: 0.05, y: 3e-3, z: 0.03, k: "g" }, 14);
     K.disc(0.0188, "#ffb62e", { x: 0.05, y: 0.017, z: 0.03, k: "g" });
   }, glass = (pr, c) => (K) => {
+    if (glass45(K)) return;
     K.lathe(pr, (u, v) => typeof c === "function" ? c(u, v) : c, { k: "g" }, 20);
   }, tub = (c, c2) => (K) => K.lathe([[0, 0.03], [0.043, 0.03], [0.047, 0.036], [0.049, 0.036], [0.04, -0.036], [0, -0.036]], (u, v) => v < 0.36 ? c2 : c, { k: "g" }, 24), pint = (c) => glass([[0, 0.066], [0.036, 0.066], [0.0385, 0.07], [0.039, 0.05], [0.037, 0.03], [0.03, -0.06], [0.029, -0.066], [0, -0.066]], (u, v) => v < 0.36 ? "#fff6e0" : c);
   const S5 = {
@@ -153177,6 +153810,8 @@ function eatShapes() {
   for (const k in S5) if (!F3[k] && S5[k]) F3[k] = S5[k];
 }
 eatShapes();
+for (const k of ["bar_marg", "bar_martini"]) FD_SHAPES[k] = FD_SHAPES[k] || FD_SHAPES.cas_martini;
+FD_SHAPES.rx_cough = FD_SHAPES.rx_cough || ((K) => K.bottle([[0.011, 0.06], [0.0115, 0.048], [0.021, 0.036], [0.0225, 0.028], [0.0225, -0.05], [0.021, -0.054], [0, -0.054]], "#6a0f1c", { label: ["#f8f5ee", -0.034, 0.014, 0.0231, "#c8253a"], cap: "#ffffff" }));
 var vrFood = null;
 var _fd2 = new THREE76.Vector3();
 function vrFoodStep(dt) {
@@ -153190,7 +153825,7 @@ function vrFoodStep(dt) {
   }
   const h = vr.hands.find((x) => x.src && x.src.handedness === "right") || vr.hands[0];
   if (!h) return;
-  if (!vrFood || vrFood.userData.id !== food.held) {
+  if (!vrFood || vrFood.userData.id !== food.held || vrFood.userData.hd45 != null && vrFood.userData.hd45 !== HD45.on) {
     if (vrFood) scene.remove(vrFood);
     vrFood = foodProp(food.held);
     scene.add(vrFood);
@@ -153230,6 +153865,7 @@ function vrFoodStep(dt) {
   if (!food.eat) food.eat = { t: 0, n: 0, nb, it, near: 0 };
   if (food.eat.near == null) food.eat.near = 0;
   biteStep9(vrFood, food.eat, dt);
+  liqFill45(vrFood, food.eat.n + Math.min(1, food.eat.near / 1.1) * (it.kind === "drink" ? 1 : 0), nb);
   if (vrFood.userData.U) smkLive(vrFood, dt, (food.eat.n + Math.min(1, food.eat.near / 0.9)) / nb, vrFood.position.distanceTo(_fk) < 0.17 ? 1 : 0);
   const got32 = eatVR(dt, h, _fk);
   if (got32) food.eat.near = 9;
@@ -155550,7 +156186,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
   if (!(fw[2] <= -10)) footFriend9(W22, RP && RP.p);
   {
     const fi = vp[13] | 0, it = fi > 0 ? ITEMS[fi - 1] : null;
-    if (it || d.foodProp) holdFood(d, it ? it.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2)), eatFar(d, it, T3);
+    if (it || d.foodProp) holdFood(d, it ? it.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2)), eatFar(d, it, T3), liqFar45(d, T3[0] ? T3[0].y : -1);
     const gi = vp[14] | 0, hw = gi > 0 && !it && WPN.HAND_WEAPONS ? WPN.HAND_WEAPONS[gi - 1] : null;
     d.att9 = hw ? attClean9(hw.id, vp[16]) + 81 * paintFrom9(vp[17], vp[18], vp[19]) : 0;
     if (hw || d.gunProp) holdGun(d, hw ? hw.id : null, T3[0] || _wa22[0].set(-0.19, -0.58, 0.2), void 0, T3[1]);
@@ -160541,6 +161177,7 @@ function lsGo(k, n) {
   if (b) b.style.transform = `scaleX(${k})`;
   const car9 = $("#lsCar");
   if (car9) car9.style.transform = `translateX(${((k - 1) * 100).toFixed(1)}%)`;
+  lsDash46(k);
   if (n === W2.lsN) return;
   W2.lsN = n;
   document.querySelectorAll("#lsSteps li").forEach((e, i) => e.className = i < n ? "ok" : i === n ? "on" : "");
@@ -160571,6 +161208,35 @@ function lsGone() {
 function sbCover9() {
   const b = scrapbook && scrapbook.open_ && !vr.presenting;
   return (W2.sbN = b ? (W2.sbN || 0) + 1 : 0) > 40;
+}
+/* ---------- the menu and the loading screens go with the opening you've picked (01c). Behind the menu it's that opening's own scene, drawn on a thread of its own,
+   and while it's up the 3D world isn't drawn at all: it's cheaper than the usual menu ---------- */
+var OP46 = { on: false, set: /* @__PURE__ */ new Set(["menu", "levels", "world", "maps", "mp", "settings", "controls", "brief", "results"]) };
+function opStep46() {
+  const A = window.__op36;
+  if (!A || !A.menu) return false;
+  const b = document.getElementById("boot"), want = mode === "menu" && OP46.set.has(screen) && !vr.presenting && !(garage && (garage.shop || garage.insideId)) && !(b && b.style.opacity !== "0" && !A.go) && !!document.documentElement.dataset.op && $("#loadScr").hidden;
+  if (want !== OP46.on || want && OP46.k !== document.documentElement.dataset.op) {
+    OP46.on = want;
+    OP46.k = document.documentElement.dataset.op;
+    document.documentElement.classList.toggle("opon", want);
+    A.menu(want);
+  }
+  /* (a change of colours starts it again by itself) */
+  if (want && (OP46.t = (OP46.t || 0) + 1) % 6 === 0 && !A.up()) A.menu(true);
+  return want && A.up();
+}
+/* Ignition's loading screen: the needles are how far it's got */
+function lsDash46(k) {
+  if (document.documentElement.dataset.op !== "dash" || Math.abs(k - (W2.lsArtK ?? -1)) < 0.05) return;
+  const now = performance.now();
+  if (now - (W2.lsArtT || 0) < 260 && k < 1) return;
+  W2.lsArtT = now;
+  W2.lsArtK = k;
+  try {
+    window.__op36.art($("#lsArt"), k);
+  } catch {
+  }
 }
 var lsCover = () => !vr.presenting && !W2.lsOut && !$("#loadScr").hidden && !$("#loadScr").classList.contains("ls-out");
 function lsStep(dt) {
@@ -160736,6 +161402,15 @@ function lsPaint() {
     snow = SEASON.uSnow.value > 0.3 ? 1 : 0;
     localStorage.setItem("osm.lsSnow", String(snow));
   } catch {
+  }
+  try {
+    W2.lsArtK = -1;
+    if (window.__op36 && window.__op36.art && window.__op36.art(cv, 0.04)) {
+      cv.classList.add("in");
+      return;
+    }
+  } catch (e) {
+    console.warn("[overpass] loading picture", e);
   }
   try {
     window.__lsMs2 = window.__lsArt(cv, { hour: daynight ? daynight.hour : new Date().getHours(), seed: nameHash($("#lsName").textContent) % 1e5, snow });
@@ -177832,7 +178507,7 @@ function frame(now) {
     if (!W2.skyErr) console.warn("[overpass] sky", W2.skyErr = e);
   }
   PF.m("birds/hud/other");
-  if (lsCover() || sbCover9()) {
+  if (opStep46() || lsCover() || sbCover9()) {
     /* nothing to see behind the loading sign */
   } else if (post && look !== "off" && !renderer.xr.isPresenting) {
     try {
@@ -177855,6 +178530,7 @@ function frame(now) {
       post.sun.k += (kk - post.sun.k) * Math.min(1, dt * 3);
       post.sun.x = (_sunP.x + 1) / 2;
       post.sun.y = (_sunP.y + 1) / 2;
+      dofStep46(dt);
       post.render(scene, camera, look, S.quality === "low" && !W2.photo, dt);
     } catch (e) {
       console.error("[overpass] visual filter off:", e);
@@ -177886,6 +178562,33 @@ function frame(now) {
       if (W2.phPrevT % 3 === 0 || !phoneOS.camOk) phoneOS.preview(canvas4);
     }
   }
+}
+/* what the camera's focused on, and how hard: you, your car, or whatever you're aiming at. It pulls focus, it doesn't jump */
+var _df46 = new THREE76.Vector3();
+function dofStep46(dt) {
+  const D = post.dof, want = +S.dof || 0;
+  let f = 8, k = want, n = 1;
+  if (!want) {
+    D.k = 0;
+    return;
+  }
+  const to = (x, y, z) => _df46.set(x, y, z).distanceTo(camera.position);
+  if (W2.photo) f = W2.photo.foot && foot ? to(foot.x, (foot.y || 0) + 1.3, foot.z) : to(player.x, (player.y || 0) + 0.7, player.z);
+  else if (foot) {
+    const ads = foot.ads9 || 0;
+    if (fpOn()) f = 7 + 30 * ads, n = 0, k *= 0.8;
+    else f = to(foot.x, (foot.y || 0) + (foot.jy || 0) + 1.4, foot.z) + 26 * ads, n = 0.6;
+  } else if (player && player.mesh) {
+    f = to(player.x, (player.y || 0) + 0.7, player.z);
+    /* in the driving seat the dials and the road both have to be readable */
+    if (f < 2.2) f = 26, n = 0, k *= 0.7;
+    else n = 0.5;
+  }
+  f = Math.max(0.6, Math.min(80, f));
+  const e = W2.snapCam ? 1 : 1 - Math.exp(-dt * 5);
+  D.f = Math.exp(Math.log(D.f) + (Math.log(f) - Math.log(D.f)) * e);
+  D.n += (n - D.n) * e;
+  D.k += (k - D.k) * (1 - Math.exp(-dt * 6));
 }
 var post = null;
 try {
@@ -183537,6 +184240,11 @@ function hboxBootPlay(host, B, done) {
   }
   W2.bootWas = k;
   if (k === "video" && !B.vn) k = "emblem";
+  try {
+    hbx46(host, k, B);
+  } catch (e) {
+    console.warn("[overpass] hbox look", e);
+  }
   if (k === "classic") return null;
   let gfx = null, seen = false;
   const born = performance.now(), plain = () => {
@@ -183556,6 +184264,7 @@ function hboxBootPlay(host, B, done) {
     if (ex) ex.style.opacity = "";
     ov.style.pointerEvents = "none";
     if (vid) try {
+      hbxStill46(vid, host);
       vid.pause();
     } catch {
     }
@@ -183704,6 +184413,7 @@ function hboxBootMenu(scr, host) {
   };
   const esc = (t) => String(t).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
   function draw() {
+    if (B.k !== "shuffle") hbx46(host, B.k, B);
     const cols = HBOOT31[B.k].cols, top = box.scrollTop;
     box.innerHTML = `<h3>Boot animation</h3><div class="hx-bg">${Object.entries(HBOOT31).map(([k, q]) => {
       const c = q.cols && q.cols[B[k]];
@@ -183763,6 +184473,128 @@ var HBOOT_CSS = `#hboxUi .hx-set{position:absolute;inset:50px 0 104px 0;padding:
 #hboxUi .hx-say{min-height:1.3em;margin-top:10px;font-weight:700;color:#8fe3b0;font-size:.85rem}#hboxUi .hx-ft{color:#7f97b8;font-size:.7rem;line-height:1.4;display:block;max-width:640px}
 @media (max-width:560px){#hboxUi .hx-set{padding:6px 10px 14px 118px}#hboxUi .hx-bg{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#hboxUi .hx-pv{height:66px}}`;
 
+/* ---------- the Hbox's own menu goes with the intro it just played (01c): its colours, its backdrop, its lettering and the shape of its tiles. All of it's plain page
+   styling, so nothing's running behind it ---------- */
+function hbx46(host, k, B) {
+  const scr = host.querySelector(".hx-screen");
+  if (!scr) return;
+  const q = HBOOT31[k] || HBOOT31.classic, c = q.cols && q.cols[B[k]], V9 = { ink: "#e8f4ff", mut: "#a0d0ff", c: "#33ccff", b: "#3388ff", bg: "radial-gradient(ellipse at center,#0a1628,#02050a 70%)", card: "rgba(10,25,50,.72)", line: "rgba(60,150,255,.3)", on: "#00131f" };
+  if (k === "emblem") Object.assign(V9, { ink: "#f1f5f9", mut: "#9fb0c3", c: c[1], b: "#cbd5e1", bg: `radial-gradient(120% 90% at 78% 40%,${c[1]}26,transparent 60%),linear-gradient(160deg,#1a2230,#080b11 62%)`, card: "#141b27", line: c[1] + "59" });
+  if (k === "ceramic") {
+    const dk = /indigo|obsidian/.test(B[k]);
+    Object.assign(V9, { ink: dk ? "#f3f4ff" : "#3d3a36", mut: dk ? "#b9bdd8" : "#8b857b", c: c[1], b: c[2], bg: c[3], card: c[2], line: "transparent", on: "#fff", hi: dk ? "rgba(255,255,255,.12)" : "rgba(255,255,255,.95)", lo: dk ? "rgba(0,0,0,.5)" : "rgba(120,105,85,.34)" });
+  }
+  if (k === "hex") Object.assign(V9, { ink: "#f4f0ff", mut: "#a99fd6", c: "#45e6ff", b: "#ffb14a", bg: "radial-gradient(circle at 50% 42%,#2b1e5c,#0a0618 62%,#03020a)", card: "#151126", line: "#8b5cf6" });
+  if (k === "synth") Object.assign(V9, { ink: "#ffe9fb", mut: "#e39be0", c: "#ff2bd6", b: "#63d8ff", bg: "linear-gradient(#12042b 0,#3a0a52 44%,#ff5a8a 62%,#12042b 62.200%)", card: "rgba(18,4,43,.82)", line: "#ff2bd6" });
+  if (k === "pop") Object.assign(V9, { ink: "#0a0a0d", mut: "#3c3c44", c: c[1], b: c[2], bg: c[3], card: "#ffffff", line: "#0a0a0d", on: "#fff" });
+  if (k === "next") Object.assign(V9, { ink: "#f3fbf9", mut: "#93a8a4", c: c[1], b: c[2], bg: `radial-gradient(circle at 50% 40%,${c[1]}22,transparent 52%),#030507`, card: "rgba(10,15,19,.78)", line: c[1] + "66" });
+  const S9 = W2.hbStill;
+  if (k === "video") Object.assign(V9, S9 ? { ink: "#fff", mut: "#cfd3de", c: S9.a, b: S9.b, bg: "#08080c", card: "rgba(14,15,21,.74)", line: "rgba(255,255,255,.24)" } : {});
+  host.dataset.hx = k;
+  host.classList.toggle("hx-lt", k === "pop" || k === "ceramic" && !/indigo|obsidian/.test(B[k]));
+  for (const v in V9) scr.style.setProperty("--h-" + v, V9[v]);
+  let bd = scr.querySelector(".hx-bd");
+  if (!bd) bd = document.createElement("div"), bd.className = "hx-bd", scr.prepend(bd);
+  const key2 = k + (c ? B[k] : "") + (k === "video" && S9 ? "s" : "");
+  if (bd.dataset.k === key2) return;
+  bd.dataset.k = key2;
+  const hexG = (o) => `<svg width="100%" height="100%" aria-hidden="true"><defs><pattern id="hx46" width="56" height="97" patternUnits="userSpaceOnUse"><path d="M28 1l27 15.600v31.200L28 63.400 1 47.800V16.600zM28 63.400V97M1 47.800L-27 63.400M55 47.800l28 15.600" fill="none" stroke="${o}" stroke-width="1.200"/></pattern></defs><rect width="100%" height="100%" fill="url(#hx46)"/></svg>`;
+  bd.innerHTML = k === "emblem" ? q.pv.replace('width="70"', 'class="hx-em"') : k === "ceramic" ? [[6, 12, 120, 0], [84, 8, 150, 1], [90, 62, 110, 2], [3, 70, 90, 3], [66, 84, 70, 4]].map(([x, y, s, i]) => `<i style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${-i * 1.3}s;${i % 2 ? "background:var(--h-c)" : ""}"></i>`).join("") : k === "hex" ? hexG("#8b5cf655") + '<b class="hx-ring"></b>' : k === "synth" ? '<b class="hx-sun"></b><b class="hx-grid"></b>' : k === "pop" ? '<b class="hx-rays"></b><b class="hx-dots"></b>' : k === "next" ? '<b class="hx-warp"></b><b class="hx-orb"></b>' : k === "video" && S9 ? `<b class="hx-still" style="background-image:url(${S9.i})"></b>` : "";
+  const lg = scr.querySelector(".hx-logo"), sb = scr.querySelector(".hx-sub");
+  if (lg) lg.innerHTML = k === "synth" ? "H-BOX" : k === "classic" || k === "video" ? "H<span>box</span>" : "H<span>BOX</span>";
+  if (sb) sb.textContent = k === "classic" || k === "video" ? "Game System" : "Series Z";
+}
+/* your own clip's last picture, kept behind the menu, and two colours out of it */
+function hbxStill46(v, host) {
+  if (!v || v.readyState < 2 || !v.videoWidth) return;
+  const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+  c.width = 640;
+  c.height = Math.min(900, Math.round(640 * v.videoHeight / v.videoWidth));
+  g.drawImage(v, 0, 0, c.width, c.height);
+  const s = document.createElement("canvas"), q = s.getContext("2d", { willReadFrequently: true }), T3 = new THREE76.Color(), L = [], o = {};
+  s.width = s.height = 20;
+  q.drawImage(c, 0, 0, 20, 20);
+  const d = q.getImageData(0, 0, 20, 20).data;
+  let lit = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), m = mx - mn;
+    lit += mx;
+    L.push([m * (0.4 + mx / 255), m ? ((mx === d[i] ? (d[i + 1] - d[i + 2]) / m : mx === d[i + 1] ? 2 + (d[i + 2] - d[i]) / m : 4 + (d[i] - d[i + 1]) / m) * 60 + 360) % 360 : 0]);
+  }
+  /* (a clip that fades to black leaves nothing to go on) */
+  if (lit / 400 < 9) return;
+  L.sort((a, b) => b[0] - a[0]);
+  const h0 = L[0][0] > 14 ? L[0][1] : 205, far = L.slice(0, 200).find((e) => e[0] > 12 && Math.abs((e[1] - h0 + 540) % 360 - 180) > 45), h1 = far ? far[1] : (h0 + 150) % 360;
+  W2.hbStill = { i: c.toDataURL("image/jpeg", 0.75), a: `hsl(${h0 | 0},85%,64%)`, b: `hsl(${h1 | 0},80%,66%)` };
+  const bd = host.querySelector(".hx-bd");
+  if (bd) bd.dataset.k = "";
+  hbx46(host, "video", hbox.boot);
+}
+var HBX46_CSS = `
+#hboxUi .hx-bd{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}#hboxUi .hx-bd>*{position:absolute}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-screen{background:var(--h-bg);max-width:none;box-shadow:none}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-amb,#hboxUi[data-hx]:not([data-hx=classic]):not([data-hx=emblem]):not([data-hx=next]) .hx-parts,#hboxUi[data-hx=ceramic] .hx-scan,#hboxUi[data-hx=pop] .hx-scan,#hboxUi[data-hx=emblem] .hx-scan,#hboxUi[data-hx=video] .hx-scan{display:none}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-p{background:var(--h-c);box-shadow:0 0 8px var(--h-c)}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-status{color:var(--h-ink);background:none}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-logo{color:var(--h-ink);text-shadow:none}#hboxUi[data-hx]:not([data-hx=classic]) .hx-logo span{color:var(--h-c)}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-sub{color:var(--h-mut)}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-tile{border-color:var(--h-line)}#hboxUi[data-hx]:not([data-hx=classic]) .hx-title{color:var(--h-ink)}#hboxUi[data-hx]:not([data-hx=classic]) .hx-play{color:var(--h-c)}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-glow{display:none}#hboxUi[data-hx]:not([data-hx=classic]) .hx-icon{filter:none}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-tile:hover,#hboxUi[data-hx]:not([data-hx=classic]) .hx-tile:focus-visible{border-color:var(--h-c);box-shadow:0 0 0 3px var(--h-c)}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-dock{background:var(--h-card);border-color:var(--h-line)}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-di{color:var(--h-mut)}#hboxUi[data-hx]:not([data-hx=classic]) .hx-di.on{color:var(--h-ink)}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-dic{background:var(--h-line)}#hboxUi[data-hx]:not([data-hx=classic]) .hx-di.on .hx-dic{background:var(--h-c);color:var(--h-on,#00131f);box-shadow:none}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-empty{background:var(--h-card);border-color:var(--h-line);color:var(--h-ink)}#hboxUi[data-hx]:not([data-hx=classic]) .hx-empty b{color:inherit!important}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-set,#hboxUi[data-hx]:not([data-hx=classic]) .hx-set h3{color:var(--h-ink)}#hboxUi[data-hx]:not([data-hx=classic]) .hx-ft{color:var(--h-mut)}#hboxUi.hx-lt .hx-say{color:#1c7a45!important}#hboxUi.hx-lt .hx-b:not(.go){background:#2c3a5c}#hboxUi.hx-lt .hx-bg button{background:#16233f}
+#hboxUi[data-hx]:not([data-hx=classic]) .hx-bg button.on{border-color:var(--h-c);box-shadow:0 0 0 2px var(--h-c)}
+/* the emblem: cold steel with the corners cut off */
+#hboxUi .hx-em{right:-4%;top:50%;width:min(62vh,52vw);height:auto;transform:translateY(-54%);opacity:.2;--c:var(--h-c)}
+#hboxUi[data-hx=emblem] .hx-logo{font-weight:900;background:linear-gradient(#fff,#94a3b8 46%,#475569 52%,#e2e8f0);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+#hboxUi[data-hx=emblem] .hx-tile{border:0;border-radius:0;clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);background:linear-gradient(135deg,var(--h-c) 0 15px,transparent 15.500px),linear-gradient(0deg,var(--h-c) 0 3px,transparent 3px),linear-gradient(160deg,#3a4657,#151c28 60%)!important}
+#hboxUi[data-hx=emblem] .hx-tile:hover,#hboxUi[data-hx=emblem] .hx-tile:focus-visible{filter:brightness(1.35)}
+#hboxUi[data-hx=emblem] .hx-dock{border-radius:0;clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%)}#hboxUi[data-hx=emblem] .hx-dic{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+/* ceramic: soft blocks that look pressed out of clay */
+#hboxUi[data-hx=ceramic] .hx-bd i{border-radius:24%;background:var(--h-b);box-shadow:-8px -8px 18px var(--h-hi),12px 14px 30px var(--h-lo),inset 5px 5px 12px rgba(255,255,255,.22),inset -6px -8px 14px rgba(0,0,0,.08);animation:hxBob46 5.2s ease-in-out infinite}
+@keyframes hxBob46{50%{transform:translateY(-12px) rotate(5deg)}}
+#hboxUi[data-hx=ceramic] .hx-logo{font-weight:900;letter-spacing:.02em;text-shadow:-2px -2px 3px var(--h-hi),3px 4px 8px var(--h-lo)}
+#hboxUi[data-hx=ceramic] .hx-tile{border:0;border-radius:30px;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(0,0,0,.05)),var(--h-card)!important;box-shadow:-7px -7px 16px var(--h-hi),10px 12px 24px var(--h-lo),inset 3px 3px 8px rgba(255,255,255,.3),inset -4px -5px 10px rgba(0,0,0,.08)}
+#hboxUi[data-hx=ceramic] .hx-dock{border:0;border-radius:30px;box-shadow:-6px -6px 14px var(--h-hi),9px 11px 22px var(--h-lo)}#hboxUi[data-hx=ceramic] .hx-di span,#hboxUi[data-hx=ceramic] .hx-tile *{color:var(--h-ink)!important}#hboxUi[data-hx=ceramic] .hx-di{opacity:1}#hboxUi[data-hx=ceramic] .hx-dic{border-radius:10px;background:rgba(128,120,110,.2)}
+/* hexagon: everything's a cell */
+#hboxUi[data-hx=hex] .hx-bd svg{inset:0;animation:hxPls46 4s ease-in-out infinite}@keyframes hxPls46{50%{opacity:.45}}
+#hboxUi .hx-ring{left:50%;top:38%;width:min(74vh,70vw);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(#45e6ff,#8b5cf6,#ffb14a,#45e6ff);-webkit-mask:radial-gradient(closest-side,transparent 97%,#000 98%);mask:radial-gradient(closest-side,transparent 97%,#000 98%);opacity:.6}
+#hboxUi[data-hx=hex] .hx-logo{letter-spacing:.16em;text-shadow:-3px 0 0 #45e6ff88,3px 0 0 #ffb14a88,0 0 26px #8b5cf6}#hboxUi[data-hx=hex] .hx-logo span{color:inherit}
+#hboxUi[data-hx=hex] .hx-tile{border:0;border-radius:0;width:158px;height:182px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:radial-gradient(circle at 50% 38%,#3a2a7a,#151126 68%) padding-box,linear-gradient(135deg,#45e6ff,#8b5cf6 50%,#ffb14a)!important}
+#hboxUi[data-hx=hex] .hx-tile::before{content:'';position:absolute;inset:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%,50% 0,50% 3px,3px 26.200%,3px 73.800%,50% calc(100% - 3px),calc(100% - 3px) 73.800%,calc(100% - 3px) 26.200%,50% 3px);background:linear-gradient(135deg,#45e6ff,#8b5cf6 50%,#ffb14a)}
+#hboxUi[data-hx=hex] .hx-icon{top:34px;font-size:54px}#hboxUi[data-hx=hex] .hx-play{bottom:60px}#hboxUi[data-hx=hex] .hx-title{bottom:31px;left:26px;right:26px;font-size:.6rem}#hboxUi[data-hx=hex] .hx-tile:hover,#hboxUi[data-hx=hex] .hx-tile:focus-visible{filter:brightness(1.5)}
+#hboxUi[data-hx=hex] .hx-dic{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}#hboxUi[data-hx=hex] .hx-dock{border-width:1px;border-radius:14px}
+/* synthwave: the sun going down behind the grid, and the grid coming at you */
+#hboxUi .hx-sun{left:50%;top:62%;width:min(64vh,62vw);aspect-ratio:1;transform:translate(-50%,-74%);border-radius:50%;background:linear-gradient(#ffd940,#ff5a8a 52%,#ff1a8c);-webkit-mask:linear-gradient(#000 46%,transparent 46% 48%,#000 48% 55%,transparent 55% 58%,#000 58% 64%,transparent 64% 68%,#000 68%);mask:linear-gradient(#000 46%,transparent 46% 48%,#000 48% 55%,transparent 55% 58%,#000 58% 64%,transparent 64% 68%,#000 68%);box-shadow:0 0 80px #ff2bd6}
+#hboxUi .hx-grid{left:-50%;right:-50%;top:62%;height:90%;background:repeating-linear-gradient(90deg,#ff2bd6 0 2px,transparent 2px 70px),repeating-linear-gradient(#ff2bd6 0 2px,transparent 2px 70px),#12042b;transform-origin:50% 0;transform:perspective(300px) rotateX(64deg);animation:hxGrid46 1.6s linear infinite}@keyframes hxGrid46{to{background-position:0 0,0 70px,0 0}}
+#hboxUi[data-hx=synth] .hx-logo{font-style:italic;font-weight:900;letter-spacing:.01em;background:linear-gradient(#fff 10%,#63d8ff 42%,#2a1463 51%,#ff77c8 72%,#fff3b0 92%);-webkit-background-clip:text;background-clip:text;color:transparent!important;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 2px 0 #12042b) drop-shadow(0 0 10px #12042b)}
+#hboxUi[data-hx=synth] .hx-sub{display:inline-block;padding:3px 10px 3px 16px;background:#12042b;color:#63d8ff;border-radius:4px}
+#hboxUi[data-hx=synth] .hx-tile{border:2px solid #63d8ff;border-radius:6px;background:linear-gradient(#2a0a5c,#12042b)!important;box-shadow:0 0 14px #63d8ff,inset 0 0 18px #63d8ff44;transform-origin:50% 100%}#hboxUi[data-hx=synth] .hx-tile:nth-child(even){border-color:#ff2bd6;box-shadow:0 0 14px #ff2bd6,inset 0 0 18px #ff2bd644}
+#hboxUi[data-hx=synth] .hx-dock{border-radius:8px;box-shadow:0 0 14px #ff2bd6}
+/* daylight pop: a comic page */
+#hboxUi .hx-rays{left:50%;top:38%;width:240vmax;height:240vmax;transform:translate(-50%,-50%);background:repeating-conic-gradient(var(--h-c) 0 7deg,transparent 7deg 18deg);opacity:.13;animation:hxSpin46 90s linear infinite}@keyframes hxSpin46{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#hboxUi .hx-dots{inset:0;background:radial-gradient(circle,#0a0a0d 0 2.200px,transparent 2.600px) 0 0/13px 13px;-webkit-mask:linear-gradient(200deg,#000,transparent 42%);mask:linear-gradient(200deg,#000,transparent 42%);opacity:.5}
+#hboxUi[data-hx=pop] .hx-logoBox{transform:translate(-50%,-50%) rotate(-3deg)}#hboxUi[data-hx=pop] .hx-logo{font:900 clamp(3rem,7.500vw,6rem)/1 OvI,'Rubik Mono One','Arial Black',Impact,sans-serif;letter-spacing:0;padding:.08em .22em;background:#fff;border:5px solid #0a0a0d;border-radius:18px;box-shadow:7px 7px 0 var(--h-c),13px 13px 0 #0a0a0d}
+#hboxUi[data-hx=pop] .hx-sub{display:inline-block;margin-top:22px;padding:4px 14px 4px 18px;background:var(--h-b);border:3px solid #0a0a0d;border-radius:99px;font-weight:900;letter-spacing:.2em;color:#0a0a0d}
+#hboxUi[data-hx=pop] .hx-tile{border:4px solid #0a0a0d;border-radius:16px;background:radial-gradient(circle,rgba(0,0,0,.14) 0 2px,transparent 2.400px) 0 0/10px 10px,var(--h-b)!important;box-shadow:6px 7px 0 #0a0a0d;rotate:-2deg}#hboxUi[data-hx=pop] .hx-tile:nth-child(even){rotate:2deg;background:radial-gradient(circle,rgba(0,0,0,.16) 0 2px,transparent 2.400px) 0 0/10px 10px,var(--h-c)!important}
+#hboxUi[data-hx=pop] .hx-title{font-weight:900;background:#fff;border:2px solid #0a0a0d;border-radius:7px;padding:3px 4px}#hboxUi[data-hx=pop] .hx-play{background:#0a0a0d;color:#fff;padding:3px 9px;border-radius:99px;font-weight:900;bottom:52px;white-space:nowrap}#hboxUi[data-hx=pop] .hx-icon{top:20px}
+#hboxUi[data-hx=pop] .hx-dock{border:4px solid #0a0a0d;border-radius:20px;box-shadow:5px 6px 0 #0a0a0d}#hboxUi[data-hx=pop] .hx-dic{border:2px solid #0a0a0d}#hboxUi[data-hx=pop] .hx-di:not(.on) .hx-dic{background:#fff!important;color:#0a0a0d}#hboxUi[data-hx=pop] .hx-di{font-weight:800}#hboxUi[data-hx=pop] .hx-empty{border:4px solid #0a0a0d;box-shadow:6px 7px 0 #0a0a0d}
+/* next-gen: streaks of light and a ring that won't sit still */
+#hboxUi .hx-warp{left:50%;top:40%;width:200vmax;height:200vmax;transform:translate(-50%,-50%);background:repeating-conic-gradient(var(--h-c) 0 .25deg,transparent .25deg 5deg,var(--h-b) 5deg 5.150deg,transparent 5.150deg 11.300deg);-webkit-mask:radial-gradient(closest-side,transparent 20%,#000 60%);mask:radial-gradient(closest-side,transparent 20%,#000 60%);opacity:.34;animation:hxSpin46 160s linear infinite}
+#hboxUi .hx-orb{left:50%;top:38%;width:min(56vh,60vw);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(var(--h-c),transparent 30%,var(--h-b) 52%,transparent 80%,var(--h-c));-webkit-mask:radial-gradient(closest-side,transparent 95%,#000 96.500%);mask:radial-gradient(closest-side,transparent 95%,#000 96.500%);filter:drop-shadow(0 0 12px var(--h-c));animation:hxSpin46 9s linear infinite}
+#hboxUi[data-hx=next] .hx-logo{font-weight:900;font-style:italic;letter-spacing:.04em;text-shadow:0 0 30px var(--h-c)}
+#hboxUi[data-hx=next] .hx-tile{border:1.500px solid transparent;border-radius:18px;background:linear-gradient(#0c1216,#05080a) padding-box,linear-gradient(140deg,var(--h-c),transparent 45%,var(--h-b)) border-box!important;box-shadow:0 0 26px -8px var(--h-c)}
+/* your own clip */
+#hboxUi .hx-still{inset:-30px;background-size:cover;background-position:center;filter:blur(7px) brightness(.62)}
+#hboxUi[data-hx=video] .hx-tile{background:var(--h-card)!important;border:1.500px solid var(--h-line)}#hboxUi[data-hx=video] .hx-logo{text-shadow:0 0 24px var(--h-c)}
+@media (max-height:520px){#hboxUi[data-hx=hex] .hx-tile{width:128px;height:148px}#hboxUi[data-hx=hex] .hx-icon{top:24px;font-size:42px}#hboxUi[data-hx=hex] .hx-title{bottom:24px}#hboxUi[data-hx=hex] .hx-play{bottom:48px}#hboxUi[data-hx=pop] .hx-logo{font-size:2.300rem}#hboxUi[data-hx=pop] .hx-sub{margin-top:14px;font-size:.7rem}}
+@media (prefers-reduced-motion:reduce){#hboxUi .hx-bd *{animation:none!important}}
+
+@media (max-width:600px) and (orientation:portrait){#hboxUi .hx-logoBox{top:21%}#hboxUi .hx-tiles{padding:0 14px;gap:14px;bottom:132px;max-height:44%;overflow-y:auto;scrollbar-width:none;padding-top:16px;padding-bottom:16px;align-content:flex-end}}
+`;
 var HBOX_KEY = "osm.hbox.v1";
 var hbox = (() => {
   try {
@@ -184005,7 +184837,7 @@ function hboxOpen(noBoot) {
 #hboxUi.hx-skip *{animation-delay:0s!important;animation-duration:.01s!important}
 @media (max-height:520px){#hboxUi .hx-logoBox{top:24%}#hboxUi .hx-logo{font-size:3rem}#hboxUi .hx-tiles{bottom:86px}#hboxUi .hx-tile{width:112px;height:150px}#hboxUi .hx-icon{top:18px;font-size:48px}#hboxUi .hx-dock{bottom:12px;padding:8px 26px;gap:22px}}`;
   const st = document.createElement("style");
-  st.textContent = css + HBOOT_CSS;
+  st.textContent = css + HBOOT_CSS + HBX46_CSS;
   const scr = document.createElement("div");
   scr.className = "hx-screen";
   const esc = (t) => String(t).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
@@ -184085,6 +184917,7 @@ function hboxOpen(noBoot) {
   document.body.appendChild(el);
   /* whichever boot animation you've picked plays over the top, and the dashboard's there when it clears */
   try {
+    if (noBoot === true) hbx46(el, hbox.boot.k === "shuffle" ? W2.bootWas || "classic" : hbox.boot.k, hbox.boot);
     if (noBoot === true || hboxBootPlay(el, hbox.boot)) el.classList.add("hx-skip");
   } catch (e) {
     console.warn("[overpass] hbox boot", e);
