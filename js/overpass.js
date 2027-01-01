@@ -32927,7 +32927,7 @@ void main() {
   float w = max(0.006, d * 0.0013);
   p += side * aC.x * w;
   vA = (1.0 - smoothstep(0.6, 1.0, r)) * smoothstep(0.5, 1.8, d) * (0.006 / w * 0.4 + 0.6);
-  if (uInside > 0.5 && length(rel.xz) < 2.0 && rel.y < 1.2) vA = 0.0;   // nothing falling through the roof in the cockpit
+  if (uInside > 0.5 && length(rel.xz) < max(2.0, uInside) && (rel.y < 1.2 || uInside > 1.5)) vA = 0.0;   // nothing falling through the roof in the cockpit
   // lit up as it falls through your headlights
   vec3 l = p - uLp; float ld = length(l); vL = uLk * smoothstep(0.78, 0.97, dot(l / max(ld, 0.1), uLd)) / (1.0 + ld * ld * 0.006);
   vC = aC;
@@ -32982,7 +32982,7 @@ void main() {
   p.x += sin(uTime * 1.3 + aSeed.w * 40.0) * 0.6; p.z += cos(uTime * 1.1 + aSeed.x * 40.0) * 0.6;   // flakes flutter
   vec3 rel = mod(p - uCenter + 0.5 * uBox, uBox) - 0.5 * uBox;
   vA = (1.0 - smoothstep(0.55, 1.0, length(rel.xz) / (0.5 * uBox.x))) * step(aSeed.w, uAmount);
-  if (uInside > 0.5 && length(rel.xz) < 2.0 && rel.y < 1.2) vA = 0.0;
+  if (uInside > 0.5 && length(rel.xz) < max(2.0, uInside) && (rel.y < 1.2 || uInside > 1.5)) vA = 0.0;
   vec4 mv = viewMatrix * vec4(uCenter + rel, 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = uSize * (0.6 + 0.8 * aSeed.y) * projectionMatrix[1][1] * 300.0 / max(0.5, -mv.z);
@@ -33190,7 +33190,7 @@ void main() {
           U3.uTime.value = this.t;
           U3.uCenter.value.copy(cam);
           U3.uWind.value.copy(this.wind);
-          U3.uInside.value = inside ? 1 : 0;
+          U3.uInside.value = this.dry42 > 1 ? this.dry42 : inside ? 1 : 0;
         }
         if (this.rain.visible) {
           const nr = Math.max(60, Math.round(this.rainN * Math.min(1, cur.rain * 1.1) * (this.lowQ ? 0.42 : 1))), fall = 13 + 4 * cur.rain, c0 = this.camP || (this.camP = cam.clone()), cv = rU.uCam.value, bx2 = rU.uBox.value;
@@ -68648,6 +68648,9 @@ function wallUV(g, scale) {
     uv[i * 2] = (p.getX(i) + p.getZ(i)) / scale;
     uv[i * 2 + 1] = p.getY(i) / scale;
   }
+  /* undersides: laid flat, or the picture smears into streaks */
+  const U9 = g.userData.under42;
+  if (U9) for (let q = 0; q < U9.length; q += 3) for (let i = U9[q]; i < U9[q] + 6; i++) uv[i * 2] = p.getX(i) / scale, uv[i * 2 + 1] = p.getZ(i) / scale;
   g.setAttribute("uv", new THREE20.BufferAttribute(uv, 2));
   return g;
 }
@@ -82173,6 +82176,8 @@ var World = class {
         if (roof > h) h = roof;
       } else if (tn && (!tn.covered || curY != null && curY < tn.floor + tn.H - 0.3)) {
         if (curY != null && !tn.covered) {
+          const r42 = this.rdecks && this.rdecks.length ? this.railTop42(x, z, curY) : null;
+          if (r42 != null) return r42;
           const rt = this.roadTop(x, z, curY);
           if (rt != null && rt - tn.floor > 0.3 && curY - tn.floor > Math.min(2.5, (rt - tn.floor) * 0.5)) return rt;
           if (curY > tn.floor + 2.5 && this.surfaceRoadAt(x, z)) return h;
@@ -82506,6 +82511,9 @@ var World = class {
     this.tunNodes.clear();
     this.tunMid.clear();
     this.openPts.clear();
+    this.rdecks = [];
+    this.srail = null;
+    this.srailIds = null;
     this.bedPts.clear();
     this.cuts = [];
     this._tunPrune = [];
@@ -82708,6 +82716,7 @@ var World = class {
     if (this.rents) this.rents = this.rents.filter((q) => q.tile !== t2.key);
     if (this.landmarksHere) this.landmarksHere = this.landmarksHere.filter((q) => q.tile !== t2.key);
     this.tunnels = this.tunnels.filter((q) => q.tile !== t2.key);
+    if (this.rdecks) this.rdecks = this.rdecks.filter((q) => q.tile !== t2.key);
     this.deadEnds = this.deadEnds.filter((q) => q.tile !== t2.key);
     for (const [k, c] of this.tunCaps) if (c.tile === t2.key) this.tunCaps.delete(k);
     this.cuts = this.cuts.filter((q) => q.tile !== t2.key);
@@ -83341,8 +83350,8 @@ var World = class {
         const under = (LR && LR.under || []).map((u) => ({ s: u.s - c0, half: u.half })).filter((u) => u.s > -u.half && u.s < sc2[sc2.length - 1] + u.half);
         this.buildTunnel(t2, sd, sc2, { kind: "road", w: wT, H: 5.6, depth: LV.DIG, ramp: 1, joinA: false, joinB: false, id: wy.id, name, type, hs: sh, open: true, under });
         if(soil13)o.shoulderGeos.push(soilRibbon13(sd,w2,y,soil13,Hi,false));
-        else o.roadGeos.push(planarUV(ribbon(sd, w2, y, col3, Hi, false, o.mk, ss), 9));
-        o.roadGeos.push(planarUV(ribbon(sd, wT - 0.1, y - 0.04, "#77726a", Hi, false, null, null, false), 9));
+        else o.roadGeos.push(planarUV(ribbon(sd, w2, y, col3, Hi, true, o.mk, ss), 9));
+        o.roadGeos.push(planarUV(ribbon(sd, wT - 0.1, y - 0.04, "#77726a", Hi, true, null, null, false), 9));
       } else if (r.k === "b" || r.k === "k") {
         if(soil13)o.shoulderGeos.push(soilRibbon13(sd,w2,y,soil13,Hi,true));
         else (soft ? o.pathGeos : o.roadGeos).push(planarUV(ribbon(sd, w2, y, col3, Hi, true, o.mk, ss), soft ? 4 : 9));
@@ -84655,8 +84664,8 @@ var World = class {
               if (s1 - s0 < 2) continue;
               const [sd, sh] = spanOf(dp, fl, cum, s0, s1);
               if (sd.length < 2) continue;
-              roadGeos.push(planarUV(ribbon(sd, w2, y, roadTint(ROAD_C[type] || "#55545c", false), (x, z, i) => sh[i], false, mkOf(wy, type, w2), mkCum(sd, s0)), 9));
-              roadGeos.push(planarUV(ribbon(sd, wT - 0.1, y - 0.04, "#77726a", (x, z, i) => sh[i], false, null, null, false), 9));
+              roadGeos.push(planarUV(ribbon(sd, w2, y, roadTint(ROAD_C[type] || "#55545c", false), (x, z, i) => sh[i], true, mkOf(wy, type, w2), mkCum(sd, s0), T3.sB - T3.sA < 8 ? true : s0 > 0 ? 2 : 1), 9));
+              roadGeos.push(planarUV(ribbon(sd, wT - 0.1, y - 0.04, "#77726a", (x, z, i) => sh[i], true, null, null, false), 9));
             }
           } catch (e) {
             console.warn("[overpass] road tunnel", wy.id, e);
@@ -85673,7 +85682,7 @@ var World = class {
   }
   treeBlocked(x, z) {
     if (this.onRoad(x, z, 2.2) || this.onLot(x, z) || this.water.inside(x, z) || this.nearTrack(x, z, 1.8)) return true;
-    for (const s of this.nearbySegs(x, z)) if (s.walk && !s.tunnel && segDist(x, z, s) < (s.hw || 1) + 0.9) return true;
+    for (const s of this.nearbySegs(x, z)) if ((s.walk && !s.tunnel || s.bridge) && segDist(x, z, s) < (s.hw || 1) + (s.bridge && !s.walk ? 3.6 : 0.9)) return true;
     const ck = cellKey(Math.floor(x / CELL2), Math.floor(z / CELL2));
     for (const list of [this.bldCells.get(ck), this.extraCells.get(ck)]) if (list) for (const b of list) {
       if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
@@ -90098,7 +90107,8 @@ var World = class {
         const e = dp[dp.length - 1], w2 = kind === "road" ? ROAD_W[tg.highway] * (tg.lanes ? Math.min(1.6, Math.max(0.8, +tg.lanes / 2)) : 1) + 2.3 : 5.8;
         T3 = { id: wy.id, kind, dp, cum, L: cum[cum.length - 1], w: w2, H: kind === "road" ? 5 : 6.2, depth: kind === "road" ? 7 : 8, ramp: kind === "road" ? 62 : 70, k: [kind + trackKey(dp[0][0], dp[0][1]), kind + trackKey(e[0], e[1])], mouth: [false, false], under: [], tile: null, plan: null, sig: "" };
         W2.set(wy.id, T3);
-        T3.mk = pts.slice(1, -1).map((q) => kind + trackKey(q[0], q[1]));
+        T3.mp = pts.slice(1, -1);
+        T3.mk = T3.mp.map((q) => kind + trackKey(q[0], q[1]));
         for (const k of T3.mk) (this.tunMid.get(k) || this.tunMid.set(k, /* @__PURE__ */ new Set()).get(k)).add(T3.id);
         for (const k of T3.k) {
           let s = N.get(k);
@@ -90147,23 +90157,79 @@ var World = class {
       if (id === T3.id || !O || O.busy) continue;
       T3.busy = true;
       try {
-        const P = O.plan || this.tunPlan(O);
+        const hs = this.tunBase42(O);
         let b = 0, bd = 1e9;
         O.dp.forEach((q, i) => {
           const d = hyp2(q[0] - p[0], q[1] - p[1]);
           if (d < bd) bd = d, b = i;
         });
-        return P.hs[b];
+        return hs[b];
       } finally {
         T3.busy = false;
       }
     }
     return null;
   }
-  // the floor all along it, and from where to where it has a roof
-  tunPlan(T3) {
-    const { dp, cum, L, H: H3, depth, w: w2 } = T3, n = dp.length, E = (x, z) => this.elev.at(x, z), [mA, mB] = T3.mouth, ramp = Math.min(T3.ramp, L * (mA && mB ? 0.5 : 0.95));
-    const ea = E(dp[0][0], dp[0][1]), eb = E(dp[n - 1][0], dp[n - 1][1]), ha = mA ? ea : ea - depth, hb = mB ? eb : eb - depth, hs = dp.map((p, i) => {
+  // ---------- how deep a tunnel runs (31o) ----------
+  // Worked out together with whatever it meets: tubes that fork or join share one floor for as long as they overlap, and a tunnel stays down,
+  // with a roof on, until it's past any railway on the ground above it
+  // railways on the ground near here: [x, z, tx, tz]
+  railNote42(ways) {
+    const K3 = /^(rail|light_rail|tram|narrow_gauge|subway|monorail|preserved)$/, M2 = this.srail || (this.srail = /* @__PURE__ */ new Map()), S2 = this.srailIds || (this.srailIds = /* @__PURE__ */ new Set());
+    let any = false;
+    for (const wy of ways) {
+      const tg = wy.tags;
+      if (!tg || !tg.railway || tg.highway || !K3.test(tg.railway) || !wy.geom || wy.geom.length < 2 || S2.has(wy.id) || this.tunWay(tg, "rail")) continue;
+      S2.add(wy.id);
+      any = true;
+      const P = densify2(wy.geom.map(([la, lo]) => this.proj(la, lo)), 3);
+      for (let i = 0; i < P.length; i++) {
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = hyp2(b[0] - a[0], b[1] - a[1]) || 1, k = Math.floor(P[i][0] / 16) + "," + Math.floor(P[i][1] / 16);
+        (M2.get(k) || M2.set(k, []).get(k)).push([P[i][0], P[i][1], (b[0] - a[0]) / l, (b[1] - a[1]) / l]);
+      }
+    }
+    return any;
+  }
+  // does a track cross over here? (tx, tz: the way this runs; one going the same way as it doesn't count)
+  railOver42(x, z, tx2, tz, r) {
+    if (!this.srail || !this.srail.size) return false;
+    for (let i = Math.floor((x - r) / 16); i <= Math.floor((x + r) / 16); i++) for (let j = Math.floor((z - r) / 16); j <= Math.floor((z + r) / 16); j++) for (const q of this.srail.get(i + "," + j) || []) {
+      if (hyp2(q[0] - x, q[1] - z) < r && Math.abs(q[2] * tx2 + q[3] * tz) < 0.85) return true;
+    }
+    return false;
+  }
+  tunTan42(T3, i) {
+    const a = T3.dp[Math.max(0, i - 1)], b = T3.dp[Math.min(T3.dp.length - 1, i + 1)], l = hyp2(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  }
+  // which points of it have a track over them
+  tunMarks42(T3) {
+    return T3.dp.map((p, i) => {
+      const [tx2, tz] = this.tunTan42(T3, i);
+      return this.railOver42(p[0], p[1], tx2, tz, T3.w / 2 + 2.6);
+    });
+  }
+  // the steepest it may climb to daylight, and the lowest that lets it be at each point
+  tunLim42(T3) {
+    const { dp, cum, L, mouth: [mA, mB] } = T3, n = dp.length, sl = Math.max(0.19, Math.min(0.27, (T3.H + 0.95) / (L * (mA && mB ? 0.45 : 0.92)))), ea = this.elev.at(dp[0][0], dp[0][1]), eb = this.elev.at(dp[n - 1][0], dp[n - 1][1]);
+    return { sl, at: cum.map((s) => Math.max(mA ? ea - sl * s : -1e9, mB ? eb - sl * (L - s) : -1e9)) };
+  }
+  // its floor as it would be all by itself
+  tunBase42(T3) {
+    const { dp, cum, L, depth } = T3, n = dp.length, E = (x, z) => this.elev.at(x, z), [mA, mB] = T3.mouth, ramp = Math.min(T3.ramp, L * (mA && mB ? 0.5 : 0.95)), lim = this.tunLim42(T3);
+    /* at a join it's no deeper than the shortest way up from there allows */
+    const end = (e) => {
+      const p = dp[e ? n - 1 : 0];
+      let d = depth;
+      for (const id of this.tunNodes.get(T3.k[e]) || []) {
+        const O = this.tunWays.get(id);
+        if (!O) continue;
+        const o = O.k[0] === T3.k[e] ? 1 : 0;
+        if (O.mouth[o]) d = Math.min(d, this.tunLim42(O).sl * O.L);
+      }
+      return E(p[0], p[1]) - d;
+    };
+    const ea = E(dp[0][0], dp[0][1]), eb = E(dp[n - 1][0], dp[n - 1][1]), ha = mA ? ea : end(0), hb = mB ? eb : end(1), hs = dp.map((p, i) => {
       const lin = ha + (hb - ha) * cum[i] / L, e = Math.min(mA ? cum[i] : 1e9, mB ? L - cum[i] : 1e9), r = e >= ramp ? 1 : (1 - Math.cos(Math.PI * e / ramp)) / 2;
       return Math.min(lin, E(p[0], p[1]) - depth * r);
     });
@@ -90178,6 +90244,67 @@ var World = class {
         hs[i] = Math.max(j - d, Math.min(j + d, hs[i]));
       }
     }
+    /* down far enough under the tracks */
+    this.tunMarks42(T3).forEach((m, i) => {
+      if (m) hs[i] = Math.max(lim.at[i], Math.min(hs[i], E(dp[i][0], dp[i][1]) - T3.H - 0.95));
+    });
+    return hs;
+  }
+  // the tunnels it meets, and where along it: [{ O, i }]
+  tunMeets42(T3) {
+    const out = [], seen = /* @__PURE__ */ new Set();
+    const at = (k, x, z) => {
+      for (const set of [this.tunNodes.get(k), this.tunMid.get(k)]) for (const id of set || []) {
+        const O = this.tunWays.get(id);
+        if (!O || id === T3.id || O.kind !== T3.kind || seen.has(id + k)) continue;
+        seen.add(id + k);
+        let b = 0, bd = 1e9;
+        T3.dp.forEach((q, i) => {
+          const d = x == null ? Math.abs(i - (k === T3.k[0] ? 0 : T3.dp.length - 1)) : hyp2(q[0] - x, q[1] - z);
+          if (d < bd) bd = d, b = i;
+        });
+        out.push({ O, i: b });
+      }
+    };
+    for (const k of T3.k) at(k);
+    (T3.mk || []).forEach((k, q) => T3.mp && at(k, T3.mp[q][0], T3.mp[q][1]));
+    return out;
+  }
+  // everything its shape depends on, in a few words: when that changes it's built again
+  tunSig42(T3) {
+    const m = (q) => this.tunMarks42(q).reduce((a, v, i) => v ? a + i + 1 : a, 0);
+    return [T3.mouth.join(), this.tunLong(T3), m(T3), ...this.tunMeets42(T3).map((q) => q.O.id + ":" + q.O.mouth.join() + m(q.O)).sort()].join("|");
+  }
+  // the floor all along it, and from where to where it has a roof
+  tunPlan(T3) {
+    const { dp, cum, L, H: H3, w: w2 } = T3, n = dp.length, E = (x, z) => this.elev.at(x, z), [mA, mB] = T3.mouth, lim = this.tunLim42(T3), hs = this.tunBase42(T3);
+    /* where two run side by side away from a join they keep the same floor until they're clear of each other */
+    const own = hs.slice(), same = new Uint8Array(n);
+    for (const { O, i: i0 } of this.tunMeets42(T3)) {
+      const ho = this.tunBase42(O), lo = this.tunLim42(O).at, near = (w2 + O.w) / 2 + 0.5;
+      const look = (i) => {
+        const p = dp[i];
+        let bd = 1e9, h = 0, l2 = 0;
+        for (let q = 0; q < O.dp.length - 1; q++) {
+          const a = O.dp[q], b = O.dp[q + 1], ex = b[0] - a[0], ez = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / (ex * ex + ez * ez || 1))), d = hyp2(a[0] + ex * k - p[0], a[1] + ez * k - p[1]);
+          if (d < bd) bd = d, h = ho[q] + (ho[q + 1] - ho[q]) * k, l2 = lo[q] + (lo[q + 1] - lo[q]) * k;
+        }
+        if (bd > near) return false;
+        hs[i] = Math.max(Math.min(hs[i], Math.max(Math.min(own[i], h), lim.at[i], l2)), lim.at[i]);
+        same[i] = 1;
+        return true;
+      };
+      look(i0);
+      for (let i = i0 + 1; i < n && cum[i] - cum[i0] < 90 && look(i); i++) ;
+      for (let i = i0 - 1; i >= 0 && cum[i0] - cum[i] < 90 && look(i); i--) ;
+    }
+    /* and no climb's too steep */
+    const g = Math.max(0.2, lim.sl) + 0.015;
+    for (let i = 1; i < n; i++) hs[i] = Math.min(hs[i], hs[i - 1] + g * (cum[i] - cum[i - 1]));
+    for (let i = n - 2; i >= 0; i--) hs[i] = Math.min(hs[i], hs[i + 1] + g * (cum[i + 1] - cum[i]));
+    for (let it = 0; it < 4; it++) for (let i = 1; i < n - 1; i++) if (!same[i]) hs[i] = Math.max(lim.at[i], Math.min(hs[i], (hs[i - 1] + hs[i] * 2 + hs[i + 1]) / 4));
+    if (mA) hs[0] = E(dp[0][0], dp[0][1]);
+    if (mB) hs[n - 1] = E(dp[n - 1][0], dp[n - 1][1]);
     const deep = (i) => {
       const a = dp[Math.max(0, i - 1)], b = dp[Math.min(n - 1, i + 1)], l = hyp2(b[0] - a[0], b[1] - a[1]) || 1, q = w2 / 2 + 0.6, nx = -(b[1] - a[1]) / l * q, nz = (b[0] - a[0]) / l * q, p = dp[i];
       return Math.min(E(p[0], p[1]), E(p[0] + nx, p[1] + nz), E(p[0] - nx, p[1] - nz)) - hs[i] >= H3 + 0.7;
@@ -90187,11 +90314,128 @@ var World = class {
     if (mB) while (b > 0 && !deep(b)) b--;
     return T3.plan = { hs, sA: mA ? cum[a] : 0, sB: mB ? cum[b] : L };
   }
+  // where a track on the ground has to be carried across an open cutting: a slab under it that holds you up. Returns its sides to draw
+  trackDeck42(t2, dp, hs) {
+    const out = [], n = dp.length, open = dp.map((p) => this.openAt(p[0], p[1], 2.2));
+    for (let i = 0; i < n; i++) {
+      if (!open[i]) continue;
+      let j = i;
+      while (j + 1 < n && open[j + 1]) j++;
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, j + 1), P = dp.slice(a, b + 1), Y3 = hs.slice(a, b + 1);
+      if (P.length > 1) {
+        out.push(wallUV(bridgeSides(P, 5.6, Y3, 0.06, () => true, 0.55), 4));
+        for (let q = 0; q < P.length - 1; q++) {
+          const u = P[q], v = P[q + 1], l = hyp2(v[0] - u[0], v[1] - u[1]) || 1;
+          (this.rdecks = this.rdecks || []).push({ x: (u[0] + v[0]) / 2, z: (u[1] + v[1]) / 2, ux: (v[0] - u[0]) / l, uz: (v[1] - u[1]) / l, hl: l / 2 + 0.2, hw: 2.9, y0: Y3[q] + 0.1, y1: Y3[q + 1] + 0.1, tile: t2.key });
+        }
+      }
+      i = j;
+    }
+    return out;
+  }
+  // a track that was already laid (it may belong to a square further off) when a cutting opened under it: it's held up straight away, and its
+  // square is drawn again with the slab under it
+  trackRedo42(T3, own2) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [x, z] of T3.dp) x0 = Math.min(x0, x), x1 = Math.max(x1, x), z0 = Math.min(z0, z), z1 = Math.max(z1, z);
+    for (const L of this.trackLines.values()) {
+      if (L.tunnel || L.bridge || L.street || L.tile === own2) continue;
+      if (!L.pts.some((p) => p[0] > x0 - 12 && p[0] < x1 + 12 && p[2] > z0 - 12 && p[2] < z1 + 12 && this.openAt(p[0], p[2], 2.2))) continue;
+      const t2 = this.tiles.get(L.tile), n = (this.rdecks || []).length;
+      if (!t2) continue;
+      this.trackDeck42(t2, L.pts.map((p) => [p[0], p[2]]), L.pts.map((p) => p[1] - 0.42));
+      if (this.rdecks.length > n) (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(L.tile);
+    }
+  }
+  // the top of a track's slab at (x, z) for something at height curY, or null. over: the underside of one above curY instead
+  railTop42(x, z, curY, over = false) {
+    let best = null;
+    for (const D of this.rdecks || []) {
+      const dx = x - D.x, dz = z - D.z;
+      if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue;
+      const a = dx * D.ux + dz * D.uz;
+      if (Math.abs(a) > D.hl || Math.abs(dz * D.ux - dx * D.uz) > D.hw) continue;
+      const y = D.y0 + (D.y1 - D.y0) * (a / D.hl + 1) / 2;
+      if (over ? y > curY + 1.5 && (best == null || y < best) : y <= curY + 1.6 && y >= curY - 2.6 && (best == null || y > best)) best = y;
+    }
+    return best;
+  }
+  // the lowest thing carried over (x, z) above height y: a road on a bridge or a track's slab. { y, in } (in: how far in from its edge), or null
+  deckOver42(x, z, y) {
+    let best = null;
+    for (const s of this.nearbySegs(x, z)) {
+      if (!s.bridge) continue;
+      const ex = s.x1 - s.x0, ez = s.z1 - s.z0, l2 = ex * ex + ez * ez || 1, k = Math.max(0, Math.min(1, ((x - s.x0) * ex + (z - s.z0) * ez) / l2)), d = hyp2(x - s.x0 - ex * k, z - s.z0 - ez * k);
+      if (d > s.hw + 0.2) continue;
+      const by = s.y0 + (s.y1 - s.y0) * k;
+      if (by > y + 1.5 && (!best || by < best.y)) best = { y: by, in: s.hw - d };
+    }
+    const r = this.railTop42(x, z, y, true);
+    if (r != null && (!best || r < best.y)) best = { y: r + 0.65, in: 1.5 };
+    return best;
+  }
+  // how much dry space there is round (x, y, z): 0 out in the open, metres when there's a roof or a bridge over it
+  dry42(x, y, z) {
+    const a = this.tunnels.length ? this.tunnelAt(x, z, 0.3) : null;
+    if (a && a.covered && y < a.floor + a.H + 0.3) {
+      const T3 = a.tun;
+      return Math.max(2, Math.min(T3.sA > 0.5 ? a.s - T3.sA : 99, T3.sB < T3.L - 0.5 ? T3.sB - a.s : 99));
+    }
+    const d = this.deckOver42(x, z, y - 0.8);
+    return d ? Math.max(2, d.in) : 0;
+  }
+  // a camera following something at (rx, ry, rz) down in a tunnel or its cut: it follows along inside, round the bends and from one tunnel
+  // into the next, between the walls and under the roof (or under whatever's carried over the cutting)
+  tunnelCam(rx, ry, rz, cam) {
+    const a = this.tunnelAt(rx, rz, 0.6);
+    if (!a || ry > a.floor + a.H - 0.2 || !a.covered && ry - a.floor > 1.5) return false;
+    const dx = cam.x - rx, dz = cam.z - rz, n = Math.max(1, Math.ceil(hyp2(dx, dz) / 0.5));
+    let b = a, x = rx, z = rz;
+    for (let i = 1; i <= n; i++) {
+      const u = x + dx / n, v = z + dz / n, q = this.tunnelAt(u, v, 2.5);
+      if (!q || Math.abs(q.floor - b.floor) > 1.3) {
+        /* out of the top of the cutting: on the street there's nothing to keep it in */
+        if (!b.covered && this.elev.at(x, z) - b.floor < 1.6) {
+          cam.y = Math.max(cam.y, this.heightAt(cam.x, cam.z) + 1.6);
+          return true;
+        }
+        break;
+      }
+      b = q;
+      x = u;
+      z = v;
+      const lim = b.w / 2 - 0.55;
+      if (Math.abs(b.d) > lim) {
+        const k = Math.sign(b.d) * lim - b.d;
+        x += b.nx * k;
+        z += b.nz * k;
+      }
+    }
+    cam.x = x;
+    cam.z = z;
+    cam.y = Math.max(cam.y, b.floor + 0.7);
+    if (b.covered || a.covered) cam.y = Math.min(cam.y, b.floor + b.H - 0.45);
+    else {
+      const d = this.deckOver42(x, z, ry), e = this.deckOver42(rx, rz, ry), y = Math.min(d ? d.y : 1e9, e ? e.y : 1e9);
+      if (y < 1e8 && y - b.floor > 3.6) cam.y = Math.min(cam.y, y - 1.75);
+    }
+    return true;
+  }
+
   // the open stretches: decks for the roads across them, and a note of where the ground's open
   tunCover(T3, own2) {
     const P = T3.plan || this.tunPlan(T3), lv = this.lv, { dp, cum, L, w: w2 } = T3, need = T3.H + 1.3, spans = P.sB - P.sA < 8 ? [[0, L, T3.mouth[0] ? 0 : 1]] : [[0, P.sA, 0], [P.sB, L, 1]];
     T3.under = [];
     const tiles = /* @__PURE__ */ new Set();
+    /* what was noted for it last time goes first */
+    for (const k of T3.ok42 || []) {
+      const c = this.openPts.get(k);
+      if (c) this.openPts.set(k, c.filter((q) => q[3] !== T3.id));
+      const [a, b] = k.split(",").map(Number);
+      tiles.add(Math.floor((a + 0.5) * 16 / TILE) + "," + Math.floor((b + 0.5) * 16 / TILE));
+    }
+    T3.ok42 = /* @__PURE__ */ new Set();
+    for (const O of lv.ways.values()) if (O.over.length && O.over.some((q) => q.tun === T3.id)) O.over = O.over.filter((q) => q.tun !== T3.id), lv.dirty.add(O.id);
     for (const [s0, s1, e] of spans) {
       if (s1 - s0 < 1) continue;
       const m = e ? dp[dp.length - 1] : dp[0], joined = new Set(lv.near(m[0], m[1], 1).filter((h) => h.d < 0.8).map((h) => h.R.id)), hop = new Set(joined), hits = /* @__PURE__ */ new Map();
@@ -90202,6 +90446,9 @@ var World = class {
         const ck = Math.floor(x / 16) + "," + Math.floor(z / 16);
         let c = this.openPts.get(ck);
         if (!c) this.openPts.set(ck, c = []);
+        T3.ok42.add(ck);
+        /* a track across it gets a slab: the walls stop under it */
+        if (this.railOver42(x, z, tx2, tz, w2 / 2 + 2.6)) T3.under.push({ s: cum[i], half: 3.4 });
         if (!c.some((q) => q[3] === T3.id && q[4] === i)) c.push([x, z, w2 / 2 + 0.5, T3.id, i]);
         tiles.add(Math.floor(x / TILE) + "," + Math.floor(z / TILE));
         for (const h of lv.near(x, z, w2 / 2 + 9)) {
@@ -90235,21 +90482,25 @@ var World = class {
   }
   // everything above for one tile's map data, once its roads are known and its ground is final
   tunReady(t2, ways) {
-    for (const T3 of this.tunNote(t2, ways)) {
-      const sig = T3.mouth.join() + this.tunLong(T3);
+    const mine = this.tunNote(t2, ways), all = new Set(mine), rails = this.railNote42(ways);
+    /* the ones it meets that were drawn with another square, and any that a new railway runs over, may need doing again */
+    for (const T3 of mine) for (const q of this.tunMeets42(T3)) all.add(q.O);
+    if (rails) for (const T3 of this.tunWays.values()) all.add(T3);
+    for (const T3 of all) {
+      const sig = this.tunSig42(T3);
       if (T3.sig === sig) continue;
       T3.sig = sig;
+      T3.plan = null;
       if (T3.tile && T3.tile !== t2.key) (this._lvQ = this._lvQ || /* @__PURE__ */ new Set()).add(T3.tile);
       if (!this.tunLong(T3)) continue;
       this.tunPlan(T3);
       this.tunBed(T3, t2.key);
-      if (T3.mouth[0] || T3.mouth[1]) this.tunCover(T3, t2.key);
+      if (T3.mouth[0] || T3.mouth[1]) this.tunCover(T3, t2.key), this.trackRedo42(T3, t2.key);
     }
   }
   // is the ground open here (a cutting down to a tunnel, or a road that's dug under another)?
   openAt(x, z, pad3 = 0) {
-    const l = this.openPts.get(Math.floor(x / 16) + "," + Math.floor(z / 16));
-    if (l) for (const q of l) if (hyp2(q[0] - x, q[1] - z) < q[2] + pad3) return true;
+    if (this.openPts.size) for (let i = Math.floor((x - 9 - pad3) / 16); i <= Math.floor((x + 9 + pad3) / 16); i++) for (let j = Math.floor((z - 9 - pad3) / 16); j <= Math.floor((z + 9 + pad3) / 16); j++) for (const q of this.openPts.get(i + "," + j) || []) if (hyp2(q[0] - x, q[1] - z) < q[2] + pad3) return true;
     if (this.lv) {
       for (const h of this.lv.near(x, z, 8)) if (h.R.inf.length && h.d < h.R.w / 2 + 1.2 + pad3 && this.lv.off(h.R, h.s) < -0.5) return true;
     }
@@ -90295,7 +90546,7 @@ var World = class {
       const T3 = this.tunWays.get(h.R.id);
       if (!T3 || T3.kind !== "road" || !T3.plan || !this.tunLong(T3)) continue;
       const q = T3.w / 2;
-      if (h.d > q - m) continue;
+      if (h.d > q - m || h.s < 0.03 || h.s > T3.L - 0.03) continue;
       let i = 0;
       while (i < T3.cum.length - 2 && T3.cum[i + 1] < h.s) i++;
       const P = T3.plan, k = Math.max(0, Math.min(1, (h.s - T3.cum[i]) / (T3.cum[i + 1] - T3.cum[i] || 1))), fl = P.hs[i] + (P.hs[i + 1] - P.hs[i]) * k;
@@ -90484,7 +90735,7 @@ var World = class {
     }
     const road = o.kind === "road", pos = [], col3 = [], C2 = new THREE33.Color(), hw = w2 / 2;
     const lampS = 12, lit = (s) => {
-      const d = Math.abs(((s - sA) % lampS + lampS) % lampS - lampS / 2), day = Math.exp(-Math.max(0, Math.min(s - sA, sB - s)) / 9);
+      const d = Math.abs(((s - sA) % lampS + lampS) % lampS - lampS / 2), day = Math.exp(-Math.max(0, Math.min(o.joinA && sA <= 0 ? 1e3 : s - sA, o.joinB && sB >= L ? 1e3 : sB - s)) / 9);
       return 0.42 + 0.5 * Math.exp(-d * d / 10) + 0.55 * day;
     };
     const prof = road ? [[-hw, 0, "#7d7870"], [-hw, 0.25, "#9a958b"], [-hw + 0.95, 0.25, "#9a958b"], [-hw + 0.95, 0, "#4b4a4d"], ...[0, 1, 2, 3, 4].map((k) => [(-hw + 0.95) * (1 - k / 2), 0, "#3a3a3e"]), [hw - 0.95, 0, "#4b4a4d"], [hw - 0.95, 0.25, "#9a958b"], [hw, 0.25, "#9a958b"], [hw, 0, "#d9d3c2"]] : [[-hw, 0, "#5d5850"], [hw, 0, "#5d5850"]];
@@ -90509,22 +90760,52 @@ var World = class {
       const q = h.R.id !== o.id && this.tunWays.get(h.R.id);
       return q && q.kind === "road" && q.plan && this.tunLong(q);
     })), inside = (a, lx, ly, m, flr) => this.inTube(a.x + a.nx * lx, a.y + ly, a.z + a.nz * lx, o.id, m, flr);
-    const strip3 = (a, b, pts, inner) => {
-      const mx = mix(a) || mix(b);
-      for (let k = 0; k < pts.length - 1; k++) {
-        const [x0, y0, c0] = pts[k], [x1, y1] = pts[k + 1];
-        if (x0 === x1 && y0 === y1) continue;
-        /* the walls and roof go wherever all four corners are in the other's space; the kerbs where they'd be in its road */
-        if (mx && inner && Math.max(y0, y1) < 0.1) {
-          if (inside(a, x0, 0, 0.95, true) && inside(a, x1, 0, 0.95, true) && inside(b, x0, 0, 0.95, true) && inside(b, x1, 0, 0.95, true)) continue;
-        } else if (mx) {
-          const m = inner ? 0.95 : 0.12, dy = inner ? 0.2 : 0;
-          if (inside(a, x0, y0 + dy, m) && inside(a, x1, y1 + dy, m) && inside(b, x0, y0 + dy, m) && inside(b, x1, y1 + dy, m)) continue;
+    const lerp42 = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, nx: a.nx + (b.nx - a.nx) * k, nz: a.nz + (b.nz - a.nz) * k, s: a.s + (b.s - a.s) * k });
+    const strip3 = (a, b, pts, inner, keep = false) => {
+      const mx = mix(a) || mix(b), one = (a2, b2) => {
+        for (let k = 0; k < pts.length - 1; k++) {
+          const [x0, y0, c0] = pts[k], [x1, y1] = pts[k + 1];
+          if (x0 === x1 && y0 === y1) continue;
+          /* the walls and roof go wherever they'd stand in the other's space; the kerbs where they'd be in its road */
+          if (mx && !keep) {
+            const m2 = lerp42(a2, b2, 0.5), X = (x0 + x1) / 2, Y3 = (y0 + y1) / 2;
+            if (inner && Math.max(y0, y1) < 0.1) {
+              if (inside(m2, X, 0, 0.95, true)) continue;
+            } else if (inside(m2, X, Y3 + (inner ? 0.2 : 0), inner ? 0.9 : 0.1)) continue;
+          }
+          const even = mx && inner && Math.max(y0, y1) < 0.1, fa = even ? 0.66 : lit(a2.s) * (inner ? 1 : 0.9), fb = even ? 0.66 : lit(b2.s) * (inner ? 1 : 0.9);
+          quad(P(a2, x0, y0), P(a2, x1, y1), P(b2, x1, y1), P(b2, x0, y0), shade6(c0, fa), shade6(c0, fb));
         }
-        const fa = lit(a.s) * (inner ? 1 : 0.9), fb = lit(b.s) * (inner ? 1 : 0.9);
-        quad(P(a, x0, y0), P(a, x1, y1), P(b, x1, y1), P(b, x0, y0), shade6(c0, fa), shade6(c0, fb));
-      }
+      };
+      if (!mx || keep) return one(a, b);
+      /* in small steps where two meet, so the edges come out clean */
+      const n42 = Math.max(1, Math.ceil(Math.abs(b.s - a.s) / 0.4));
+      for (let q = 0; q < n42; q++) one(lerp42(a, b, q / n42), lerp42(a, b, (q + 1) / n42));
     };
+    if (sB - sA > 1) {
+      /* concrete round the outside of it, and a base under it: nothing to see through, whatever's cut away beside it */
+      const ow = hw + 0.32, box42 = [[-ow, -0.1, "#5f5c58"], [-ow, H3 + 0.2, "#46454a"], [ow, H3 + 0.2, "#5f5c58"], [ow, -0.1, "#5f5c58"]], base42 = [[-ow, -0.1, "#3a3a3e"], [ow, -0.1, "#3a3a3e"]];
+      for (let q = 0; q < st.length - 1; q++) {
+        let a = st[q], b = st[q + 1];
+        if (b.s <= sA || a.s >= sB) continue;
+        if (a.s < sA) a = at(sA);
+        if (b.s > sB) b = at(sB);
+        strip3(a, b, box42, false);
+        strip3(a, b, base42, true, true);
+      }
+      /* an end that runs on into another tunnel reaches a little way into it, just outside its lining, so a bend leaves no gap */
+      if (road) for (const [e, s, d9] of [[o.joinA && sA <= 0, 0, -1], [o.joinB && sB >= L, L, 1]]) {
+        if (!e || !this.tunJoin(o.kind + trackKey(...dp[s ? n - 1 : 0]), o.id)) continue;
+        const a = at(s), g = 1.012, far = { ...a, x: a.x + a.tx * d9 * 3.2, z: a.z + a.tz * d9 * 3.2, y: a.y - 0.02, s, mix: true }, near42 = { ...a, y: a.y - 0.02, mix: true }, wide = (p) => p.map(([x, y, c]) => [x * g, y > 1 ? y * 1.01 : y, c]);
+        for (let q = 0; q < 8; q++) {
+          const u = { ...lerp42(near42, far, q / 8), mix: true }, v = { ...lerp42(near42, far, (q + 1) / 8), mix: true };
+          u.s = v.s = Math.max(0, Math.min(L, s));
+          strip3(u, v, wide(arch), false);
+          strip3(u, v, wide(prof), true);
+          strip3(u, v, base42, true, true);
+        }
+      }
+    }
     for (let q = 0; q < st.length - 1; q++) {
       let a = st[q], b = st[q + 1];
       if (b.s <= sA || a.s >= sB) continue;
@@ -90743,7 +91024,7 @@ var World = class {
           gbox(M2, sx > 0 ? hw - 0.2 : -hw + 0.08, sx > 0 ? hw - 0.08 : -hw + 0.2, 0.3, H3 - 0.05, -0.3, -0.18, "#fff6dc");
         }
         gbox(M2, -hw + 0.08, hw - 0.08, H3 - 0.17, H3 - 0.05, -0.3, -0.18, "#fff6dc");
-        if (road && !(o.under || []).some((u) => Math.abs(s - u.s) <= u.half + 1.5)) try {
+        if (road && !(o.under || []).some((u) => Math.abs(s - u.s) <= u.half + 1.5) && !(this.lv && this.lv.near(pc.x, pc.z, hw).some((h) => h.R.id !== o.id && !this.lv.isLong(h.R) && h.d < h.R.w / 2 + hw - 0.5 && this.elev.at(pc.x, pc.z) + this.lv.off(h.R, h.s) < pc.y + H3 + 3.2))) try {
           const nm = (o.name || "Tunnel").slice(0, 34), a = at(s), yw = Math.atan2(a.tx * dir, a.tz * dir) + Math.PI, sg = sign(textSign("tun:" + nm, /tunnel|tunel|túnel|galleria/i.test(nm) ? nm : "🚇 " + nm, null, this.mkY ? "#14613a" : "#1d4fa0", "#ffffff", "#ffffff", 512, 96), Math.min(w2 * 0.8, 6.4), Math.min(w2 * 0.8, 6.4) * 96 / 512, a.x - a.tx * dir * 0.6, a.y + H3 + 0.75, a.z - a.tz * dir * 0.6, yw);
           this.group.add(sg);
           t2.meshes.push(sg);
@@ -90863,37 +91144,6 @@ var World = class {
   under(x, z, y) {
     const q = this.tubeAt(x, z, y);
     return !!q && q.covered;
-  }
-  // a camera following something at (rx, ry, rz) down in a tunnel or its cut: keep it in there (between the walls, under the roof)
-  tunnelCam(rx, ry, rz, cam) {
-    const a = this.tunnelAt(rx, rz, 0.6);
-    if (!a || ry > a.floor + a.H - 0.2) return false;
-    let b = this.tunnelAt(cam.x, cam.z, 2.5);
-    if (!b || b.tun !== a.tun) {
-      for (let k = 0.85; k >= 0; k -= 0.15) {
-        const x = rx + (cam.x - rx) * k, z = rz + (cam.z - rz) * k;
-        b = this.tunnelAt(x, z, 2.5);
-        if (b && b.tun === a.tun) {
-          cam.x = x;
-          cam.z = z;
-          break;
-        }
-      }
-      if (!b || b.tun !== a.tun) {
-        cam.x = rx;
-        cam.z = rz;
-        b = a;
-      }
-    }
-    const lim = b.w / 2 - 0.5;
-    if (Math.abs(b.d) > lim) {
-      const k = Math.sign(b.d) * lim - b.d;
-      cam.x += b.nx * k;
-      cam.z += b.nz * k;
-    }
-    cam.y = Math.max(cam.y, b.floor + 0.7);
-    if (b.covered || a.covered) cam.y = Math.min(cam.y, b.floor + b.H - 0.45);
-    return true;
   }
   // how deep into a covered tunnel (x, y, z) is: 0 outside, 1 well inside (for the light)
   tunnelDark(x, y, z) {
@@ -91033,6 +91283,7 @@ var World = class {
         if (street) G4.rail.push(trackBed(dp, cum, hs, top, gauge, { street: true }));
         else {
           if (bridge) G4.side.push(wallUV(bridgeSides(dp, 4.6, hs, 0.12), 4));
+          else if (this.openPts.size) for (const q of this.trackDeck42(t2, dp, hs)) G4.side.push(q);
           G4.rail.push(trackBed(dp, cum, tops ? hs.map((h, i) => h + tops[i] - top) : hs, top, gauge, { svc, bridge, wood: svc || wy.id % 3 === 0, gy: (x, z) => this.elev.at(x, z), cross: bridge ? null : (i) => over9((dp[i][0] + dp[i + 1][0]) / 2, (dp[i][1] + dp[i + 1][1]) / 2) }));
           if (!svc && (tg.electrified === "contact_line" || kind === "tram" || kind === "light_rail")) G4.tie.push(this.trackMasts(t2, dp, cum, hs, top));
         }
@@ -91088,7 +91339,7 @@ var World = class {
       tx2 /= l;
       tz /= l;
       const nx = -tz, nz = tx2, mx = x + nx * 2.9, mz = z + nz * 2.9;
-      if (this.onRoad(mx, mz, 0.3)) continue;
+      if (this.onRoad(mx, mz, 0.3) || this.openAt(mx, mz, 0.4)) continue;
       box9(mx, y, mz, tx2, tz, 0.26, 6.9, 0.26, c0);
       box9(x + nx * 1.45, y + top + 5.95, z + nz * 1.45, tx2, tz, 2.95, 0.12, 0.12, c0);
       const poly = [[mx - 0.25, mz - 0.25], [mx + 0.25, mz - 0.25], [mx + 0.25, mz + 0.25], [mx - 0.25, mz + 0.25]];
@@ -91972,6 +92223,7 @@ var World = class {
       if (tunOnly && !r.tun || tq && tq.room >= 0) continue;
       if (y != null && (y > r.y + 0.9 || y < r.y - 2.2)) continue;
       if (r.tun && y != null) {
+        if (this.rdecks && this.rdecks.length && this.railTop42(x, z, y) != null) continue;
         const rt = this.roadTop(x, z, y);
         if (rt != null && (r.lip || rt - r.y > -0.7 && y - (r.y - 1) > Math.min(2.5, (rt - r.y + 1) * 0.5))) continue;
       }
@@ -93204,9 +93456,10 @@ function xingParts() {
   }
   return XING.parts;
 }
-function bridgeSides(pts,w2,hs,y,skip=null){
+function bridgeSides(pts,w2,hs,y,skip=null,thick=1.2){
   // Match the road ribbon's miters and keep junction cutouts per edge.
-  const hw=w2*.5, rows=[],pos=[],col=[], n=pts.length;
+  const hw=w2*.5, rows=[],pos=[],col=[], n=pts.length, under42=[];
+  under42.c=new THREE33.Color("#a3a39d");
   const stone=new THREE33.Color("#aba89f"),lip=new THREE33.Color("#ddd9ca"),
         base=new THREE33.Color("#73777a"), shade=new THREE33.Color("#515962");
   for(let i=0;i<n;i++){
@@ -93243,18 +93496,23 @@ function bridgeSides(pts,w2,hs,y,skip=null){
     for(const s of [1,-1]){
       const guard=a.mask&(s>0?1:2),h=guard?.91:0;
       const ao=point(a,w*s,h),bo=point(b,w*s,h);
-      quad(point(a,w*s,-1.2),point(b,w*s,-1.2),bo,ao,shade,guard?stone:base,s<0);
+      quad(point(a,w*s,-thick),point(b,w*s,-thick),bo,ao,shade,guard?stone:base,s<0);
       const ai=point(a,(hw-.055)*s,h),bi=point(b,(hw-.055)*s,h);
       if(guard)quad(point(a,(hw-.14)*s,0),point(b,(hw-.14)*s,0),bi,ai,base,lip,s>0);
       quad(ao,bo,bi,ai,stone,lip,s<0);
     }
-    quad(point(a,w,-1.2),point(b,w,-1.2),point(b,-w,-1.2),point(a,-w,-1.2),base,base,true);
+    under42.push(pos.length/3,a.nz,-a.nx);
+    quad(point(a,w,-thick),point(b,w,-thick),point(b,-w,-thick),point(a,-w,-thick),under42.c,under42.c,true);
     i=j;
   }
   const g=new THREE33.BufferGeometry();
   g.setAttribute("position",new THREE33.Float32BufferAttribute(pos,3));
   g.setAttribute("color",new THREE33.Float32BufferAttribute(col,3));
   g.computeVertexNormals();
+  /* light comes off the ground below onto the underside: facing straight down it'd get none at all and be a black hole in the sky */
+  const N42=g.attributes.normal;
+  for(let q=0;q<under42.length;q+=3)for(let k=0;k<6;k++)N42.setXYZ(under42[q]+k,under42[q+1]*.85,.5,under42[q+2]*.85);
+  g.userData.under42=under42;
   return g;
 }
 /* ---------- road markings, painted by the road's own shader (no extra shapes to draw) ----------
@@ -93432,6 +93690,7 @@ function ribbon(pts, w2, y, color2, H3 = () => 0, solidEdge = false, mk = null, 
     }
   }
   if (caps) [pts[0], pts[n - 1]].forEach((p, e) => {
+    if (caps === 1 && e || caps === 2 && !e) return;
     const ii = e ? n - 1 : 0, base = pos.length / 3;
     pos.push(p[0], y - (mk ? 0.02 : 0) + H3(p[0], p[1], ii), p[1]);
     edge.push(hw);
@@ -116497,7 +116756,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2026.12.31n";
+var GAME_VER = "2026.12.31o";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -175896,9 +176155,13 @@ function frame(now) {
           L9.yaw = player.yaw;
           L9.k = on9;
         }
+        if ((W2.dryT = (W2.dryT || 0) - dt) <= 0) {
+          W2.dryT = 0.12;
+          weather.dry42 = !world.mw && world.dry42 ? world.dry42(_camW.x, _camW.y, _camW.z) : 0;
+        }
         const wx = weather.update(dt, th, _camW, S.weather, S.weather !== "off" && !W2.spawning, cockpitView());
         /* indoors (houses, shops, malls, airports, trams, the plane, your garage): no rain or snow falling through the ceiling */
-        if (W2.indoorNow) {
+        if (W2.indoorNow || weather.dry42 > 24) {
           weather.rain.visible = false;
           weather.snow.visible = false;
           weather.spl.visible = false;
