@@ -118169,7 +118169,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2027.01.01f";
+var GAME_VER = "2027.01.01g";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -119461,6 +119461,7 @@ function applyEnv(th, fogNear, fogFar) {
 }
 var dynRes = 1;
 function pxRatio() {
+  if (W2.game48) return 0.12;
   const hi = S.quality === "high";
   if (LITE9) return Math.max(0.3, Math.min(devicePixelRatio, window.__xbox ? 1.5 : 1.25, Math.sqrt((window.__xbox ? [0, 2.1e6, 1.9e6, 1.5e6, 9.3e5] : [0, 1.45e6, 9.3e5, 5.2e5, 4.1e5])[LITE9] / Math.max(1, innerWidth * innerHeight))) * dynRes);
   return Math.max(0.45, Math.min(devicePixelRatio, hi ? 2 : touchDevice ? 1.1 : 1.25) * (S.res || 1) * dynRes * (W2.menuRes && touchDevice ? 0.8 : 1));
@@ -119796,7 +119797,7 @@ window.__gpu = () => {
   const i = renderer.info;
   return `${i.memory.textures} pictures, ${i.memory.geometries} shapes, ${(i.programs || []).length} programs, ${i.render.calls} draws` + (GATE9.on ? `\n${Math.round(GATE9.tex / 1048576)} MB pictures + ${Math.round(GATE9.buf / 1048576)} MB shapes + ${Math.round(GATE9.rb / 1048576)} MB screens · ${GATE9.made} programs built, ${GATE9.late || 0} in the middle of a drawing, slowest ${GATE9.slow || 0} ms · every 10 s: ${(GATE9.hist || []).join(" ")}\nway ${RCP9 + 1} · ${window.__cv2 || 0} paintings, ${window.__soft9 ? "off" : "on"} the chip · ${GATE9.tried} kinds of paint fine${Object.keys(GATE9.bad).length ? " · left out: " + Object.keys(GATE9.bad).join(" ; ") : ""}` : "") + (GATE9.on ? gateSent9() : "");
 };
-window.__where = () => (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
+window.__where = () => W2.game48 ? "playing " + W2.game48 : (mode === "world" ? W2.spawning ? "loading a place" : foot ? "on foot" : "driving" : mode) + " · " + (world.tileCount ? world.tileCount() : 0) + " areas";
 try {
   gfxDetect(false);
 } catch (e) {
@@ -138698,6 +138699,7 @@ addEventListener("keyup", (e) => {
 addEventListener("blur", () => {
   if (vr.presenting) return;
   for (const k in keys) keys[k] = false;
+  if (W2.hboxOn) return;
   if ((mode === "story" || mode === "world") && !paused && !$("#hud").hidden) openPause();
 });
 {
@@ -186812,21 +186814,104 @@ function gameExit48(fn, label2 = "EXIT") {
   b.setAttribute("aria-label", "Leave the game");
   b.style.cssText = "position:fixed;left:50%;top:max(5px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;height:34px;min-width:84px;padding:0 14px;border-radius:17px;border:1px solid #ffffff90;background:rgba(150,20,28,.72);color:#fff;font:800 13px OvI,system-ui,sans-serif;letter-spacing:.06em;cursor:pointer;touch-action:manipulation";
   b.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    b.style.background = "rgba(220,40,50,.95)";
+  });
+  b.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     fn();
   });
-  b.addEventListener("click", (e) => {
-    e.preventDefault();
-    fn();
-  });
   return b;
 }
+/* ---------- a game that fills the screen (01g). While one's on, this game gets right out of its way: its picture's put away and shrunk to next to nothing,
+   so the phone's graphics chip isn't holding two games at once. Everything's saved on the way in. On the way out it's taken apart a step at a time,
+   behind a plain screen: first the game's told to stop and hands the graphics chip back, then its page goes, and only then does the world come back ---------- */
+function gameOn48(name) {
+  for (const f of [saveSettings, saveProfile, campAuto]) try {
+    f();
+  } catch {
+  }
+  W2.game48 = name || "a game";
+  if (!document.getElementById("g48css")) {
+    const s = document.createElement("style");
+    s.id = "g48css";
+    s.textContent = "body.g48on>*:not(.g48):not(#gfxLost){visibility:hidden!important}";
+    document.head.appendChild(s);
+  }
+  document.body.classList.add("g48on");
+  try {
+    applyRes();
+  } catch {
+  }
+}
+function gameOff48() {
+  W2.game48 = "";
+  document.body.classList.remove("g48on");
+  try {
+    applyRes();
+  } catch {
+  }
+}
+function gameShut48(f, el, done) {
+  const v = document.createElement("div");
+  v.style.cssText = "position:fixed;inset:0;z-index:2147483003;display:grid;place-content:center;background:#08060a;color:#f4e9dc;font:700 17px OvI,system-ui,sans-serif";
+  v.textContent = "Back to your game…";
+  for (const e of ["pointerdown", "pointerup", "click", "touchstart"]) v.addEventListener(e, (q) => q.stopPropagation());
+  el.appendChild(v);
+  let did = 0;
+  const end = () => {
+    if (did) return;
+    did = 1;
+    try {
+      f.remove();
+    } catch {
+    }
+    setTimeout(() => {
+      gameOff48();
+      try {
+        done();
+      } catch (e) {
+        console.warn("[overpass] leaving a game", e);
+      }
+      try {
+        window.focus();
+      } catch {
+      }
+      setTimeout(() => el.remove(), 260);
+    }, 60);
+  };
+  setTimeout(end, 1500);
+  setTimeout(() => {
+    try {
+      if (document.fullscreenElement === f) document.exitFullscreen().catch(() => {
+      });
+    } catch {
+    }
+    try {
+      const w = f.contentWindow;
+      if (w.__stop) w.__stop();
+      else f.contentDocument.querySelectorAll("canvas").forEach((c) => {
+        const gl = c.getContext("webgl2") || c.getContext("webgl"), x = gl && gl.getExtension("WEBGL_lose_context");
+        x && x.loseContext();
+      });
+    } catch {
+    }
+    setTimeout(end, 60);
+  }, 40);
+}
+/* the games' own "quit" buttons come here */
+window.__quitGame48 = () => {
+  if (PHON48) phoneGameEnd48();
+  else if (hboxUi && hboxUi.frame) hboxClose();
+};
 /* the game's page in a frame. If it isn't on the site it says which file's missing, and if it's a big one it says it's on its way */
 function gameFrame48(G4, host) {
   const f = document.createElement("iframe"), w = document.createElement("div");
-  f.src = G4.file;
+  f.src = G4.file + "?v=" + GAME_VER;
   f.title = G4.name;
+  host.classList.add("g48");
+  gameOn48(G4.name);
   f.allow = "autoplay; fullscreen; gamepad";
   f.allowFullscreen = true;
   f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#000";
@@ -186889,13 +186974,10 @@ function phoneGameEnd48(fromBack) {
   PHON48 = null;
   window.removeEventListener("keydown", U3.key, true);
   window.removeEventListener("popstate", U3.pop);
-  U3.f.src = "about:blank";
-  U3.el.remove();
-  W2.hboxOn = false;
-  try {
+  gameShut48(U3.f, U3.el, () => {
+    W2.hboxOn = false;
     Audio2.resume();
-  } catch {
-  }
+  });
   if (!fromBack) try {
     if (history.state && history.state.phg48) history.back();
   } catch {
@@ -187321,22 +187403,21 @@ function hboxClose(fromBack) {
   if (W2.bootEnd) W2.bootEnd();
   window.removeEventListener("keydown", U3.key, true);
   window.removeEventListener("popstate", U3.pop);
-  try {
-    if (U3.frame) U3.frame.src = "about:blank";
-  } catch {
-  }
   clearInterval(U3.el._clkT);
-  U3.el.remove();
-  W2.hboxOn = false;
-  try {
-    Audio2.resume();
-  } catch {
-  }
+  const end = () => {
+    W2.hboxOn = false;
+    try {
+      Audio2.resume();
+    } catch {
+    }
+    hudMsg("🎮 BACK FROM THE HBOX", 1200);
+  };
+  if (U3.frame) gameShut48(U3.frame, U3.el, end);
+  else U3.el.remove(), end();
   if (!fromBack) try {
     if (history.state && history.state.hbox) history.back();
   } catch {
   }
-  hudMsg("🎮 BACK FROM THE HBOX", 1200);
 }
 function bongStep(dt) {
   try {
