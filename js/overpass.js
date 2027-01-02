@@ -90000,7 +90000,7 @@ var World = class {
           if (!I) I = lmInterior(IN.k, opt);
           const LL = I.L, sh = poi.shop;
           AL.walls.push(...LL.walls.map((w2) => [w2[0], w2[1] + Z0, w2[2], w2[3]]));
-          AL.spots.push(...LL.spots.map(shf));
+          AL.spots.push(...LL.spots.map((q) => [...shf(q), ...q.slice(2)]));
           AL.shops.push(...LL.shops.map((S2) => ({ ...S2, stand: shf(S2.stand), clerk: shf(S2.clerk) })));
           sh.z = Z0 - LL.D / 2;
           sh.w = LL.W;
@@ -118916,7 +118916,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2027.01.02b";
+var GAME_VER = "2027.01.02c";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -130908,6 +130908,7 @@ function updateBlicks() {
 }
 /* the walls of a walk-in room that go right up: the thin, long ones (tables and counters are fatter, and you can see over them) */
 function roomThin37(p) {
+  if (fl55(p)) return p.thin55 || (p.thin55 = [[0, -(TI55.mu + TI55.cu) / 2 - 2, TI55.CW * 2, TI55.cu - TI55.mu]]);
   if (p.thin37) return p.thin37;
   const L = (p.shop.walls || p.airport && p.airport.walls || []).filter((w2) => Math.min(w2[2], w2[3]) < 0.36 && Math.max(w2[2], w2[3]) > 1.1);
   return p.thin37 = [...L, ...p.tallWalls || []];
@@ -130915,6 +130916,7 @@ function roomThin37(p) {
 function roomShotWall(p, x, y, z) {
   const sh = p.shop, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c, h = y - sh.y;
   if (Math.abs(lx - sh.x) > sh.w / 2 || Math.abs(lz - sh.z) > sh.d / 2 || h > (sh.h || 5)) return true;
+  if (fl55(p) && flHard55(p, lx, lz, h)) return true;
   for (const w2 of p.tallWalls || []) if (Math.abs(lx - w2[0]) < w2[2] / 2 && Math.abs(lz - w2[1]) < w2[3] / 2) return true;
   return false;
 }
@@ -131021,7 +131023,7 @@ var wfx = WPN.WeaponFX ? new WPN.WeaponFX({
       return null;
     }
   },
-  groundAt: (x, z) => foot && foot.room && foot.room.shop ? foot.room.shop.y : W2.dive ? world.terrainY(x, z) : world.heightAt(x, z),
+  groundAt: (x, z) => foot && foot.room && foot.room.shop ? foot.room.shop.y + (fl55(foot.room) ? roomRise(foot.room, x, z) : 0) : W2.dive ? world.terrainY(x, z) : world.heightAt(x, z),
   solid: (x, y, z, w2) => {
     try {
       if (mail && mode === "world" && mail.shoot(x, y, z)) return true;
@@ -138629,6 +138631,783 @@ function fountStep54(dt) {
     const d = hyp2(f.x - me.x, f.z - me.z);
     if (d < 40) W2.fount54 = Math.max(W2.fount54, 0.34 * Math.pow(1 - d / 40, 1.6));
     f.b.visible = hyp2(f.x - c.x, f.z - c.z) < 260;
+  }
+}
+/* ---------- aboard the steamboat Ticonderoga: the stateroom hall upstairs, the dining room and the engine below, one real staircase between ---------- */
+var TI55 = { UP: 3.42, H1: 2.92, D: 46.8, W: 13, E: 5, R: 6.4, CL: 2.85, CW: 1.6, u0: 11.6, u1: 16.8, wx: 1.8, wu: 11.1, mu: 18.9, cu: 26.6, uE: 37, el: 9.6, uDay: { value: 1 }, uCam: { value: null }, mats: null };
+/* half the room's width, u metres from the door */
+var tiHw55 = (u, R5) => u < TI55.uE ? R5 : R5 * Math.sqrt(Math.max(0, 1 - ((u - TI55.uE) / TI55.el) ** 2));
+/* shapes sorted by what they're made of; the grain of the wood runs along whatever you build */
+function tb55() {
+  const M = {}, C = new THREE76.Color(), X4 = new THREE76.Matrix4(), E3 = new THREE76.Euler(), Q4 = new THREE76.Quaternion(), P3 = new THREE76.Vector3(), S3 = new THREE76.Vector3(1, 1, 1), v = new THREE76.Vector3(), nm = new THREE76.Matrix3(), I = [];
+  let sd = 7;
+  const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, T = { M, I, rnd };
+  const at = T.at = (x, y, z, ry = 0, rx = 0, rz = 0, s) => new THREE76.Matrix4().compose(P3.set(x, y, z), Q4.setFromEuler(E3.set(rx, ry, rz, "YXZ")), s ? new THREE76.Vector3(...s) : S3);
+  const bk = (k) => M[k] || (M[k] = { p: [], n: [], c: [], u: [] });
+  const lo = LITE9 ? 0.6 : 1, cut = (n) => Math.max(5, Math.round(n * lo));
+  const WUV = { carpet: [2, 2], rug: [0.5, 0.5], plank: [1.2, 1.2] };
+  T.add = (k, g, c, m, ax = 1, own = false) => {
+    if (g.index) g = g.toNonIndexed();
+    const P = g.attributes.position, N3 = g.attributes.normal, U = g.attributes.uv, b = bk(k), o1 = rnd() * 7, o2 = rnd() * 7, W = WUV[k], a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
+    C.set(c || "#ffffff");
+    m && nm.getNormalMatrix(m);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i);
+      const L = [v.x, v.y, v.z];
+      m && v.applyMatrix4(m);
+      b.p.push(v.x, v.y, v.z), b.c.push(C.r, C.g, C.b);
+      own ? b.u.push(U.getX(i), U.getY(i)) : W ? b.u.push(v.x / W[0], -v.z / W[1]) : b.u.push(L[ax] * (k === "gold" ? 9 : 0.8) + o1, (L[a1] + L[a2]) * 1.5 + o2);
+      v.fromBufferAttribute(N3, i), m && v.applyMatrix3(nm).normalize(), b.n.push(v.x, v.y, v.z);
+    }
+    g.dispose();
+  };
+  const long = (w, h, d) => w >= h && w >= d ? 0 : h >= d ? 1 : 2;
+  T.b = (k, w, h, d, x, y, z, c, ry = 0, rx = 0, rz = 0) => T.add(k, new THREE76.BoxGeometry(w, h, d), c, at(x, y, z, ry, rx, rz), long(w, h, d));
+  /* four corners; uv: metres along the grain, metres across it */
+  T.q = (k, a, b, c3, d, c, uv, own) => {
+    const B = bk(k), W = WUV[k], n = new THREE76.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(v.set(d[0] - a[0], d[1] - a[1], d[2] - a[2])).normalize(), o1 = own ? 0 : rnd() * 7, o2 = own ? 0 : rnd() * 7, K = [a, b, c3, d];
+    C.set(c || "#ffffff");
+    for (const i of [0, 1, 2, 0, 2, 3]) B.p.push(...K[i]), B.n.push(n.x, n.y, n.z), B.c.push(C.r, C.g, C.b), W ? B.u.push(K[i][0] / W[0], -K[i][2] / W[1]) : own ? B.u.push(...uv[i]) : B.u.push(uv[i][0] * (k === "gold" ? 9 : 0.8) + o1, uv[i][1] * 1.5 + o2);
+  };
+  /* something turned on a lathe: [radius, height] */
+  T.l = (k, pts, seg, x, y, z, c, m) => T.add(k, new THREE76.LatheGeometry(pts.map((q) => new THREE76.Vector2(...q)), cut(seg)), c, m || at(x, y, z), 1);
+  T.s = (k, r, x, y, z, c, sx = 1, sy = 1, sz = 1, a = 10, b = 7) => T.add(k, new THREE76.SphereGeometry(r, cut(a), cut(b)), c, at(x, y, z, 0, 0, 0, [sx, sy, sz]));
+  /* a pillow of a box */
+  T.r = (k, w, h, d, r, x, y, z, c, ry = 0, rx = 0, sg = 3) => {
+    const g = new THREE76.BoxGeometry(w, h, d, sg, sg, sg), P = g.attributes.position, a = [w / 2 - r, h / 2 - r, d / 2 - r];
+    for (let i = 0; i < P.count; i++) {
+      const q = [P.getX(i), P.getY(i), P.getZ(i)], H = [w / 2, h / 2, d / 2], e = q.map((t, j) => Math.abs(Math.abs(t) - H[j]) < 1e-5 ? Math.sign(t) * H[j] : Math.sign(t) * Math.min(Math.abs(t) / (H[j] * (1 - 2 / sg) || 1e-9), 1) * a[j]), c3 = e.map((t, j) => Math.max(-a[j], Math.min(a[j], t))), dl = e.map((t, j) => t - c3[j]), l = Math.hypot(...dl) || 1;
+      P.setXYZ(i, c3[0] + dl[0] / l * r, c3[1] + dl[1] / l * r, c3[2] + dl[2] / l * r);
+    }
+    const f = g.toNonIndexed();
+    f.computeVertexNormals();
+    /* smooth it over by pointing the normals out from the middle a little */
+    const N3 = f.attributes.normal, F = f.attributes.position;
+    for (let i = 0; i < N3.count; i++) v.set(F.getX(i) / w, F.getY(i) / h, F.getZ(i) / d).normalize().multiplyScalar(0.55).add(new THREE76.Vector3(N3.getX(i), N3.getY(i), N3.getZ(i))).normalize(), N3.setXYZ(i, v.x, v.y, v.z);
+    g.dispose(), T.add(k, f, c, at(x, y, z, ry, rx), long(w, h, d));
+  };
+  /* run a moulding along a line of points [x, y, z]; prof: [out to the left, up] */
+  T.sw = (k, prof, path, c, shut = false, closed = false) => {
+    const n = path.length, dir = (i, j) => { const a = path[i], b = path[j], x = b[0] - a[0], z = b[2] - a[2], l = Math.hypot(x, z) || 1; return [x / l, z / l]; }, F = [];
+    let len = 0;
+    for (let i = 0; i < n; i++) {
+      const p = closed ? dir((i + n - 1) % n, i) : i ? dir(i - 1, i) : dir(0, 1), q = closed ? dir(i, (i + 1) % n) : i < n - 1 ? dir(i, i + 1) : dir(n - 2, n - 1);
+      let nx = p[1] + q[1], nz = -p[0] - q[0], l = Math.hypot(nx, nz) || 1;
+      nx /= l, nz /= l;
+      const k9 = 1 / Math.max(0.3, nx * p[1] - nz * p[0]);
+      if (i) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]);
+      F.push([path[i], nx * k9, nz * k9, len]);
+    }
+    closed && F.push([...F[0].slice(0, 3), len + 1]);
+    const at9 = (f, q) => [f[0][0] + f[1] * q[0], f[0][1] + q[1], f[0][2] + f[2] * q[0]], m = shut ? prof.length : prof.length - 1;
+    for (let i = 1; i < F.length; i++) {
+      let w = 0;
+      for (let j = 0; j < m; j++) {
+        const a = prof[j], b = prof[(j + 1) % prof.length], h = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        T.q(k, at9(F[i - 1], a), at9(F[i], a), at9(F[i], b), at9(F[i - 1], b), c, [[F[i - 1][3], w], [F[i][3], w], [F[i][3], w + h], [F[i - 1][3], w + h]]), w += h;
+      }
+    }
+    if (shut && !closed) for (const f of [F[0], F[F.length - 1]]) for (let j = 1; j < prof.length - 1; j++) T.q(k, at9(f, prof[0]), at9(f, prof[j]), at9(f, prof[j + 1]), at9(f, prof[j + 1]), c, [[0, 0], [0, 0.1], [0.1, 0.1], [0.1, 0]]);
+  };
+  T.tube = (k, pts, r, c, seg = 24, rs = 6, m) => T.add(k, new THREE76.TubeGeometry(new THREE76.CatmullRomCurve3(pts.map((q) => new THREE76.Vector3(...q))), cut(seg), r, LITE9 ? Math.min(rs, 4) : rs), c, m);
+  /* a bit of wall to build on: u along it, v up, n out into the room */
+  T.F = (x, y, z, ry) => {
+    const cs = Math.cos(ry), sn = Math.sin(ry), p = (u, v, n) => [x + u * cs + n * sn, y + v, z - u * sn + n * cs], f = (k, w, h, d, u, v, n, c, rz = 0) => { const q = p(u, v, n); T.b(k, w, h, d, q[0], q[1], q[2], c, ry, 0, rz); };
+    f.p = p, f.ry = ry, f.m = (u, v, n, rx = 0, rz = 0, s) => at(...p(u, v, n), ry, rx, rz, s);
+    f.q = (k, u0, v0, u1, v1, n, c, uv) => T.q(k, p(u0, v0, n), p(u1, v0, n), p(u1, v1, n), p(u0, v1, n), c, uv || [[v0, u0], [v0, u1], [v1, u1], [v1, u0]], !!uv);
+    /* a raised panel */
+    f.rp = (w, h, u, v, n, c, b = 0.055, up = 0.022, k = "wood") => {
+      const a = w / 2, e = h / 2, i = a - b, j = e - b, o = p, V = (s, t, m) => o(u + s, v + t, m), g = (s, t) => [t, s];
+      T.q(k, V(-i, -j, n + up), V(i, -j, n + up), V(i, j, n + up), V(-i, j, n + up), c, [g(-i, -j), g(i, -j), g(i, j), g(-i, j)]);
+      for (const [A, B, B2, A2] of [[[-a, -e], [a, -e], [i, -j], [-i, -j]], [[a, -e], [a, e], [i, j], [i, -j]], [[a, e], [-a, e], [-i, j], [i, j]], [[-a, e], [-a, -e], [-i, -j], [-i, j]]]) T.q(k, V(...A, n), V(...B, n), V(...B2, n + up * 0.55), V(...A2, n + up * 0.55), c, [g(...A), g(...B), g(...B2), g(...A2)]);
+    };
+    return f;
+  };
+  /* many of the same thing */
+  T.inst = (build, list) => { const t = tb55(); build(t), I.push([t, list]); };
+  T.end = (mats) => {
+    const g = new THREE76.Group(), mk = (b) => {
+      const o = new THREE76.BufferGeometry();
+      for (const [k, a, n] of [["position", b.p, 3], ["normal", b.n, 3], ["color", b.c, 3], ["uv", b.u, 2]]) o.setAttribute(k, new THREE76.BufferAttribute(new Float32Array(a), n));
+      return o.computeBoundingSphere(), o;
+    };
+    for (const k in M) { const m = new THREE76.Mesh(mk(M[k]), mats(k)); m.name = "ti:" + k, k === "blob" && (m.renderOrder = 1), /glass|pane/.test(k) && (m.renderOrder = 3), g.add(m); }
+    for (const [t, list] of I) for (const k in t.M) {
+      const m = new THREE76.InstancedMesh(mk(t.M[k]), mats(k), list.length);
+      list.forEach((q, i) => m.setMatrixAt(i, q)), m.instanceMatrix.needsUpdate = true, m.frustumCulled = false, k === "blob" && (m.renderOrder = 1), /glass|pane/.test(k) && (m.renderOrder = 3), m.name = "ti:i:" + k, g.add(m);
+    }
+    return g;
+  };
+  return T;
+}
+/* ---- what it's all made of ---- */
+function tiTex55(w, h, draw, rep2 = true) {
+  const c = document.createElement("canvas");
+  c.width = w, c.height = h, draw(c.getContext("2d"), w, h);
+  const t = new THREE76.CanvasTexture(c);
+  return t.colorSpace = THREE76.SRGBColorSpace, rep2 && (t.wrapS = t.wrapT = THREE76.RepeatWrapping), t.anisotropy = LITE9 ? 4 : 8, t;
+}
+/* the gold T in its laurel wreath, tied with a ribbon */
+function tiWreath55(x, cx, cy, s) {
+  x.save(), x.translate(cx, cy), x.scale(s, s), x.lineCap = "round", x.lineJoin = "round";
+  const go = (a, b, c) => { x.fillStyle = a, x.strokeStyle = b, c(); };
+  for (const sd of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const a = 0.28 + i * 0.285, px = sd * Math.sin(a) * 74, py = Math.cos(a) * 62;
+    for (const o of [-1, 1]) {
+      x.save(), x.translate(px, py), x.rotate(-sd * a + (sd > 0 ? 0 : Math.PI) + o * 0.55 * 1), x.beginPath(), x.ellipse(sd > 0 ? 13 : -13, o * 7, 17, 7.5, 0, 0, 7), x.fillStyle = o > 0 ? "#c99a3c" : "#e3bd62", x.fill(), x.strokeStyle = "#7d5a1e", x.lineWidth = 1.6, x.stroke(), x.restore();
+    }
+  }
+  /* ribbon */
+  x.strokeStyle = "#d9ae52", x.lineWidth = 9;
+  for (const sd of [-1, 1]) {
+    x.beginPath(), x.moveTo(0, 66), x.bezierCurveTo(sd * 26, 46, sd * 44, 88, sd * 66, 72), x.bezierCurveTo(sd * 80, 62, sd * 90, 78, sd * 98, 88), x.stroke();
+    x.beginPath(), x.moveTo(sd * 8, 72), x.bezierCurveTo(sd * 20, 96, sd * 40, 78, sd * 54, 96), x.stroke();
+  }
+  x.beginPath(), x.arc(0, 68, 10, 0, 7), x.fillStyle = "#e9c56c", x.fill();
+  /* the letter: a stem, and two arms that curl under at the ends */
+  for (const [w, c] of [[15, "#8a6424"], [11, "#e4bb5c"]]) {
+    x.strokeStyle = c, x.lineWidth = w;
+    x.beginPath(), x.moveTo(0, -34), x.lineTo(0, 32), x.stroke();
+    x.beginPath(), x.moveTo(-17, 36), x.quadraticCurveTo(0, 26, 17, 36), x.stroke();
+    x.lineWidth = w * 1.05, x.beginPath(), x.moveTo(-33, -36), x.bezierCurveTo(-16, -44, 16, -44, 33, -36), x.stroke();
+    for (const sd of [-1, 1]) x.lineWidth = w * 0.72, x.beginPath(), x.moveTo(sd * 32, -37), x.bezierCurveTo(sd * 48, -30, sd * 46, -10, sd * 35, -12), x.bezierCurveTo(sd * 28, -14, sd * 31, -22, sd * 36, -20), x.stroke();
+  }
+  x.restore();
+}
+var TI_LIT55 = `
+uniform float uDay55; uniform vec3 uCam55; varying vec3 vP55; varying vec3 vN55;
+vec2 tl55(vec3 L, vec3 n, vec3 r, float g) { float d2 = dot(L, L); vec3 l = L / sqrt(d2); return vec2((max(dot(n, l), 0.0) * 0.8 + 0.2) / (0.35 + d2), g * pow(max(dot(r, l), 0.0), 90.0) * 2.0 / (0.6 + 0.3 * d2)); }
+void ti55(vec3 p, vec3 n, vec3 v, float g, out vec3 D, out vec3 S) {
+  float up = step(${(TI55.UP - 0.03).toFixed(2)}, p.y), u = -p.z, ax = abs(p.x); vec3 q = vec3(p.x, p.y - up * ${TI55.UP.toFixed(2)}, p.z), r = reflect(-v, n), warm = vec3(1.0, 0.62, 0.3), sky = vec3(0.93, 0.98, 1.0);
+  float ndv = max(dot(n, v), 0.0), fr = 0.05 + 0.6 * pow(1.0 - ndv, 4.0); vec2 W = vec2(0.0); float day = 0.0, sp = 0.0;
+  if (up > 0.5) {
+    float k = floor(u / 3.2);
+    for (int i = 0; i < 2; i++) { float c = (k + 0.5 + (i == 0 ? 0.0 : (fract(u / 3.2) > 0.5 ? 1.0 : -1.0))) * 3.2, f = max(0.0, 1.0 - abs(u - c) / 3.2); for (int j = 0; j < 2; j++) { vec3 L = vec3((j == 0 ? 4.72 : -4.72), 2.06, -c) - q; W += tl55(L, n, r, g) * f * vec2(0.95, 1.0); } }
+    for (int i = 0; i < 4; i++) { vec3 L = vec3(0.0, i == 3 ? 2.9 : 3.3, i == 0 ? -7.4 : i == 1 ? -31.0 : i == 2 ? -38.0 : -18.1) - q; float f = smoothstep(9.0, 4.0, length(L)); if (f > 0.0) W += tl55(L, n, r, g) * f * (i == 3 ? 1.3 : 2.6); }
+    for (int j = 0; j < 2; j++) {
+      float s = j == 0 ? 1.0 : -1.0; vec2 L = vec2(s * 2.9 - q.x, 3.1 - q.y); float d = length(L) + 0.15, ce = max(0.0, (s * 2.9 - q.x) * s / d); vec2 l = L / d;
+      float yc = q.y + L.y * max(0.0, ax - 2.85) / (ax + 2.85); day += (max(dot(n.xy, l), 0.0) * 0.85 + 0.15) * ce / (0.5 + d * 0.55) * smoothstep(2.62, 2.1, yc * step(2.85, ax)) * 1.25;
+      float t = (s * 2.86 - q.x) / (abs(r.x) < 1e-3 ? 1e-3 : r.x), y = q.y + r.y * t, z = u - r.z * t; if (t > 0.0 && ax < 2.86 + 2.0 * step(0.0, -s * q.x)) sp += smoothstep(2.66, 2.78, y) * smoothstep(3.46, 3.34, y) * (0.25 + 0.75 * smoothstep(0.06, 0.14, abs(fract(z / 1.05) - 0.5) * -1.0 + 0.5));
+    }
+    day += 0.9 * exp(-u / 3.2) * (0.35 + 0.65 * max(n.z, 0.0)) + 0.9 * exp(-max(0.0, 46.0 - u) / 4.0) * (0.35 + 0.65 * max(-n.z, 0.0));
+    day += 0.17 + 0.13 * smoothstep(3.8, 1.8, ax) + 0.05 * n.y;
+  } else {
+    float k = floor(u / 3.0), mid = smoothstep(10.6, 11.4, u) * smoothstep(27.0, 26.4, u), sx = p.x < 0.0 ? -1.0 : 1.0;
+    for (int i = 0; i < 2; i++) { float c = (k + 0.5 + (i == 0 ? 0.0 : (fract(u / 3.0) > 0.5 ? 1.0 : -1.0))) * 3.0, f = max(0.0, 1.0 - abs(u - c) / 3.0); for (int j = 0; j < 3; j++) { float x = j == 0 ? 4.1 * sx : j == 1 ? 1.4 : -1.4, o = j == 0 ? 1.0 : 1.0 - mid; if (o > 0.0) W += tl55(vec3(x, 2.66, -c) - q, n, r, g) * f * o * vec2(0.85, 1.0); } }
+    float hw = u < 37.0 ? 6.4 : 6.4 * sqrt(max(0.02, 1.0 - (u - 37.0) * (u - 37.0) / 92.0)), wn = smoothstep(11.5, 9.0, u) + smoothstep(25.5, 28.5, u);
+    for (int j = 0; j < 2; j++) {
+      float s = j == 0 ? 1.0 : -1.0; vec2 L = vec2(s * (hw + 0.1) - q.x, 1.65 - q.y); float d = length(L) + 0.2; day += wn * (max(dot(n.xy, L / d), 0.0) * 0.85 + 0.15) / (0.55 + d * 0.5) * 0.95;
+      float t = (s * hw - q.x) / (abs(r.x) < 1e-3 ? 1e-3 : r.x), y = q.y + r.y * t; if (t > 0.0) sp += wn * smoothstep(0.95, 1.1, y) * smoothstep(2.3, 2.15, y);
+    }
+    day += 0.9 * exp(-max(0.0, 45.5 - u) / 4.5) * (0.35 + 0.65 * max(-n.z, 0.0));
+    /* daylight down the stairwell */
+    day += 0.4 * smoothstep(4.5, 0.5, length(vec2(p.x, u - 14.0))) * (0.4 + 0.6 * max(n.y, 0.0)) + 0.05 + 0.13 * wn;
+  }
+  if (up < 0.5 && ax < 1.58 && u > 18.9 && u < 26.6) W.x += 0.16 + 0.75 * max(0.0, dot(n, vec3(sign(v.x) * 0.52, 0.45, 0.72)));
+  float ao = abs(n.y) < 0.6 ? mix(0.66, 1.0, smoothstep(0.0, 0.4, q.y)) : n.y > 0.6 && q.y < 0.05 ? mix(0.62, 1.0, smoothstep(0.0, 0.7, (up > 0.5 ? 5.0 : 6.4) - ax)) : 1.0;
+  if (n.y < -0.6) day *= up > 0.5 ? (ax > 2.8 ? 0.62 : 0.9) : 0.5;
+  D = (sky * day * uDay55 * 0.92 + warm * (W.x * 0.85 + 0.075) * mix(1.5, 0.95, uDay55)) * ao; D = 1.3 * D / (1.0 + 0.62 * D) + vec3(0.05, 0.045, 0.04);
+  S = warm * W.y * 0.5 + sky * sp * uDay55 * fr * g * 0.75;
+}`;
+function tiMat55(k) {
+  const Q = TI55.mats || (TI55.mats = {});
+  if (Q[k]) return Q[k];
+  TI55.uCam.value || (TI55.uCam.value = new THREE76.Vector3());
+  if (k === "view" || k === "frost" || k === "bulb") {
+    const m = Q[k] = new THREE76.MeshBasicMaterial({ vertexColors: true, side: THREE76.DoubleSide });
+    if (k === "view") m.map = tiTex55(1024, 256, (x, w, h) => {
+      let g = x.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "#f4f9fc"), g.addColorStop(0.45, "#e6f0ea"), g.addColorStop(1, "#b9cf93"), x.fillStyle = g, x.fillRect(0, 0, w, h);
+      let s = 9;
+      const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+      x.filter = "blur(2.5px)";
+      for (let i = 0; i < 900; i++) { const y = h * (0.28 + r() * 0.52), q = 5 + r() * 15, px = r() * w; x.fillStyle = `hsla(${78 + r() * 34},${38 + r() * 22}%,${y < h * 0.45 ? 55 + r() * 28 : 30 + r() * 34}%,${0.35 + r() * 0.4})`; for (const o of [0, w, -w]) x.beginPath(), x.arc(px + o, y, q, 0, 7), x.fill(); }
+      x.fillStyle = "#9fbd6c", x.fillRect(0, h * 0.84, w, h * 0.16), x.filter = "none";
+    });
+    return m;
+  }
+  if (k === "blob") return Q[k] = new THREE76.MeshBasicMaterial({ map: tiTex55(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, "rgba(0,0,0,.62)"), g.addColorStop(0.55, "rgba(0,0,0,.4)"), g.addColorStop(1, "rgba(0,0,0,0)"), x.fillStyle = g, x.fillRect(0, 0, 64, 64); }, false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = Q[k] = new THREE76.MeshStandardMaterial({ vertexColors: true, side: THREE76.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0 }), gl = { wood: 1, brass: 1.6, steel: 1.2, paint: 0.28, glass: 1.8, pane: 0.5, sil: 1.5, gold: 1, china: 0.8, leather: 0.6 }[k] || 0;
+  if (k === "wood") m.map = tiTex55(512, 256, (x, w, h) => {
+    x.fillStyle = "#d9d9d9", x.fillRect(0, 0, w, h);
+    let s = 5;
+    const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 420; i++) { const y = r() * h, a = 1 + r() * 5, p = r() * 6.28, L = r() > 0.5; x.strokeStyle = L ? `rgba(255,255,255,${0.03 + r() * 0.1})` : `rgba(70,50,40,${0.03 + r() * 0.11})`, x.lineWidth = 0.5 + r() * 2.2, x.beginPath(); for (let u = 0; u <= w; u += 32) x.lineTo(u, y + Math.sin(u / w * 6.2832 + p) * a + Math.sin(u / w * 12.566 + p * 2) * a * 0.4); x.stroke(); }
+    for (let i = 0; i < 700; i++) x.fillStyle = `rgba(50,30,20,${0.08 + r() * 0.14})`, x.fillRect(r() * w, r() * h, 6 + r() * 16, 0.8);
+  });
+  if (k === "carpet") m.map = tiTex55(LITE9 ? 768 : 1024, LITE9 ? 768 : 1024, (x, w, h) => {
+    x.fillStyle = "#36534e", x.fillRect(0, 0, w, h);
+    const q = w / 1024;
+    for (const [a, b] of [[0.25, 0.25], [0.75, 0.75]]) tiWreath55(x, w * a, h * b, 1.36 * q);
+    const D = x.getImageData(0, 0, w, h), d = D.data;
+    for (let i = 0; i < d.length; i += 4) { const X = i / 4 % w, Y = i / 4 / w | 0, n = 0.8 + ((X * 7919 + Y * 104729 ^ X * Y * 31) % 97 + 97) % 97 / 97 * 0.34 + (Y % 4 < 1 ? -0.07 : 0); d[i] *= n, d[i + 1] *= n, d[i + 2] *= n; }
+    x.putImageData(D, 0, 0);
+  });
+  if (k === "rug") m.map = tiTex55(256, 256, (x, w, h) => {
+    x.fillStyle = "#456566", x.fillRect(0, 0, w, h);
+    for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) x.fillStyle = (i + j) % 2 ? "#375554" : "#567b7b", x.fillRect(i * 8 + 1, j * 8 + (i % 2) * 3, 6, 4), x.fillStyle = "rgba(190,220,210,.1)", x.fillRect(i * 8 + 2, j * 8 + (i % 2) * 3, 3, 1.6);
+  });
+  if (k === "plank") m.map = tiTex55(256, 256, (x, w, h) => {
+    x.fillStyle = "#ededed", x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 12; i++) x.fillStyle = `rgba(90,90,80,${0.02 + i * 7 % 5 * 0.02})`, x.fillRect(i * w / 12, 0, w / 12, h), x.fillStyle = "rgba(40,40,34,.5)", x.fillRect(i * w / 12, 0, 1.5, h);
+  });
+  if (k === "sten") m.map = tiTex55(512, 128, (x, w, h) => {
+    x.fillStyle = "#77745a", x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2200; i++) x.fillStyle = i % 2 ? "rgba(255,255,230,.035)" : "rgba(20,20,0,.05)", x.fillRect(i * 73 % w, i * 131 % h, 9, 3);
+    x.strokeStyle = "#b98f3e", x.lineWidth = 2, x.strokeRect(9, 9, w - 18, h - 18), x.lineCap = "round";
+    for (const cx of [70, w - 70]) for (const s of [-1, 1]) {
+      x.strokeStyle = "#d2a94f", x.lineWidth = 3.4, x.beginPath(), x.moveTo(cx, 96), x.bezierCurveTo(cx + s * 8, 60, cx + s * 44, 76, cx + s * 38, 46), x.bezierCurveTo(cx + s * 34, 30, cx + s * 14, 36, cx + s * 20, 50), x.stroke();
+      x.beginPath(), x.moveTo(cx, 74), x.bezierCurveTo(cx + s * 2, 48, cx + s * 14, 40, cx, 22), x.stroke(), x.fillStyle = "#d2a94f";
+      for (const [a, b] of [[28, 84], [46, 62], [30, 28], [9, 32]]) x.beginPath(), x.ellipse(cx + s * a, b, 7, 3.4, s * 0.7, 0, 7), x.fill();
+    }
+  });
+  if (k === "gold") m.map = tiTex55(64, 32, (x, w, h) => { x.fillStyle = "#a88a50", x.fillRect(0, 0, w, h), x.strokeStyle = "#fff0c4", x.lineWidth = 9; for (let i = -1; i < 4; i++) x.beginPath(), x.moveTo(i * 32 - 8, h + 4), x.lineTo(i * 32 + 24, -4), x.stroke(); });
+  if (k === "cane") m.map = tiTex55(64, 64, (x) => { x.fillStyle = "#c69a5a", x.fillRect(0, 0, 64, 64), x.fillStyle = "#4a3018"; for (let i = 0; i < 16; i++) x.beginPath(), x.arc((i % 4) * 16 + 8, (i >> 2) * 16 + 8, 4.5, 0, 7), x.fill(); });
+  if (k === "pane") m.transparent = true, m.opacity = 0.07, m.depthWrite = false;
+  if (k === "glass") m.transparent = true, m.opacity = 0.3, m.depthWrite = false;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDay55 = TI55.uDay, sh.uniforms.uCam55 = TI55.uCam;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP55; varying vec3 vN55;").replace("#include <begin_vertex>", `#include <begin_vertex>
+  #ifdef USE_INSTANCING
+  vP55 = (instanceMatrix * vec4(transformed, 1.0)).xyz; vN55 = mat3(instanceMatrix) * normal;
+  #else
+  vP55 = transformed; vN55 = normal;
+  #endif`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + TI_LIT55).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+  { vec3 tV = normalize(uCam55 - vP55), tN = normalize(vN55), tD, tS; if (dot(tN, tV) < 0.0) tN = -tN; ti55(vP55, tN, tV, ${gl.toFixed(2)}, tD, tS);
+  reflectedLight.directDiffuse *= 0.05; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectDiffuse = diffuseColor.rgb * tD; reflectedLight.indirectSpecular = tS${k === "brass" || k === "gold" || k === "steel" ? " * (diffuseColor.rgb * 1.6 + 0.1)" : ""}; }`);
+  };
+  m.customProgramCacheKey = () => "ti55-" + gl;
+  return m;
+}
+function tiRoom55(K) {
+  const T = tb55(), PI = Math.PI, { UP, H1, D, E, R: R5, CL, CW, u0, u1, wx, wu, mu, cu, uE, el } = TI55, sin = Math.sin, cos = Math.cos;
+  const CH = "#7c4730", CH2 = "#945a3b", BN = "#bb8a5c", BN2 = "#c59264", RD = "#824335", WH = "#cdc9bc", DK = "#563220", BR = "#c8973f", GN = "#2c5b4c";
+  const W0 = [], W1 = [], seats = [], acts = [], signs = [], wall = (lv, x, z, w, d) => (lv ? W1 : W0).push([x, z, w, d]), blobs = [];
+  const blob = (x, z, w, d, lv) => blobs.push(T.at(x, lv * UP + 0.012, z, 0, 0, 0, [w, 1, d]));
+  K.W = TI55.W, K.D = D, K.H = UP + 4.6;
+  /* ======== the decks ======== */
+  const up = (k, x0, x1, a, b, y, c, n = 1) => T.q(k, [x0, y, -a], [x1, y, -a], [x1, y, -b], [x0, y, -b], c, [[a, x0], [a, x1], [b, x1], [b, x0]]);
+  up("rug", -6.6, 6.6, 0, D + 0.4, 0, "#ffffff");
+  for (const q of [[-E - 0.3, E + 0.3, 0, wu], [-E - 0.3, -wx, wu, u1], [wx, E + 0.3, wu, u1], [-E - 0.3, E + 0.3, u1, D + 0.4]]) up("carpet", ...q, UP, "#ffffff");
+  for (const q of [[-6.6, 6.6, 0, wu], [-6.6, -wx, wu, u1], [wx, 6.6, wu, u1], [-6.6, 6.6, u1, D + 0.4]]) up("plank", ...q, H1, "#a19e91");
+  /* the edge of the stairwell */
+  for (const s of [-1, 1]) T.b("wood", 0.06, UP - H1 + 0.14, u1 - wu, s * wx, (UP + H1) / 2, -(wu + u1) / 2, CH2);
+  for (const u of [wu, u1]) T.b("wood", wx * 2, UP - H1 + 0.14, 0.06, 0, (UP + H1) / 2, -u, CH2);
+  /* ======== downstairs: beams, girders with a gold rope along them, bulbs, fluted columns ======== */
+  const beam = [[-0.05, 0], [-0.05, -0.1], [-0.03, -0.13], [0.03, -0.13], [0.05, -0.1], [0.05, 0]];
+  for (let u = 0.5; u < D; u += 0.72) {
+    const w = Math.min(6.5, tiHw55(u, R5) + 0.1), L = u > wu - 0.1 && u < u1 + 0.1 ? [[-w, -wx], [wx, w]] : u > mu && u < cu ? [[-w, -CW], [CW, w]] : [[-w, w]];
+    for (const [a, b] of L) T.sw("paint", beam, [[a, H1, -u], [b, H1, -u]], "#bfbbae");
+  }
+  const gird = [[-0.13, 0], [-0.13, -0.17], [-0.1, -0.22], [0.1, -0.22], [0.13, -0.17], [0.13, 0]], rope = [[-0.018, -0.018], [-0.018, 0.018], [0.018, 0.018], [0.018, -0.018]];
+  for (const s of [-1, 1]) for (const [x, b] of [[2.85, 46.2], [5.3, 42]]) {
+    T.sw("paint", gird, [[s * x, H1 - 0.02, -0.2], [s * x, H1 - 0.02, -b]], WH);
+    for (const o of [-1, 1]) T.sw("gold", rope, [[s * x + o * 0.14, H1 - 0.17, -0.2], [s * x + o * 0.14, H1 - 0.17, -b]], "#e8c064", true);
+  }
+  const bulb = (t, x, y, z, side = 0) => {
+    t.l("brass", [[0, 0.02], [0.07, 0.02], [0.07, 0], [0.035, -0.03], [0.035, -0.1], [0, -0.1]], 10, x, y, z, "#5a4326");
+    t.l("bulb", [[0.012, -0.1], [0.034, -0.15], [0.036, -0.18], [0.016, -0.225], [0, -0.23]], 8, x, y, z, "#ffd08a");
+  };
+  const BL = [];
+  for (let k = 0; k < 16; k++) { const u = (k + 0.5) * 3; if (u > D) break; for (const x of [-4.1, -1.4, 1.4, 4.1]) if (Math.abs(x) < tiHw55(u, R5) - 0.4 && !(Math.abs(x) < 2 && u > wu - 0.6 && u < cu + 0.5)) BL.push(T.at(x, H1 - 0.01, -u)); }
+  T.inst((t) => bulb(t, 0, 0, 0), BL);
+  const column = (t, h, sq = 0.3) => {
+    const g = new THREE76.CylinderGeometry(0.082, 0.094, h - 0.34, 28, 1, true), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) if (i % 29 % 2) P.setX(i, P.getX(i) * 0.9), P.setZ(i, P.getZ(i) * 0.9);
+    const f = g.toNonIndexed();
+    f.computeVertexNormals(), t.add("wood", f, RD, t.at(0, 0.14 + (h - 0.34) / 2, 0), 1);
+    t.l("wood", [[0.15, 0], [0.15, 0.05], [0.125, 0.07], [0.135, 0.1], [0.1, 0.14]], 16, 0, 0, 0, RD);
+    t.l("wood", [[0.085, 0], [0.1, 0.03], [0.09, 0.05], [0.14, 0.11], [0.15, 0.13]], 16, 0, h - 0.22, 0, RD);
+    t.b("wood", sq, 0.045, sq, 0, h - 0.07, 0, DK), t.b("wood", sq - 0.05, 0.045, sq - 0.05, 0, h - 0.025, 0, RD);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) t.s("wood", 0.035, a * (sq / 2 - 0.02), h - 0.1, b * (sq / 2 - 0.02), DK);
+  }, C0 = [], C1 = [];
+  for (const s of [-1, 1]) {
+    for (let u = 2.6; u < 45; u += 3.05) u > wu - 1 && u < 12 || (C0.push(T.at(s * 2.85, 0, -u)), wall(0, s * 2.85, -u, 0.3, 0.3), blob(s * 2.85, -u, 0.6, 0.6, 0));
+    for (const u of [28.4, 31.4, 34.4, 37.4, 40.4]) C0.push(T.at(s * 5.3, 0, -u)), wall(0, s * 5.3, -u, 0.3, 0.3);
+    for (let u = 2.2; u < 43.5; u += 3.2) C1.push(T.at(s * CL, UP, -u)), wall(1, s * CL, -u, 0.28, 0.28), blob(s * CL, -u, 0.6, 0.6, 1);
+  }
+  T.inst((t) => column(t, H1 - 0.22), C0), T.inst((t) => column(t, 2.42), C1);
+  /* ======== walls ======== */
+  const sill = [[0, 0], [0.05, 0.01], [0.06, 0.04], [0.03, 0.06], [0, 0.07]], crown = [[0, 0], [0.03, 0.02], [0.05, 0.08], [0.1, 0.12], [0.12, 0.17], [0, 0.17]];
+  /* a length of window wall: a raised panel under it, a sash window that goes up and down */
+  const winBay = (f, w, h, v0 = 0.98, v1 = 2.28, tint = BN, post = true) => {
+    f("wood", w, v0, 0.06, 0, v0 / 2, -0.03, CH), f.rp(w - 0.3, v0 - 0.34, 0, v0 / 2 + 0.04, 0.005, tint);
+    f("wood", w, 0.16, 0.03, 0, 0.08, 0.012, DK), f("wood", w, 0.05, 0.12, 0, v0, 0.03, CH2), f("wood", w, 0.03, 0.08, 0, v0 - 0.045, 0.02, CH);
+    f("wood", w, h - v1, 0.06, 0, (h + v1) / 2, -0.03, CH2), f.rp(w - 0.3, Math.max(0.12, h - v1 - 0.26), 0, (h + v1) / 2 + 0.02, 0.005, CH2, 0.03), f("wood", w, 0.06, 0.1, 0, v1 + 0.03, 0.02, CH);
+    const o = T.rnd(), W3 = w - 0.24, H3 = v1 - v0, vm = (v0 + v1) / 2;
+    f.q("view", -W3 / 2, v0, W3 / 2, v1, -0.2, "#ffffff", [[o, 0.08], [o + W3 * 0.16, 0.08], [o + W3 * 0.16, 0.92], [o, 0.92]]);
+    for (const s of [-1, 1]) f("wood", 0.05, H3, 0.16, s * (W3 / 2 - 0.02), vm, -0.1, CH), f("wood", 0.045, H3, 0.04, s * (W3 / 2 - 0.06), vm, -0.07, CH2);
+    f("wood", W3, 0.05, 0.05, 0, vm, -0.08, CH2), f("wood", W3, 0.06, 0.04, 0, v0 + 0.04, -0.07, CH2), f("wood", W3, 0.05, 0.04, 0, v1 - 0.03, -0.1, CH2);
+    f("pane", W3, H3, 0.006, 0, vm, -0.09, "#dfeef0");
+    if (post) for (const s of [-1, 1]) f("wood", 0.11, h, 0.25, s * (w / 2 - 0.01), h / 2, -0.085, CH), f("wood", 0.1, 0.1, 0.07, s * (w / 2 - 0.03), h - 0.05, 0.02, DK);
+  };
+  /* a length of panelling: two rows of raised panels between pilasters */
+  const panBay = (f, w, h, a = BN, b = CH, rail = 0.92) => {
+    f("wood", w, h, 0.05, 0, h / 2, -0.025, b), f("wood", w, 0.17, 0.03, 0, 0.085, 0.012, DK);
+    f.rp(w - 0.34, rail - 0.36, 0, rail / 2 + 0.06, 0.002, a), f.rp(w - 0.34, h - rail - 0.4, 0, (h + rail) / 2 - 0.02, 0.002, a, 0.07, 0.028);
+    f("wood", w, 0.05, 0.05, 0, rail, 0.02, CH2), f("wood", w, 0.05, 0.06, 0, h - 0.06, 0.02, CH2);
+    for (const s of [-1, 1]) f("wood", 0.1, h - 0.14, 0.035, s * (w / 2 - 0.03), h / 2, 0.012, CH2), f("wood", 0.15, 0.07, 0.07, s * (w / 2 - 0.03), h - 0.13, 0.02, CH2), f("wood", 0.13, 0.05, 0.055, s * (w / 2 - 0.03), h - 0.19, 0.018, CH);
+  };
+  const door = (f, w, h, no, c = CH2) => {
+    f("wood", w, h, 0.05, 0, h / 2, -0.025, CH);
+    const dw = 0.74, dh = Math.min(2.02, h - 0.3);
+    f("wood", dw, dh, 0.05, 0, dh / 2, 0.0, c), f.rp(dw - 0.2, 0.62, 0, 0.5, 0.027, BN), f.rp(dw - 0.2, dh - 1.14, 0, (dh + 0.96) / 2, 0.027, BN);
+    for (const s of [-1, 1]) f("wood", 0.09, dh + 0.1, 0.07, s * (dw / 2 + 0.045), dh / 2 + 0.05, 0.02, CH2), f("wood", 0.1, h - 0.1, 0.035, s * (w / 2 - 0.03), h / 2, 0.012, CH2);
+    f("wood", dw + 0.24, 0.1, 0.09, 0, dh + 0.08, 0.025, CH2), f.rp(dw, Math.max(0.12, h - dh - 0.3), 0, (h + dh) / 2 + 0.05, 0.002, BN, 0.03);
+    T.s("brass", 0.032, ...f.p(0.29, 1, 0.075), BR), f("brass", 0.05, 0.16, 0.012, 0.29, 1, 0.03, BR);
+    for (const v of [0.3, 1.7]) f("brass", 0.02, 0.11, 0.03, -0.36, v, 0.035, BR);
+    if (no) f("brass", 0.13, 0.075, 0.012, 0, 1.78, 0.056, BR), signs.push([String(no), f, 0, 1.78, 0.066, 0.11, 0.06, 2]);
+  };
+  const sconce = (f, v = 2.02) => {
+    T.add("brass", new THREE76.CylinderGeometry(0.06, 0.07, 0.025, 12), "#9a7434", f.m(0, v, 0.015, PI / 2)), T.tube("brass", [[0, 0, 0], [0, -0.05, 0.1], [0, -0.03, 0.19], [0, 0.04, 0.2]], 0.011, "#9a7434", 10, 5, f.m(0, v, 0.02));
+    T.add("brass", new THREE76.CylinderGeometry(0.022, 0.022, 0.06, 8), "#6a4c22", f.m(0, v + 0.05, 0.22)), T.add("bulb", new THREE76.SphereGeometry(0.036, 8, 7), "#ffd08a", f.m(0, v - 0.02, 0.22, 0, 0, [1, 1.5, 1]));
+  };
+  const LM = (s, x, u, lv) => T.F(s * x, lv * UP, -u, -s * PI / 2);
+  /* ---- downstairs, both sides ---- */
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 8; i++) winBay(LM(s, R5, 0.69 + i * 1.34, 0), 1.34, H1);
+    for (let i = 0; i < 12; i++) { const u = 11.4 + i * 1.3, f = LM(s, R5, u, 0); s > 0 && i === 7 || s < 0 && i === 9 ? door(f, 1.3, H1) : panBay(f, 1.3, H1), i % 3 === 1 && sconce(f); }
+    for (let i = 0; i < 8; i++) winBay(LM(s, R5, 27.06 + i * 1.32, 0), 1.32, H1);
+    /* ---- upstairs: the staterooms, two panels then a door with a number on it ---- */
+    for (let i = 0; i < 35; i++) { const u = 0.53 + i * 1.06, f = LM(s, E, u, 1), q = i % 3; u > uE - 0.1 || (q === 1 && i < 34 ? door(f, 1.06, 2.5, (s > 0 ? 2 : 1) + (i / 3 | 0) * 2) : panBay(f, 1.06, 2.5)); }
+    for (let k = 0; k < 12; k++) { const u = (k + 0.5) * 3.2; u < uE && sconce(LM(s, E, u, 1)); }
+  }
+  /* the round end of each, full of windows */
+  for (const [lv, r] of [[0, R5], [1, E]]) {
+    const n = lv ? 15 : 17, P = [];
+    for (let i = 0; i <= 200; i++) { const a = i / 200 * PI; P.push([cos(a) * r, -(uE + sin(a) * el)]); }
+    let L = 0;
+    const S = [0];
+    for (let i = 1; i <= 200; i++) S.push(L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const on = (q) => { let i = 1; while (i < 200 && S[i] < q) i++; const t = (q - S[i - 1]) / (S[i] - S[i - 1]); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; };
+    for (let i = 0; i < n; i++) {
+      const a = on(L * i / n), b = on(L * (i + 1) / n), dx = b[0] - a[0], dz = b[1] - a[1], w = Math.hypot(dx, dz);
+      winBay(T.F((a[0] + b[0]) / 2, lv * UP, (a[1] + b[1]) / 2, Math.atan2(dz, -dx)), w + 0.02, lv ? 2.5 : H1, 0.98, lv ? 2.1 : 2.28);
+    }
+    for (let u = uE + 1; u < D + 0.5; u += 0.5) { const h = tiHw55(Math.min(u, D - 0.25), r) - 0.08; for (const s of [-1, 1]) wall(lv, s * (h + 18) / 2, -u, 18 - h, 0.5); }
+    wall(lv, 0, -(D + 3), 14, 6.5);
+  }
+  for (const s of [-1, 1]) wall(1, s * (E + 18) / 2, -uE / 2, 18 - E, uE + 1);
+  /* ---- the way in: a panelled end wall, double doors ---- */
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) panBay(T.F(s * (1.9 + i * 1.22), 0, 0, PI), 1.22, H1);
+  { const f = T.F(0, 0, 0, PI); f("wood", 2.6, H1 - 2.3, 0.06, 0, (H1 + 2.3) / 2, -0.03, CH2), f.q("view", -1.2, 0, 1.2, 2.3, -0.04, "#ffffff", [[0, 0.05], [0.3, 0.05], [0.3, 0.95], [0, 0.95]]); for (const s of [-1, 1]) f("wood", 0.13, 2.4, 0.12, s * 1.24, 1.2, 0.02, CH2), f("wood", 0.06, 2.3, 1.1, s * 1.15, 1.15, 0.52, CH), f("brass", 0.03, 0.5, 0.05, s * 1.1, 1.1, 0.95, BR); f("wood", 2.7, 0.14, 0.14, 0, 2.35, 0.03, CH2); }
+  /* ---- the front of the hall upstairs: windows over the bow, and the doors out on deck ---- */
+  for (let i = 0; i < 8; i++) { const x = -4.375 + i * 1.25, f = T.F(x, UP, 0, PI); i === 3 || i === 4 ? door(f, 1.25, 2.5, 0, CH) : winBay(f, 1.25, 2.5, 0.98, 2.1); }
+  acts.push({ at: [0, -1.2], r: 1.6, ic: "🪜", label: "Up to the hurricane deck", act: "lift", lv: 1 });
+  /* ======== upstairs: low ceiling down each side, and the long white roof of arches over the middle ======== */
+  for (const s of [-1, 1]) {
+    T.q("plank", [s * CL, UP + 2.5, 0], [s * (E + 0.1), UP + 2.5, 0], [s * (E + 0.1), UP + 2.5, -D], [s * CL, UP + 2.5, -D], "#969384", [[0, 0], [0, 0], [0, 0], [0, 0]]);
+    for (let u = 0.5; u < 44; u += 0.8) { const w = tiHw55(u, E); w > CL + 0.3 && T.sw("paint", beam, [[s * CL, UP + 2.5, -u], [s * (w + 0.05), UP + 2.5, -u]], "#b7b4a6"); }
+    /* the long beam over the columns, a gold rope under its cornice */
+    const a = [s * CL, UP + 2.42, -0.05], b = [s * CL, UP + 2.42, -42.6];
+    T.b("paint", 0.2, 0.34, 42.6, s * CL, UP + 2.58, -21.3, WH);
+    const P = s < 0 ? [b, a] : [a, b], q = (o) => P.map((p) => [p[0] - s * o, p[1], p[2]]);
+    T.sw("paint", [[0, 0.02], [0.03, 0.06], [0.03, 0.12], [0.09, 0.2], [0.13, 0.25], [0.14, 0.3], [0, 0.34]].map(([x, y]) => [-x, y]), q(0.1), WH), T.sw("gold", rope, q(0.14).map((p) => [p[0], p[1] + 0.09, p[2]]), "#e8c064", true);
+    T.sw("gold", rope, P.map((p) => [p[0] + s * 0.11, p[1] + 0.06, p[2]]), "#c9a24e", true);
+  }
+  const RF = (x) => UP + 4.18 - 0.62 * (x / 3.02) ** 2, uF = 42, bay = 1.05, nB = Math.floor(uF / bay);
+  for (let i = 0; i < nB; i++) {
+    const a = i * bay, b = a + bay, n = 16;
+    /* the roof between two ribs, stencilled in gold */
+    for (let j = 0; j < n; j++) { const x0 = -3.02 + j * 6.04 / n, x1 = x0 + 6.04 / n; T.q("sten", [x0, RF(x0), -a], [x1, RF(x1), -a], [x1, RF(x1), -b], [x0, RF(x0), -b], "#ffffff", [[j / n, 0], [(j + 1) / n, 0], [(j + 1) / n, 1], [j / n, 1]], true); }
+    for (const s of [-1, 1]) {
+      const f = T.F(s * 2.97, UP, -(a + bay / 2), -s * PI / 2);
+      f.q("frost", -bay / 2 + 0.06, 2.8, bay / 2 - 0.06, 3.46, -0.03, "#eef4f8", [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      f("paint", bay, 0.06, 0.1, 0, 2.79, 0, WH), f("paint", bay, 0.16, 0.1, 0, 3.53, 0, WH);
+      for (const u of [-bay / 2, 0, bay / 2]) f("paint", u ? 0.1 : 0.035, 0.72, u ? 0.1 : 0.05, u, 3.14, 0, WH);
+    }
+  }
+  const ribs = [];
+  for (let i = 0; i <= nB; i++) Math.abs(i * bay - mu) < 0.3 || ribs.push(T.at(0, 0, -i * bay));
+  T.inst((t) => {
+    const n = 16, hw = 0.055;
+    for (let j = 0; j < n; j++) {
+      const x0 = -3 + j * 6 / n, x1 = x0 + 6 / n, y0 = RF(x0), y1 = RF(x1), d = 0.14;
+      for (const z of [-hw, hw]) t.q("paint", [x0, y0, z], [x1, y1, z], [x1, y1 - d, z], [x0, y0 - d, z], WH, [[0, 0], [0.3, 0], [0.3, 0.1], [0, 0.1]]);
+      t.q("paint", [x0, y0 - d, -hw], [x1, y1 - d, -hw], [x1, y1 - d, hw], [x0, y0 - d, hw], WH, [[0, 0], [0.3, 0], [0.3, 0.1], [0, 0.1]]);
+    }
+    /* the knees: each springs from the cornice and sweeps up into the roof */
+    for (const s of [-1, 1]) {
+      const K2 = (a, r) => [s * (1.15 + (1.6 + r) * cos(a)), UP + 2.72 + (1.22 + r) * sin(a)], m = 12;
+      for (let j = 0; j < m; j++) {
+        const a = j / m * 1.5, b = (j + 1) / m * 1.5, p = K2(a, 0.07), q = K2(b, 0.07), p2 = K2(a, -0.07), q2 = K2(b, -0.07);
+        for (const z of [-hw, hw]) t.q("paint", [...p, z], [...q, z], [...q2, z], [...p2, z], WH, [[0, 0], [0.2, 0], [0.2, 0.1], [0, 0.1]]);
+        for (const [e, g] of [[p, q], [p2, q2]]) t.q("paint", [...e, -hw], [...g, -hw], [...g, hw], [...e, hw], WH, [[0, 0], [0.2, 0], [0.2, 0.1], [0, 0.1]]);
+      }
+    }
+  }, ribs);
+  for (const u of [0.02, uF]) for (let j = 0; j < 8; j++) { const x0 = -3.02 + j * 0.755, x1 = x0 + 0.755; T.q("paint", [x0, UP + 2.45, -u], [x1, UP + 2.45, -u], [x1, RF(x1), -u], [x0, RF(x0), -u], WH, [[0, 0], [0.7, 0], [0.7, 1], [0, 1]]); }
+  T.q("plank", [-4.4, UP + 2.5, -uF], [4.4, UP + 2.5, -uF], [4.4, UP + 2.5, -D - 0.2], [-4.4, UP + 2.5, -D - 0.2], "#969384", []);
+  /* brass chandeliers, four frosted globes on each */
+  for (const u of [7.4, 31, 38]) {
+    const y = RF(0) - 0.14;
+    T.l("brass", [[0, 0], [0.2, 0], [0.2, -0.03], [0.1, -0.06], [0.03, -0.09], [0.025, -0.34], [0.07, -0.38], [0.07, -0.44], [0.02, -0.48], [0, -0.5]], 16, 0, y, -u, BR), T.l("paint", [[0.34, 0.012], [0.34, -0.015], [0.2, -0.03]], 20, 0, y, -u, WH);
+    for (let i = 0; i < 4; i++) { const m = T.at(0, y - 0.4, -u, i * PI / 2 + PI / 4); T.tube("brass", [[0, 0, 0.05], [0, -0.05, 0.16], [0, 0.06, 0.27], [0, 0.04, 0.34], [0, -0.05, 0.34]], 0.013, BR, 14, 6, m); m.multiply(T.at(0, -0.15, 0.34)); T.l("brass", [[0.045, 0.1], [0.05, 0.07], [0.03, 0.05]], 10, 0, 0, 0, BR, m), T.add("bulb", new THREE76.SphereGeometry(0.1, 14, 10), "#ffe9bd", m); }
+  }
+  /* ======== the stairs ======== */
+  const n = 17, rs = UP / n, tr = (u1 - u0) / (n - 1), sw = 0.94;
+  for (let i = 0; i < n; i++) {
+    const u = u0 + i * tr, y = (i + 1) * rs;
+    T.b("wood", sw * 2, rs, 0.03, 0, y - rs / 2, -u, "#7d3a1c");
+    if (i < n - 1) T.b("fab", sw * 2 - 0.1, 0.03, tr + 0.04, 0, y - 0.012, -u - tr / 2, "#6d5140"), T.b("brass", sw * 2 - 0.06, 0.035, 0.035, 0, y - 0.012, -u + 0.02, "#b98c42");
+  }
+  T.b("fab", sw * 2 - 0.1, 0.012, 0.5, 0, UP + 0.004, -u1 - 0.24, "#6a4a3c");
+  for (const s of [-1, 1]) {
+    const x = s * (sw + 0.05), v = (u, y) => [x, y, -u];
+    T.q("wood", v(u0 - 0.12, 0), v(u0 + 0.2, 0), v(u1, UP - 0.25), v(u1, UP + 0.1), CH2, [[0, 0], [0, 0.3], [6, 0.3], [6, 0]]), T.q("wood", v(u0 - 0.12, 0), v(u1, UP + 0.1), v(u1, UP + 0.14), v(u0 - 0.12, 0.22), CH2, [[0, 0], [6, 0], [6, 0.2], [0, 0.2]]);
+    T.sw("wood", [[-0.05, 0], [-0.05, 0.05], [0.05, 0.05], [0.05, 0]], [v(u0 - 0.1, 0.2), v(u1, UP + 0.12)], CH, true);
+    T.q("wood", v(u0 + 0.2, 0), v(u1, 0), v(u1, UP - 0.25), v(u0 + 0.2, 0), CH, [[0, 0], [5, 0], [5, 3], [0, 0]]);
+    for (let i = 1; i < 4; i++) { const u = u0 + 1 + i * 1.02, h = (u - u0 - 0.5) * UP / (u1 - u0) - 0.55; T.F(x + s * 0.005, 0, -u, s * PI / 2).rp(0.78, h, 0, 0.16 + h / 2, 0, BN); }
+  }
+  T.b("wood", sw * 2, UP - 0.3, 0.04, 0, (UP - 0.3) / 2, -u1, CH);
+  /* turned balusters, and a fretted rail over them */
+  const bal = (t, h) => {
+    t.b("wood", 0.072, 0.15, 0.072, 0, 0.075, 0, CH2), t.b("wood", 0.066, 0.13, 0.066, 0, h - 0.065, 0, CH2);
+    t.l("wood", [[0.034, 0.15], [0.022, 0.17], [0.034, 0.19], [0.03, 0.22], [0.021, 0.27], [0.026, 0.38], [0.033, h - 0.3], [0.022, h - 0.22], [0.034, h - 0.2], [0.022, h - 0.17], [0.033, h - 0.13]], 9, 0, 0, 0, BN2);
+  }, cap = [[-0.085, 0], [-0.1, 0.025], [-0.085, 0.05], [-0.045, 0.075], [0.045, 0.075], [0.085, 0.05], [0.1, 0.025], [0.085, 0]], under = [[-0.05, -0.09], [-0.065, -0.05], [-0.05, 0], [0.05, 0], [0.065, -0.05], [0.05, -0.09]];
+  const well = [], rr = 0.16, X = wx + 0.06, U = wu - 0.06;
+  for (let i = 0; i <= 6; i++) well.push([X - rr + rr * cos(i / 6 * PI / 2 + 0) , 0, -(U + rr - rr * sin(i / 6 * PI / 2))]);
+  const path = [[X, 0, -u1 - 0.02], ...well, ...well.slice().reverse().map((p) => [-p[0], 0, p[2]]), [-X, 0, -u1 - 0.02]], lift = (h) => path.map((p) => [p[0], UP + h, p[2]]);
+  T.sw("wood", cap, lift(0.94), BN2, true), T.sw("wood", under, lift(0.94), CH2, true), T.sw("wood", [[-0.09, 0], [-0.09, 0.05], [-0.06, 0.085], [0.06, 0.085], [0.09, 0.05], [0.09, 0]], lift(0), CH2);
+  const B1 = [], FR = [], nx = 11, nz = 15;
+  for (let i = 0; i < nx; i++) { const x = (i / (nx - 1) * 2 - 1) * (X - 0.12); B1.push(T.at(x, UP + 0.08, -U)), i < nx - 1 && FR.push([T.at(x + (X - 0.12) / (nx - 1), UP + 0.85, -U), (X - 0.12) * 2 / (nx - 1)]); }
+  for (const s of [-1, 1]) for (let i = 0; i < nz; i++) { const u = U + 0.3 + i / (nz - 1) * (u1 - U - 0.6); B1.push(T.at(s * X, UP + 0.08, -u)), i < nz - 1 && FR.push([T.at(s * X, UP + 0.85, -u - (u1 - U - 0.6) / (nz - 1) / 2, PI / 2), (u1 - U - 0.6) / (nz - 1)]); }
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) B1.push(T.at(s * (1.27 + i * 0.28), UP + 0.08, -u1 - 0.02));
+  T.inst((t) => bal(t, 0.78), B1);
+  /* carved brackets between them */
+  T.inst((t) => {
+    const w = 0.37 / 2, s = new THREE76.Shape();
+    s.moveTo(-w, 0), s.lineTo(w, 0), s.lineTo(w, -0.11), s.quadraticCurveTo(w * 0.85, -0.04, 0, -0.035), s.quadraticCurveTo(-w * 0.85, -0.04, -w, -0.11), s.closePath();
+    t.add("wood", new THREE76.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false, curveSegments: 6 }), BN, t.at(0, 0, -0.015), 0);
+    for (const a of [-1, 1]) for (const z of [-0.018, 0.018]) t.add("wood", new THREE76.TorusGeometry(0.026, 0.008, 4, 12), CH2, t.at(a * w * 0.72, -0.035, z)), t.s("wood", 0.012, a * w * 0.72, -0.035, z, BN2, 1, 1, 1, 6, 5);
+    t.s("wood", 0.024, 0, -0.016, 0, CH2, 1.6, 0.6, 0.9, 8, 5);
+  }, FR.map(([m, w]) => m.multiply(T.at(0, 0, 0, 0, 0, 0, [w / 0.37, 1, 1]))));
+  /* the big posts */
+  const newel = (t, h = 1.12) => {
+    t.b("wood", 0.27, 0.16, 0.27, 0, 0.08, 0, CH2), t.b("wood", 0.21, h - 0.16, 0.21, 0, h / 2 + 0.08, 0, BN2);
+    for (let i = 0; i < 4; i++) { const f = t.F(sin(i * PI / 2) * 0.105, 0, cos(i * PI / 2) * 0.105, i * PI / 2); f.rp(0.14, h - 0.5, 0, h / 2, 0.001, CH2, 0.02, 0.012), f("wood", 0.05, 0.05, 0.012, 0, h - 0.12, 0.008, CH2, PI / 4); }
+    t.b("wood", 0.27, 0.035, 0.27, 0, h + 0.015, 0, CH2), t.b("wood", 0.31, 0.04, 0.31, 0, h + 0.05, 0, BN2), t.b("wood", 0.25, 0.05, 0.25, 0, h + 0.095, 0, CH2);
+    t.r("wood", 0.22, 0.14, 0.22, 0.06, 0, h + 0.17, 0, CH2, 0, 0, 4);
+  }, NW = [];
+  for (const s of [-1, 1]) NW.push(T.at(s * (sw + 0.05), 0, -u0 + 0.2), T.at(s * (sw + 0.07), UP, -u1 - 0.02), T.at(s * X, UP, -u1 - 0.02));
+  T.inst((t) => newel(t), NW);
+  for (const s of [-1, 1]) {
+    const x = s * (sw + 0.05), a = [x, 0.96, -u0 + 0.14], b = [x, UP + 0.94, -u1 + 0.08];
+    T.sw("wood", cap, [a, b], BN2, true), T.sw("wood", under, [a, b], CH2, true);
+    T.sw("wood", cap, [[s * (sw + 0.17), UP + 0.94, -u1 - 0.02], [s * (X - 0.1), UP + 0.94, -u1 - 0.02]], BN2, true), T.sw("wood", [[-0.09, 0], [-0.06, 0.085], [0.06, 0.085], [0.09, 0]], [[s * sw, UP, -u1 - 0.02], [s * X, UP, -u1 - 0.02]], CH2);
+  }
+  { const S = []; for (const s of [-1, 1]) for (let i = 0; i < n - 2; i++) { const u = u0 + 0.1 + (i + 0.5) * tr, y = (u - u0) / (u1 - u0) * UP + 0.2; S.push(T.at(s * (sw + 0.05), y, -u)); } T.inst((t) => bal(t, 0.77), S); }
+  for (const lv of [0, 1]) for (const s of [-1, 1]) wall(lv, s * (sw + 0.07), -(u0 + u1) / 2, 0.22, u1 - u0 + 0.3);
+  wall(0, 0, -u1 - 0.05, 2, 0.3);
+  for (const s of [-1, 1]) wall(1, s * X, -(wu + u1) / 2, 0.24, u1 - wu + 0.24), wall(1, s * 1.43, -u1, 0.86, 0.24);
+  wall(1, 0, -U, X * 2 + 0.2, 0.24);
+  /* ======== the engine casing, up through both decks; its front is the great mirror ======== */
+  const cL = (cu - mu) / 7;
+  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const f = T.F(s * CW, UP, -(mu + (i + 0.5) * cL), s * PI / 2); panBay(f, cL, 2.4, BN, CH2), i % 3 === 1 && sconce(f); }
+  for (const s of [-1, 1]) { T.b("paint", 0.06, 1.8, cu - mu, s * (CW - 0.02), UP + 3.25, -(mu + cu) / 2, WH); const P = [[s * CW, UP + 2.36, -mu], [s * CW, UP + 2.36, -cu]]; T.sw("paint", crown.map(([o, h]) => [-o, h]), s > 0 ? P.reverse() : P, WH); for (let i = 0; i < 7; i++) { const f = T.F(s * (CW + 0.01), UP, -(mu + (i + 0.5) * cL), s * PI / 2); f.rp(cL - 0.2, 0.62, 0, 2.98, 0.002, WH, 0.04, -0.014, "paint"); } }
+  { const f = T.F(0, UP, -cu, PI); for (const u of [-1.07, 0, 1.07]) panBay(T.F(...f.p(u, 0, 0), PI), 1.07, 2.4, BN, CH2); f("paint", CW * 2, 1.8, 0.05, 0, 3.25, 0, WH); T.sw("paint", crown.map(([o, h]) => [-o, h]), [[-CW, UP + 2.36, -cu], [CW, UP + 2.36, -cu]].reverse(), WH); }
+  const mf = T.F(0, UP, -mu, 0), mw = 1.62, m0 = 0.72, m1 = 2.0;
+  {
+    const f = mf;
+    f("paint", CW * 2, 1.9, 0.06, 0, 3.2, -0.03, WH);
+    for (const [u, w] of [[-1.12, 0.86], [0, 1.2], [1.12, 0.86]]) f.rp(w, 0.86, u, 3.3, 0.002, WH, 0.05, -0.016, "paint");
+    for (const v of [2.62, 2.7, 2.78]) f("paint", CW * 2 + (v - 2.55) * 0.5, 0.06, 0.12 + (v - 2.6) * 0.5, 0, v, 0.04, WH);
+    f("wood", CW * 2, 2.6, 0.05, 0, 1.3, -0.025, CH2), f("wood", CW * 2, 0.18, 0.1, 0, 0.09, 0.03, DK);
+    f.rp(mw - 0.1, m0 - 0.34, 0, 0.42, 0.03, BN);
+    for (const s of [-1, 1]) {
+      f("wood", 0.34, 2.06, 0.1, s * (mw / 2 + 0.2), 1.03, 0.05, BN2), f.rp(0.22, 1.3, s * (mw / 2 + 0.2), 1.25, 0.1, CH2, 0.03, 0.016), f.rp(0.22, 0.36, s * (mw / 2 + 0.2), 0.38, 0.1, CH2, 0.03, 0.016);
+      for (const q of [-0.13, 0.13]) f("wood", 0.03, 1.9, 0.03, s * (mw / 2 + 0.2) + q, 1.06, 0.11, CH2);
+      f("wood", 0.4, 0.06, 0.16, s * (mw / 2 + 0.2), 2.03, 0.06, CH2), f("wood", 0.38, 0.12, 0.14, s * (mw / 2 + 0.2), 0.14, 0.06, CH2);
+      f.rp(0.36, 1.9, s * (CW - 0.2), 1.2, 0.002, BN, 0.04);
+    }
+    f("wood", mw + 0.06, 0.06, 0.1, 0, m0 - 0.02, 0.06, CH2), f("wood", mw + 0.06, 0.06, 0.1, 0, m1 + 0.02, 0.06, CH2);
+    /* cornice, then the carved pediment */
+    f("wood", mw + 0.9, 0.16, 0.12, 0, 2.13, 0.06, BN2), f("wood", mw + 1.0, 0.05, 0.2, 0, 2.235, 0.08, CH2), f("wood", mw + 1.1, 0.045, 0.26, 0, 2.28, 0.1, BN2);
+    const pw = mw / 2 + 0.56, ph = 0.42, v0 = 2.3, a = Math.atan2(ph, pw), L = Math.hypot(ph, pw);
+    T.q("wood", f.p(-pw, v0, 0.08), f.p(pw, v0, 0.08), f.p(0, v0 + ph, 0.08), f.p(0, v0 + ph, 0.08), BN, [[0, 0], [2, 0], [1, 0.4], [1, 0.4]]);
+    for (const s of [-1, 1]) f("wood", L + 0.04, 0.07, 0.2, s * pw / 2, v0 + ph / 2 + 0.02, 0.1, CH2, -s * a), f("wood", L + 0.08, 0.035, 0.26, s * pw / 2, v0 + ph / 2 + 0.07, 0.12, BN2, -s * a);
+    const M9 = f.m(0, v0 + 0.13, 0.1);
+    for (const s of [-1, 1]) {
+      const sp = (cx, cy, r, tn, a0) => Array.from({ length: 14 }, (_, i) => { const t = i / 13; return [s * (cx + cos(a0 + t * tn) * r * (1 - t * 0.78)), cy + sin(a0 + t * tn) * r * (1 - t * 0.78), 0.012]; });
+      T.tube("wood", [[s * 0.04, 0.02, 0.012], [s * 0.2, 0.07, 0.012], ...sp(0.36, 0.0, 0.075, 8.5, 1.9)], 0.014, CH2, 40, 5, M9), T.tube("wood", [[s * 0.4, 0.06, 0.012], [s * 0.55, -0.02, 0.012], ...sp(0.68, -0.03, 0.055, 8, 2.1)], 0.011, CH2, 34, 5, M9), T.tube("wood", [[s * 0.02, 0.06, 0.012], ...sp(0.13, 0.14, 0.06, -7.5, 3.6)], 0.011, CH2, 30, 5, M9);
+      for (const [x, y, r] of [[0.1, -0.03, 0.5], [0.27, 0.1, 0.9], [0.5, 0.05, -0.2], [0.82, -0.06, -0.3], [0.46, -0.06, 0.7]]) T.add("wood", new THREE76.SphereGeometry(0.045, 8, 5), BN2, M9.clone().multiply(T.at(s * x, y, 0.01, 0, 0, s * r, [1.3, 0.45, 0.4])));
+      /* a white globe either side of the finial */
+      T.add("brass", new THREE76.CylinderGeometry(0.03, 0.04, 0.05, 10), BR, f.m(s * 0.24, v0 + ph + 0.03, 0.16)), T.add("bulb", new THREE76.SphereGeometry(0.09, 14, 10), "#f6efe0", f.m(s * 0.24, v0 + ph + 0.13, 0.16));
+    }
+    T.add("wood", new THREE76.SphereGeometry(0.05, 10, 8), BN2, M9.clone().multiply(T.at(0, 0.06, 0.01, 0, 0, 0, [0.9, 1.3, 0.5])));
+    f("wood", 0.2, 0.05, 0.14, 0, v0 + ph + 0.06, 0.12, CH2);
+    for (let i = -3; i <= 3; i++) T.add("wood", new THREE76.SphereGeometry(0.05, 8, 6), i % 2 ? CH2 : "#8d3f1f", f.m(Math.sin(i * 0.33) * 0.13, v0 + ph + 0.08 + Math.cos(i * 0.33) * 0.14, 0.12, 0, -i * 0.33, [0.5, 1.7, 0.5]));
+  }
+  wall(1, 0, -(mu + cu) / 2, CW * 2 + 0.1, cu - mu), wall(0, 0, -(mu + cu) / 2, CW * 2 + 0.1, cu - mu);
+  /* ---- downstairs: you can see the engine through the windows ---- */
+  for (const s of [-1, 1]) {
+    const wall9 = (u, w) => panBay(T.F(s * CW, 0, -u, s * PI / 2), w, H1, BN, CH2);
+    wall9(mu + 0.5, 1), wall9(cu - 0.5, 1);
+    for (let i = 0; i < 4; i++) {
+      const w = (cu - mu - 2) / 4, f = T.F(s * CW, 0, -(mu + 1 + (i + 0.5) * w), s * PI / 2);
+      f("wood", w, 0.95, 0.05, 0, 0.475, -0.025, CH2), f.rp(w - 0.3, 0.55, 0, 0.52, 0.002, BN), f("wood", w, 0.17, 0.03, 0, 0.085, 0.012, DK), f("wood", w, 0.06, 0.12, 0, 0.96, 0.02, CH2), f("wood", w, H1 - 2.3, 0.05, 0, (H1 + 2.3) / 2, -0.025, CH2), f("wood", w, 0.06, 0.09, 0, 2.3, 0.02, CH), f("pane", w, 1.34, 0.008, 0, 1.63, 0, "#dfeef0");
+      for (const q of [-1, 1]) f("wood", 0.11, 1.4, 0.08, q * (w / 2 - 0.03), 1.63, 0, CH2);
+    }
+  }
+  for (const [u, r] of [[mu, 0], [cu, PI]]) for (const q of [-1, 0, 1]) u === mu && !q ? door(T.F(0, 0, -u, r), 1.07, H1) : panBay(T.F(q * 1.07, 0, -u, r), 1.07, H1, BN, CH2);
+  {
+    /* one big cylinder, its piston rod going up to the beam on the roof, and all the rods and valves that go with it */
+    const z = -23.9, ST = "#9aa3aa", GR = "#2f3d38";
+    T.b("steel", CW * 2 - 0.1, 0.05, cu - mu - 0.1, 0, 0.35, -(mu + cu) / 2, "#3a3d3e");
+    T.l("steel", [[0.78, 0.35], [0.78, 0.5], [0.66, 0.54], [0.66, 1.75], [0.8, 1.79], [0.8, 1.9], [0.5, 1.95], [0.22, 1.98], [0.22, 2.12], [0.07, 2.14]], 30, 0, 0, z, GR), T.l("steel", [[0.065, 2.1], [0.065, H1]], 12, 0, 0, z, "#d3dade");
+    for (const y of [0.75, 1.15, 1.55]) T.l("brass", [[0.668, y - 0.02], [0.682, y], [0.668, y + 0.02]], 30, 0, 0, z, BR);
+    for (let i = 0; i < 16; i++) T.b("brass", 0.045, 0.05, 0.045, sin(i * PI / 8) * 0.73, 1.92, z + cos(i * PI / 8) * 0.73, BR);
+    for (const s of [-1, 1]) { T.b("steel", 0.34, 1.9, 0.34, s * 0.62, 1.25, z + 1.25, GR), T.l("steel", [[0.035, 0.4], [0.035, H1]], 8, s * 0.62, 0, z + 1.6, "#d3dade"), T.l("brass", [[0.1, 0.9], [0.13, 0.95], [0.13, 1.1], [0.1, 1.15]], 14, s * 0.62, 0, z + 1.6, BR), T.b("steel", 0.05, 0.06, 1.4, s * 0.62, 2.1, z + 1.9, "#c6ced3"); }
+    T.b("steel", 0.12, H1 - 0.3, 0.2, 0.25, H1 / 2, z + 3.1, "#bcc5cb"), T.b("steel", 0.12, H1 - 0.3, 0.2, -0.25, H1 / 2, z + 3.1, "#bcc5cb"), T.b("brass", 0.7, 0.2, 0.26, 0, 1.3, z + 3.1, BR);
+    T.b("wood", 2.2, 1.15, 0.1, 0, 1.55, -20.4, CH2);
+    for (const [x, r] of [[-0.72, 0.15], [-0.28, 0.19], [0.28, 0.19], [0.72, 0.15]]) for (const s of [-1, 1]) { const m = T.at(x, 1.72, -20.4 + s * 0.07, 0, PI / 2); T.add("brass", new THREE76.CylinderGeometry(r, r, 0.05, 24), BR, m); m.multiply(T.at(0, s * 0.03, 0)), T.add("china", new THREE76.CylinderGeometry(r * 0.84, r * 0.84, 0.012, 20), "#f0ecdf", m), T.add("steel", new THREE76.BoxGeometry(0.012, 0.014, r * 1.1), "#15171a", m.multiply(T.at(0, s * 0.006, 0, x * 3))); }
+    const hw = T.at(0, 1.35, -21.1, 0); T.add("brass", new THREE76.TorusGeometry(0.34, 0.03, 8, 28), BR, hw), T.add("brass", new THREE76.SphereGeometry(0.06, 10, 8), BR, hw); for (let i = 0; i < 6; i++) T.add("brass", new THREE76.BoxGeometry(0.66, 0.025, 0.025), BR, hw.clone().multiply(T.at(0, 0, 0, 0, 0, i * PI / 6)));
+    T.l("steel", [[0.04, 0.35], [0.04, 1.35]], 8, 0, 0, -21.16, "#8a9298");
+    for (const s of [-1, 1]) acts.push({ at: [s * 2.5, -22.8], r: 1.7, ic: "⚙️", label: "Look at the engine", act: "look", msg: "⚙️ THE WALKING BEAM ENGINE · ONE HUGE CYLINDER PUSHES THE BIG DIAMOND ON THE ROOF UP AND DOWN, AND THAT TURNS BOTH PADDLE WHEELS" });
+  }
+  acts.push({ at: [0, -18], r: 1.5, ic: "🪞", label: "Fix your hair", act: "look", msg: "🪞 LOOKING SHARP. NEXT STOP, BURLINGTON", lv: 1 });
+  /* ======== chairs ======== */
+  const VL = "#8a8e80", vel = (arms) => (t) => {
+    const fr = "#673726", P = [[-0.24, 0.5], [-0.26, 0.72], [-0.25, 0.98], [-0.19, 1.07], [-0.1, 1.09], [0, 1.15], [0.1, 1.09], [0.19, 1.07], [0.25, 0.98], [0.26, 0.72], [0.24, 0.5]], sh = (k) => { const s = new THREE76.Shape(); P.forEach(([x, y], i) => { const X = x * k, Y = 0.82 + (y - 0.82) * (k > 0.95 ? 1 : 0.88); i ? s.lineTo(X, Y) : s.moveTo(X, Y); }); return s.closePath(), s; };
+    const B = t.at(0, 0, -0.235, 0, -0.14), ex = (s, d, b) => new THREE76.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 4 });
+    t.add("wood", ex(sh(1), 0.03, 0.008), fr, B.clone().multiply(t.at(0, 0, -0.03)), 1), t.add("fab", ex(sh(0.8), 0.035, 0.022), VL, B, 1);
+    t.r("fab", 0.56, 0.13, 0.54, 0.05, 0, 0.455, 0.02, VL, 0, 0, 4), t.b("wood", 0.55, 0.06, 0.52, 0, 0.375, 0.02, fr), t.b("gold", 0.56, 0.012, 0.535, 0, 0.408, 0.02, "#b99a62");
+    for (const s of [-1, 1]) {
+      t.tube("wood", [[s * 0.24, 0.38, 0.25], [s * 0.265, 0.27, 0.285], [s * 0.245, 0.12, 0.265], [s * 0.265, 0.02, 0.3]], 0.023, fr, 8, 6), t.s("wood", 0.03, s * 0.265, 0.02, 0.305, fr, 1, 0.7, 1.2, 7, 5), t.tube("wood", [[s * 0.22, 0.52, -0.25], [s * 0.225, 0.3, -0.24], [s * 0.24, 0.02, -0.32]], 0.021, fr, 6, 6);
+      if (arms) t.tube("wood", [[s * 0.25, 0.76, -0.27], [s * 0.3, 0.74, -0.08], [s * 0.31, 0.71, 0.1], [s * 0.3, 0.67, 0.16], [s * 0.285, 0.55, 0.1], [s * 0.27, 0.42, 0.12]], 0.022, fr, 14, 6), t.r("fab", 0.065, 0.045, 0.24, 0.02, s * 0.3, 0.755, -0.03, VL);
+    }
+  }, AC = [], SC = [], chair = (x, u, ry, arms) => {
+    (arms ? AC : SC).push(T.at(x, UP, -u, ry)), blob(x, -u, 1, 1, 1), seats.push([x, -u, ry, 0.5, x + sin(ry) * 0.78, -u + cos(ry) * 0.78, "chair", UP]);
+  };
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 35; i++) { const u = 0.53 + i * 1.06; if (u > 36.5 || i % 3 === 1 || i < 1) continue; chair(s * 4.5, u, -s * PI / 2, true); }
+    wall(1, s * 4.62, -18.5, 0.62, 36);
+    for (let i = 0; i < 9; i++) chair(s * 2.06, mu + 0.55 + i * 0.83, s * PI / 2, false);
+    wall(1, s * 1.98, -(mu + cu) / 2, 0.5, cu - mu - 0.2);
+    for (const [x, u, r] of [[3.9, 41.5, -2.2], [2.7, 43.9, -2.65], [0.9, 45.3, -3]]) chair(s * x, u, s * r, true), wall(1, s * x, -u, 0.5, 0.5);
+  }
+  T.inst(vel(true), AC), T.inst(vel(false), SC);
+  /* the museum's notes, on a white stand */
+  const stand = (x, u, ry, lv, t1, t2, msg) => {
+    const f = T.F(x, lv * UP, -u, ry);
+    f("paint", 0.46, 0.05, 0.3, 0, 0.025, 0, WH), f("paint", 0.05, 0.92, 0.05, 0, 0.48, 0, WH), T.add("paint", new THREE76.BoxGeometry(0.56, 0.025, 0.4), "#f4f2ea", f.m(0, 0.98, 0, 0.6)), signs.push([t1, f, 0, 0.995, 0.01, 0.5, 0.34, 1, t2, 0.6]);
+    wall(lv, x, -u, 0.5, 0.4), acts.push({ at: [x + sin(ry) * 0.8, -u + cos(ry) * 0.8], r: 1, ic: "📖", label: "Read the sign", act: "look", msg, lv });
+  };
+  stand(-3.5, 9.2, 0.5, 1, "STATEROOM HALL", "Cherry and butternut · gold stencilled ceiling", "📖 THE STATEROOM HALL · CHERRY AND BUTTERNUT PANELLING, GOLD STENCILS ON THE CEILING, AND A BERTH BEHIND EVERY NUMBERED DOOR");
+  stand(2.1, 29.3, 0, 0, "THE DINING ROOM", "Aft on the main deck", "📖 THE DINING ROOM · AT THE ROUND END OF THE MAIN DECK, WITH WINDOWS ALL THE WAY ROUND FOR THE VIEW OF THE LAKE");
+  /* ======== the dining room ======== */
+  const LN = "#f3f2ee", cloth = (t, w, d, dr = 0.42) => {
+    t.q("cloth", [-w / 2, 0.77, d / 2], [w / 2, 0.77, d / 2], [w / 2, 0.77, -d / 2], [-w / 2, 0.77, -d / 2], LN, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    const P = [], n = 44, r = 0.03;
+    for (const [x0, z0, x1, z1] of [[-w / 2, d / 2, w / 2, d / 2], [w / 2, d / 2, w / 2, -d / 2], [w / 2, -d / 2, -w / 2, -d / 2], [-w / 2, -d / 2, -w / 2, d / 2]]) for (let i = 0; i < 12; i++) { const q = i / 12, e = 1 - Math.min(q, 1 - q) * 2, a = Math.atan2(x0 + x1, z0 + z1); P.push([x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, sin(a), cos(a), i ? sin(q * 25) * 0.014 + e ** 6 * 0.05 : 0.075, i ? 0 : 1, e]); }
+    for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], L = (p, v) => { const o = 0.004 + p[4] * v + 0.012 * v, cn = p[5] ? 0.7 : 1; return [p[0] + (p[5] ? Math.sign(p[0]) : p[2]) * o * cn, 0.77 - v * (dr + p[6] ** 5 * 0.1), p[1] + (p[5] ? Math.sign(p[1]) : p[3]) * o * cn]; }; for (let v = 0; v < 3; v++) t.q("cloth", L(A, v / 3), L(B, v / 3), L(B, (v + 1) / 3), L(A, (v + 1) / 3), LN, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+    for (const a of [-1, 1]) for (const b of [-1, 1]) t.b("wood", 0.08, 0.74, 0.08, a * (w / 2 - 0.1), 0.37, b * (d / 2 - 0.1), DK);
+  }, plate = (t, x, y, z, r = 0.125) => { t.l("china", [[0, 0.006], [r * 0.6, 0.006], [r * 0.7, 0.016], [r, 0.024], [r, 0.018], [r * 0.6, 0]], 20, x, y, z, "#fbfaf6"), t.l("brass", [[r * 0.9, 0.0225], [r * 0.95, 0.0245]], 20, x, y, z, "#35567c"); },
+    cup = (t, x, y, z, h = 0.12, r = 0.032) => t.l("glass", [[r * 0.75, 0], [r, h], [r * 0.94, h], [r * 0.68, 0.01], [0, 0.01]], 12, x, y, z, "#e8f4f4"), nap = (t, x, y, z) => t.add("cloth", new THREE76.ConeGeometry(0.06, 0.2, 5, 1, true), "#ffffff", t.at(x, y + 0.1, z, 0.4)),
+    flowers = (t, x, y, z, n, c, R9 = 0.12, h = 0.2) => {
+      t.l("glass", [[0.03, 0], [0.045, 0.05], [0.03, 0.12], [0.042, 0.17]], 12, x, y, z, "#dff0ee");
+      let s = n * 31 + 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < n; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * R9, H9 = y + 0.17 + h * (0.5 + r() * 0.5) - q * 0.4, X9 = x + cos(a) * q, Z9 = z + sin(a) * q; t.tube("cloth", [[x, y + 0.05, z], [x + cos(a) * q * 0.3, y + 0.17, z + sin(a) * q * 0.3], [X9, H9, Z9]], 0.0035, "#3c6a35", 4, 3); i % 3 ? t.add("cloth", new THREE76.SphereGeometry(0.024, 6, 5), c[i % c.length], t.at(X9, H9, Z9, 0, 0, 0, [1, 0.7, 1])) : t.add("cloth", new THREE76.SphereGeometry(0.035, 5, 4), "#47753c", t.at(X9, H9 - 0.02, Z9, a, 0.6, 0, [0.5, 0.2, 1.4])); }
+    };
+  const TB = [], DC = [], place = (x, u, ry = 0) => {
+    TB.push(T.at(x, 0, -u, ry)), blob(x, -u, 1.9, 1.7, 0), wall(0, x, -u, 1.1, 1.1);
+    for (const [a, b, r] of [[0, 0.74, PI], [0, -0.74, 0], [0.76, 0, -PI / 2], [-0.76, 0, PI / 2]]) { const X9 = x + a * cos(ry) + b * sin(ry), Z9 = -u - a * sin(ry) + b * cos(ry), h = tiHw55(-Z9, R5); if (Math.abs(X9) > h - 0.36) continue; DC.push(T.at(X9, 0, Z9, ry + r)), blob(X9, Z9, 0.75, 0.75, 0), seats.push([X9, Z9, ry + r, 0.47, X9 - sin(ry + r) * 0.62, Z9 - cos(ry + r) * 0.62, "chair", 0]); }
+  };
+  for (const s of [-1, 1]) for (const [x, u] of [[4.3, 29.9], [4.3, 32.9], [4.3, 35.9], [4.15, 38.9], [2.6, 42.4]]) place(s * x, u, 0);
+  place(0, 44.2, 0), place(0, 38.9, 0);
+  T.inst((t) => {
+    cloth(t, 1.02, 1.02);
+    for (let i = 0; i < 4; i++) { const a = i * PI / 2, x = sin(a), z = cos(a), y = 0.774, sd = (o, r) => [x * r + z * o, z * r - x * o]; plate(t, x * 0.34, y, z * 0.34); const g = sd(0.17, 0.22); cup(t, g[0], y, g[1]); for (const o of [-0.16, 0.16]) { const q = sd(o, 0.36); t.b("steel", Math.abs(z) > 0.5 ? 0.014 : 0.17, 0.005, Math.abs(z) > 0.5 ? 0.17 : 0.014, q[0], y + 0.003, q[1], "#dfe4e8"); } nap(t, x * 0.34, y + 0.01, z * 0.34); }
+    flowers(t, 0, 0.774, 0, 16, ["#d3402c", "#e2694a", "#f2e9d8"]), t.l("glass", [[0.05, 0], [0.075, 0.07], [0.03, 0.16], [0.045, 0.22]], 12, 0.16, 0.774, 0.13, "#e8f4f4"), t.l("china", [[0.018, 0], [0.022, 0.05], [0.012, 0.075], [0, 0.08]], 8, -0.12, 0.774, 0.1, "#ffffff"), t.l("china", [[0.018, 0], [0.022, 0.05], [0.012, 0.075], [0, 0.08]], 8, -0.16, 0.774, 0.06, "#ffffff");
+  }, TB);
+  T.inst((t) => {
+    const c = "#6b4128";
+    t.r("leather", 0.44, 0.05, 0.43, 0.015, 0, 0.465, 0.01, "#3a2218"), t.b("wood", 0.43, 0.06, 0.42, 0, 0.415, 0.01, c);
+    for (const s of [-1, 1]) { t.b("wood", 0.042, 0.42, 0.042, s * 0.19, 0.21, 0.19, c), t.b("wood", 0.042, 1.04, 0.045, s * 0.19, 0.52, -0.2, c), t.b("wood", 0.025, 0.035, 0.37, s * 0.19, 0.17, 0, c); }
+    t.b("wood", 0.4, 0.12, 0.03, 0, 0.98, -0.2, c), t.b("wood", 0.4, 0.05, 0.028, 0, 0.6, -0.2, c), t.b("wood", 0.37, 0.03, 0.025, 0, 0.2, 0.19, c);
+    for (let i = -2; i <= 2; i++) t.b("wood", 0.034, 0.34, 0.014, i * 0.066, 0.78, -0.2, c);
+  }, DC);
+  /* the buffet in the middle */
+  {
+    const t = tb55();
+    cloth(t, 2.1, 1.0, 0.5), flowers(t, 0, 0.774, -0.1, 70, ["#f4f1e6", "#e9e6d2", "#dfe6d0", "#f0d9a0"], 0.34, 0.5);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) plate(t, -0.78 + j * 0.001, 0.774 + i * 0.02, 0.2 - j * 0.28, 0.12);
+    for (const x of [0.45, 0.78]) for (const z of [-0.22, 0.2]) t.l("steel", [[0.14, 0], [0.16, 0.05], [0.15, 0.07], [0.11, 0.13], [0.03, 0.165], [0.02, 0.19], [0, 0.2]], 20, x, 0.774, z, "#e3e8ec");
+    for (let i = 0; i < 6; i++) cup(t, -0.42 + (i % 3) * 0.09, 0.774, 0.3 - (i / 3 | 0) * 0.09);
+    T.I.push([t, [T.at(0, 0, -33.6)]]), wall(0, 0, -33.6, 2.2, 1.1), blob(0, -33.6, 2.9, 1.9, 0);
+    acts.push({ at: [0, -32.4], r: 1.3, ic: "🥐", label: "Look at the buffet", act: "look", msg: "🥐 LAID FOR LUNCH, AS IT WOULD HAVE BEEN FOR THE DAY TRIPPERS. ALL OF IT'S FOR SHOW" });
+  }
+  /* the cash desk: an oak register on a stand with a green baize side, the swivel chair, a waiter's tray */
+  {
+    const x = -1.35, u = 28.2, f = T.F(x, 0, -u, 0.35), OK = "#6d4222";
+    f("wood", 0.78, 1.0, 0.56, 0, 0.5, 0, DK), f("fab", 0.56, 0.84, 0.02, 0, 0.5, 0.285, "#1d4a3a"), f("wood", 0.86, 0.05, 0.64, 0, 1.02, 0, CH);
+    for (const s of [-1, 1]) for (const v of [-0.14, 0.14]) T.F(...f.p(s * 0.39, 0, 0), 0.35 + s * PI / 2).rp(0.2, 0.8, v, 0.5, 0.001, CH, 0.03);
+    f("wood", 0.62, 0.17, 0.5, 0, 1.13, 0, OK), f("wood", 0.5, 0.09, 0.015, 0, 1.13, 0.255, "#8a5a30"), f("brass", 0.14, 0.03, 0.02, 0, 1.13, 0.265, BR), f("china", 0.6, 0.02, 0.13, 0, 1.225, 0.19, "#eceae2");
+    const pr = new THREE76.Shape(); pr.moveTo(0, 0), pr.lineTo(0.36, 0), pr.quadraticCurveTo(0.34, 0.14, 0.2, 0.2), pr.quadraticCurveTo(0.1, 0.25, 0.1, 0.36), pr.lineTo(0, 0.36), pr.closePath();
+    T.add("wood", new THREE76.ExtrudeGeometry(pr, { depth: 0.56, bevelEnabled: false, curveSegments: 8 }), OK, f.m(0.28, 1.22, -0.24).multiply(T.at(0, 0, 0, -PI / 2)), 2);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 12; i++) { const q = f.p(-0.24 + i * 0.043, 1.262 + r * 0.035, 0.135 - r * 0.035); T.add("brass", new THREE76.CylinderGeometry(0.013, 0.013, 0.05, 7), r ? "#d9cfae" : "#35302a", f.m(-0.24 + i * 0.043, 1.262 + r * 0.035, 0.14 - r * 0.032, 1.0)); }
+    f("glass", 0.56, 0.12, 0.13, 0, 1.64, -0.17, "#dff0ee"), f("brass", 0.6, 0.018, 0.17, 0, 1.71, -0.17, BR), f("fab", 0.52, 0.02, 0.1, 0, 1.6, -0.17, "#a3261c"), signs.push(["20 · 05", f, 0.03, 1.645, -0.14, 0.24, 0.075, 3]);
+    wall(0, x, -u, 0.95, 0.8), blob(x, -u, 1.3, 1.1, 0), acts.push({ at: [x + 0.35, -u + 0.95], r: 1, ic: "🛎️", label: "Ring up a sale", act: "look", msg: "🛎️ KA-CHING! 5¢ FOR COFFEE", chime: 14 });
+    const g = T.F(-0.3, 0, -28.5, -2.4), SW = "#5a3018";
+    g("wood", 0.06, 0.34, 0.06, 0, 0.44, 0, SW), T.l("cane", [[0, 0.02], [0.19, 0.02], [0.2, 0.01]], 22, ...g.p(0, 0.63, 0), "#ffffff"), T.l("wood", [[0.19, 0.03], [0.225, 0.02], [0.225, -0.025], [0.18, -0.03]], 24, ...g.p(0, 0.63, 0), SW);
+    T.add("wood", new THREE76.TorusGeometry(0.24, 0.016, 7, 28), SW, g.m(0, 0.3, 0, PI / 2));
+    for (let i = 0; i < 4; i++) { const m = g.m(0, 0, 0).multiply(T.at(0, 0, 0, i * PI / 2 + 0.78)); T.tube("wood", [[0, 0.52, 0.03], [0, 0.32, 0.08], [0, 0.1, 0.18], [0, 0.03, 0.32]], 0.022, SW, 10, 6, m), T.tube("wood", [[0, 0.5, 0.05], [0, 0.42, 0.18], [0, 0.3, 0.24]], 0.012, SW, 8, 5, m); }
+    for (const s of [-1, 1]) T.tube("wood", [[s * 0.16, 0.5, -0.12], [s * 0.18, 0.66, -0.2], [s * 0.18, 1.08, -0.25]], 0.018, SW, 8, 6, g.m(0, 0, 0));
+    { const s = new THREE76.Shape(); s.moveTo(-0.2, 0.84), s.quadraticCurveTo(0, 0.96, 0.2, 0.84), s.lineTo(0.21, 1.1), s.quadraticCurveTo(0, 1.18, -0.21, 1.1), s.closePath(), T.add("wood", new THREE76.ExtrudeGeometry(s, { depth: 0.018, bevelEnabled: false }), "#8a5428", g.m(0, 0, -0.25), 0); }
+    for (const [a, c] of [[0.3, "#93a653"], [-0.2, "#c9cf6a"]]) T.add("cloth", new THREE76.BoxGeometry(0.22, 0.008, 0.29), c, g.m(0, 0.665 + a * 0.01, 0.01).multiply(T.at(0, 0, 0, a)));
+    wall(0, -0.3, -28.5, 0.45, 0.45), blob(-0.3, -28.5, 1, 1, 0), seats.push([-0.3, -28.5, -2.4, 0.66, -0.3 + sin(-2.4) * 0.6, -28.5 + cos(-2.4) * 0.6, "chair", 0]);
+    const tx = 0.75, tu = 29.6;
+    T.l("steel", [[0, 0.84], [0.3, 0.84], [0.34, 0.865], [0.34, 0.855], [0.3, 0.828], [0, 0.828]], 30, tx, 0, -tu, "#c9ced2"), plate(T, tx + 0.06, 0.845, -tu + 0.08, 0.12), plate(T, tx + 0.06, 0.86, -tu + 0.08, 0.12), flowers(T, tx + 0.14, 0.845, -tu - 0.12, 9, ["#e8c93a", "#f6f3e6"], 0.07, 0.12);
+    for (let i = 0; i < 4; i++) cup(T, tx - 0.2 + (i % 2) * 0.08, 0.845, -tu - 0.05 + (i >> 1) * 0.08, 0.11, 0.034);
+    for (const s of [-1, 1]) { const A = [tx - 0.2, 0.01, -tu + s * 0.17], B = [tx + 0.2, 0.82, -tu + s * 0.17], C = [tx + 0.2, 0.01, -tu + s * 0.2], E9 = [tx - 0.2, 0.82, -tu + s * 0.2]; T.tube("wood", [A, [tx, 0.415, A[2]], B], 0.016, "#7a2a18", 4, 7), T.tube("wood", [C, [tx, 0.415, C[2]], E9], 0.016, "#7a2a18", 4, 7); }
+    for (const x9 of [-0.2, 0.2]) for (const y of [0.16, 0.8]) T.b("wood", 0.022, 0.022, 0.4, tx + x9 * (y > 0.5 ? 1 : 0.65), y, -tu, "#7a2a18");
+    wall(0, tx, -tu, 0.6, 0.5), blob(tx, -tu, 1, 1, 0);
+  }
+  /* white posts with a rope between them, and a gap you can walk through */
+  {
+    const P = [], post = (x, u) => { P.push(T.at(x, 0, -u)), wall(0, x, -u, 0.16, 0.16); }, rp = (a, b) => { const q = []; for (let i = 0; i <= 8; i++) { const t = i / 8; q.push([a[0] + (b[0] - a[0]) * t, 0.9 - 0.16 * 4 * t * (1 - t), -(a[1] + (b[1] - a[1]) * t)]); } T.tube("cloth", q, 0.014, "#ece8dc", 16, 5); };
+    for (const s of [-1, 1]) { const L = [[s * 3.15, 30.3], [s * 3.15, 32.4], [s * 3.15, 34.5], [s * 3.15, 36.6]]; L.forEach((q) => post(...q)); for (let i = 1; i < 4; i++) i === 2 || rp(L[i - 1], L[i]); }
+    T.inst((t) => { t.b("paint", 0.3, 0.06, 0.3, 0, 0.03, 0, WH), t.b("paint", 0.2, 0.05, 0.2, 0, 0.08, 0, WH), t.b("paint", 0.09, 0.92, 0.09, 0, 0.55, 0, WH), t.b("paint", 0.12, 0.03, 0.12, 0, 1.01, 0, WH); for (const s of [-1, 1]) t.b("paint", 0.012, 0.8, 0.1, s * 0.02, 0.55, 0, "#cfccc0"); }, P);
+  }
+  /* ======== by the door: the purser's office and the freight ======== */
+  {
+    const x = 4.2, z = -5.4, f = T.F(x, 0, z, -PI / 2), w = 3.4;
+    f("wood", w, 1.02, 0.1, 0, 0.51, 0, CH2), f("wood", w, 0.16, 0.13, 0, 0.08, 0.01, DK), f("wood", w + 0.1, 0.06, 0.5, 0, 1.05, -0.05, BN2);
+    for (let i = 0; i < 4; i++) f.rp(0.66, 0.62, -1.24 + i * 0.827, 0.56, 0.052, BN);
+    for (const u of [-w / 2 + 0.06, -0.56, 0.56, w / 2 - 0.06]) f("wood", 0.1, H1 - 1.05, 0.1, u, (H1 + 1.05) / 2, 0, CH2);
+    f("wood", w, 0.5, 0.08, 0, H1 - 0.25, 0, CH2), f.rp(w - 0.3, 0.3, 0, H1 - 0.26, 0.042, BN);
+    for (const s of [-1, 1]) for (let i = 0; i < 13; i++) f("brass", 0.012, 1.3, 0.012, s * (0.68 + i * 0.075), 1.75, 0, BR);
+    for (const v of [1.4, 2.1]) for (const s of [-1, 1]) f("brass", 1, 0.02, 0.02, s * 1.14, v, 0, BR);
+    T.add("brass", new THREE76.TorusGeometry(0.44, 0.02, 6, 20, PI), BR, f.m(0, 1.85, 0));
+    for (const s of [-1, 1]) { const g = T.F(5.3, 0, z + s * (w / 2 - 0.02), s > 0 ? 0 : PI); panBay(T.F(...g.p(-0.55, 0, 0), g.ry), 1.1, H1, BN, CH2), panBay(T.F(...g.p(0.55, 0, 0), g.ry), 1.1, H1, BN, CH2); }
+    /* pigeonholes full of tickets, and the safe */
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) { const g = T.F(6.28, 1.3 + j * 0.25, z - 0.9 + i * 0.28, -PI / 2); g("wood", 0.28, 0.02, 0.2, 0, 0, 0, CH2), g("wood", 0.02, 0.25, 0.2, -0.14, 0.12, 0, CH2), g("cloth", 0.2, 0.05 + (i * 7 + j * 3) % 5 * 0.03, 0.12, 0, 0.06, 0, ["#e9dfc0", "#d98a5a", "#b9d0c0", "#e6c87a"][(i + j * 2) % 4]); }
+    { const g = T.F(5.95, 0, z + 1.1, -PI / 2); g("steel", 0.7, 0.95, 0.6, 0, 0.5, 0, "#22312b"), g("brass", 0.6, 0.83, 0.01, 0, 0.5, 0.302, "#a37c34"), g("steel", 0.56, 0.79, 0.02, 0, 0.5, 0.303, "#22312b"), T.add("brass", new THREE76.CylinderGeometry(0.06, 0.06, 0.04, 16), BR, g.m(0, 0.56, 0.33, PI / 2)); }
+    { const q = f.p(-0.95, 1.08, 0.08); T.l("brass", [[0.05, 0], [0.055, 0.02], [0.05, 0.05], [0.015, 0.075], [0.008, 0.1], [0, 0.1]], 16, ...q, BR); }
+    signs.push(["PURSER'S OFFICE", f, 0, H1 - 0.26, 0.075, 1.5, 0.2, 0]);
+    wall(0, x, z, 0.5, w), wall(0, 5.4, z, 2, w);
+    K.shops.push({ id: "lmgift", name: "Purser's office", side: 1, z, bg: "#4a2313", fg: "#ffffff", acc: "#f2c14e", stand: [x - 1.1, z], clerk: [5.15, z], face: -PI / 2 });
+    /* trunks, crates, barrels: the freight came on through these doors */
+    const tk = (x, y, u, w, h, d, c, r) => { const g = T.F(x, y, -u, r); g("leather", w, h, d, 0, h / 2, 0, c); for (const s of [-1, 1]) { g("wood", 0.05, h + 0.02, d + 0.02, s * w * 0.28, h / 2, 0, "#a87a44"); for (const v of [0, h]) for (const q of [-1, 1]) g("brass", 0.07, 0.07, 0.07, s * (w / 2 - 0.02), v ? h - 0.03 : 0.03, q * (d / 2 - 0.02), BR); } g("wood", w + 0.02, 0.03, d + 0.02, 0, h * 0.68, 0, "#a87a44"), g("brass", 0.1, 0.12, 0.02, 0, h * 0.68, d / 2 + 0.01, BR); };
+    tk(-5.5, 0, 3.0, 1.05, 0.56, 0.6, "#3a4a3a", 1.5), tk(-5.5, 0.56, 3.05, 0.9, 0.36, 0.5, "#5a3322", 1.62), tk(-5.55, 0, 4.4, 0.9, 0.62, 0.58, "#4a2a1c", 1.5), wall(0, -5.5, -3.7, 0.9, 2.5);
+    for (const [bx, bu] of [[-5.7, 6.2], [-5.0, 6.5], [-5.6, 7]]) T.l("wood", [[0, 0], [0.24, 0], [0.31, 0.25], [0.32, 0.45], [0.31, 0.65], [0.24, 0.9], [0.22, 0.88], [0, 0.88]], 18, bx, 0, -bu, "#9a7040"), [0.12, 0.3, 0.6, 0.78].forEach((y) => T.l("steel", [[0.275 + (y > 0.2 && y < 0.7 ? 0.045 : 0), y], [0.28 + (y > 0.2 && y < 0.7 ? 0.045 : 0), y + 0.05]], 18, bx, 0, -bu, "#3a3d3e")), blob(bx, -bu, 0.9, 0.9, 0);
+    wall(0, -5.4, -6.6, 1.3, 1.4);
+    /* a slatted bench under the windows */
+    for (const u of [9.3]) { const g = T.F(-5.9, 0, -u, PI / 2); for (let i = 0; i < 5; i++) g("wood", 2, 0.03, 0.075, 0, 0.45, -0.17 + i * 0.09, BN), g("wood", 2, 0.06, 0.025, 0, 0.56 + i * 0.09, -0.24 - i * 0.012, BN); for (const s of [-0.9, 0.9]) g("wood", 0.05, 0.44, 0.44, s, 0.22, 0, CH), g("wood", 0.05, 0.56, 0.05, s, 0.7, -0.27, CH), g("wood", 0.06, 0.04, 0.46, s, 0.68, 0, CH); wall(0, -5.95, -u, 0.7, 2.1); for (const q of [-0.55, 0.55]) seats.push([-5.9, -u + q, PI / 2, 0.47, -5.1, -u + q, "chair", 0]); }
+  }
+  /* ======== the barber's shop, amidships ======== */
+  {
+    const a = 12.4, b = 16.6, x0 = -6.34, xi = -4.1;
+    for (const u of [a, b]) { for (const q of [-4.67, -5.79]) { for (const o of [0, PI]) panBay(T.F(q, 0, -u + (o ? -0.03 : 0.03), o), 1.12, H1, BN, CH2); } wall(0, -5.2, -u, 2.3, 0.2), T.b("wood", 0.14, H1, 0.14, xi, H1 / 2, -u, CH2); }
+    T.b("wood", 0.1, 0.4, b - a, xi, H1 - 0.2, -(a + b) / 2, CH2);
+    { const f = T.F(xi, 0, -b + 0.95, PI / 2); f("wood", 1.9, 0.92, 0.07, 0, 0.46, 0, CH2), f.rp(0.8, 0.56, -0.45, 0.5, 0.036, BN), f.rp(0.8, 0.56, 0.45, 0.5, 0.036, BN), f("wood", 1.9, 0.05, 0.14, 0, 0.94, 0, BN2), wall(0, xi, -b + 0.95, 0.2, 1.9); }
+    signs.push(["BARBER", T.F(xi, 0, -(a + b) / 2, PI / 2), 0, H1 - 0.2, 0.06, 1.1, 0.22, 0]);
+    const f = T.F(x0, 0, -(a + b) / 2, PI / 2);
+    f("wood", 2.6, 0.86, 0.34, 0, 0.43, 0.17, CH2), f("china", 2.64, 0.04, 0.4, 0, 0.88, 0.19, "#efeeea");
+    for (const u of [-0.85, 0, 0.85]) f.rp(0.72, 0.56, u, 0.46, 0.342, BN);
+    f("wood", 2.3, 1.2, 0.05, 0, 1.68, 0.03, CH2), f("sil", 2.06, 0.98, 0.01, 0, 1.68, 0.06, "#b9c6c6"), f("wood", 2.4, 0.08, 0.12, 0, 2.32, 0.05, BN2);
+    for (let i = 0; i < 11; i++) T.l("glass", [[0.03, 0], [0.035, 0.1], [0.012, 0.14], [0.014, 0.2]], 10, ...f.p(-1.1 + i * 0.22, 0.9, 0.12 + i % 2 * 0.06), ["#4f8a5a", "#3a6fa8", "#b0722c", "#a33a4a", "#e0e6e0"][i % 5]), T.l("brass", [[0.016, 0.2], [0.02, 0.23], [0, 0.235]], 8, ...f.p(-1.1 + i * 0.22, 0.9, 0.12 + i % 2 * 0.06), BR);
+    /* the chair */
+    const cx = -5.0, cu9 = (a + b) / 2, g = T.F(cx, 0, -cu9, PI / 2), LR = "#7a1f1a", NK = "#d5dadd";
+    T.l("steel", [[0.36, 0], [0.36, 0.03], [0.16, 0.08], [0.09, 0.14], [0.09, 0.4], [0.2, 0.44]], 24, cx, 0, -cu9, NK), T.r("leather", 0.56, 0.13, 0.54, 0.05, cx, 0.52, -cu9, LR, PI / 2), T.r("leather", 0.52, 0.7, 0.12, 0.05, ...g.p(0, 0.95, -0.28), LR, PI / 2, -0.15), T.r("leather", 0.28, 0.14, 0.09, 0.04, ...g.p(0, 1.4, -0.35), LR, PI / 2, -0.15);
+    for (const s of [-1, 1]) g("china", 0.07, 0.34, 0.5, s * 0.33, 0.62, -0.02, "#efeeea"), T.r("leather", 0.09, 0.06, 0.44, 0.025, ...g.p(s * 0.33, 0.82, 0), LR, PI / 2);
+    g("steel", 0.44, 0.03, 0.2, 0, 0.16, 0.55, NK), g("steel", 0.05, 0.03, 0.4, 0, 0.3, 0.38, NK);
+    wall(0, cx, -cu9, 0.6, 0.6), blob(cx, -cu9, 1.1, 1.1, 0), seats.push([cx, -cu9, -PI / 2 + PI, 0.6, cx + 0.8, -cu9, "chair", 0]);
+    /* the pole */
+    { const px = xi + 0.16, pz = -a - 0.2; T.l("brass", [[0.02, 1.35], [0.08, 1.4], [0.07, 1.46], [0.055, 1.48]], 14, px, 0, pz, BR), T.l("brass", [[0.055, 2.02], [0.07, 2.04], [0.08, 2.1], [0.03, 2.16], [0.05, 2.2], [0, 2.26]], 14, px, 0, pz, BR); const h = new THREE76.CylinderGeometry(0.055, 0.055, 0.54, 16, 24, true).toNonIndexed(), P = h.attributes.position; for (const [c, t0] of [["#f3f1ea", 0], ["#b3261e", 1], ["#274a86", 2]]) { const V = [], N9 = []; for (let i = 0; i < P.count; i += 3) { const y = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, q = Math.atan2(P.getX(i) + P.getX(i + 1) + P.getX(i + 2), P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)) / 6.2832, w = ((q + y * 5) % 1 + 1) % 1, k = w < 0.25 ? 1 : w > 0.5 && w < 0.75 ? 2 : 0; if (k === t0) for (let j = 0; j < 3; j++) V.push(P.getX(i + j), P.getY(i + j), P.getZ(i + j)), N9.push(h.attributes.normal.getX(i + j), 0, h.attributes.normal.getZ(i + j)); } const o = new THREE76.BufferGeometry(); o.setAttribute("position", new THREE76.BufferAttribute(new Float32Array(V), 3)), o.setAttribute("normal", new THREE76.BufferAttribute(new Float32Array(N9), 3)), V.length && T.add("china", o, c, T.at(px, 1.75, pz)); } }
+    acts.push({ at: [-4.2, -13.3], r: 1.2, ic: "💈", label: "Look at the barber's", act: "look", msg: "💈 THERE REALLY WAS A BARBER ABOARD. A SHAVE ON A MOVING BOAT. BRAVE" });
+  }
+  /* soft shadows under everything that stands on the carpet */
+  { const t = tb55(), b = t.M.blob = { p: [], n: [], c: [], u: [] }; for (const [x, z] of [[-1, 1], [1, 1], [1, -1], [-1, 1], [1, -1], [-1, -1]]) b.p.push(x / 2, 0, z / 2), b.n.push(0, 1, 0), b.c.push(1, 1, 1), b.u.push(x / 2 + 0.5, z / 2 + 0.5); T.I.push([t, blobs]); }
+  const g = T.end(tiMat55);
+  /* brass plates and painted boards with words on */
+  for (const [txt, f, u, v, nn, w, h, kind, sub, rx] of signs) {
+    const tx = signTex("ti:" + kind + txt, (x, W3, H3) => {
+      const C = [["#2a120a", "#e9c46a"], ["#f4f2ea", "#23302c"], ["#caa04c", "#2a1a0c"], ["#f3efe2", "#16181a"]][kind];
+      x.fillStyle = C[0], x.fillRect(0, 0, W3, H3), x.textAlign = "center", x.textBaseline = "middle", x.fillStyle = C[1];
+      if (kind === 0) x.strokeStyle = "#c99a3c", x.lineWidth = 4, x.strokeRect(6, 6, W3 - 12, H3 - 12);
+      fitText(x, txt, W3 * 0.88, kind === 1 ? H3 * 0.16 : H3 * 0.66, "Georgia, serif", 700), x.fillText(txt, W3 / 2, kind === 1 ? H3 * 0.16 : H3 * 0.53);
+      if (kind === 1) { fitText(x, sub, W3 * 0.88, H3 * 0.08, "Georgia, serif", 400), x.fillText(sub, W3 / 2, H3 * 0.32), x.fillStyle = "#8a948e"; for (let i = 0; i < 7; i++) x.fillRect(W3 * 0.08, H3 * (0.44 + i * 0.07), W3 * (i % 3 === 2 ? 0.28 : 0.4), H3 * 0.02); x.fillStyle = "#b9a888", x.fillRect(W3 * 0.54, H3 * 0.42, W3 * 0.38, H3 * 0.46); }
+    }, kind === 1 ? 384 : 256, kind === 1 ? 256 : Math.max(32, Math.round(256 * h / w))), m = new THREE76.Mesh(new THREE76.PlaneGeometry(w, h), new THREE76.MeshBasicMaterial({ map: tx, color: "#b8b2a6" }));
+    m.applyMatrix4(rx != null ? f.m(u, v, nn, rx - PI / 2 + 0) : f.m(u, v, nn)), g.add(m);
+  }
+  /* the mirror itself */
+  const ml = new THREE76.Mesh(new THREE76.PlaneGeometry(mw, m1 - m0), new THREE76.MeshBasicMaterial({ color: "#8d9a96" }));
+  ml.position.set(0, UP + (m0 + m1) / 2, -mu + 0.03), ml.name = "ti:mirror", g.add(ml), g.userData.mirror55 = { m: ml, w: mw, h: m1 - m0 };
+  g.userData.ti55 = true;
+  K.acts.push(...acts);
+  const spots = [[-2.2, -3.5], [2, -8.4], [-4.6, -8.2], [3.6, -14.5], [4.6, -20], [-3.6, -24.5], [3.4, -26.3], [-2.2, -31.2], [2.1, -35.3], [-2.1, -36.8], [-1.6, -41], [1.6, -41.2]], sp1 = [[-3.5, -3], [3.5, -5.5], [0, -4.5], [0.6, -9.6], [-3.5, -12.5], [3.5, -15.5], [0.5, -17.9], [-3.4, -21], [3.4, -24.5], [0, -28.4], [-1.4, -33], [1.5, -36.5], [0, -41]];
+  K.end = () => ({ group: g, L: { W: K.W, D: K.D, H: K.H, walls: W0, spots: [...spots, ...sp1.map((q) => [...q, 1])], shops: K.shops, seats, acts: K.acts, checkin: [], gate: null, doorIn: [0, -1.2], fl55: { UP, W1 } } });
+}
+PL_ROOMS.ti220 = tiRoom55;
+/* ======== two floors in one room ======== */
+/* which floor, and how high off the bottom one: room coordinates of the place */
+var fl55 = (p) => p && p.lmI && p.lmI.L.fl55 || null;
+var flUp55 = (p, y) => y - p.shop.y > TI55.UP * 0.5;
+function flRise55(p, x, z, y) {
+  const dx = x - p.x, dz = z - p.z, c = Math.cos(p.yaw), s = Math.sin(p.yaw), lx = dx * c - dz * s, u = -(dx * s + dz * c) - 2;
+  if (Math.abs(lx) < 0.96 && u > TI55.u0 - 0.12 && u < TI55.u1 + 0.02) return Math.max(0, Math.min(1, (u - TI55.u0 + 0.12) / (TI55.u1 - TI55.u0))) * TI55.UP;
+  return flUp55(p, y == null ? foot ? foot.y : 0 : y) ? TI55.UP : 0;
+}
+/* the walls that matter on the floor you're on */
+function flWalls55(p) {
+  const F = fl55(p);
+  return !F ? p.shop.walls || [] : foot && flUp55(p, foot.y) ? F.w1 || (F.w1 = F.W1.map((q) => [q[0], q[1] - 2, q[2], q[3]])) : p.shop.walls;
+}
+/* how high a camera can go */
+function flTop55(p, x, z, ro) {
+  const dx = x - p.x, dz = z - p.z, c = Math.cos(p.yaw), s = Math.sin(p.yaw), lx = Math.abs(dx * c - dz * s), u = -(dx * s + dz * c) - 2;
+  if (foot && flUp55(p, foot.y)) return TI55.UP + (lx < 2.6 && u < 42 ? 3.55 : 2.25);
+  return lx < 1.5 && u > TI55.wu + 0.2 && u < TI55.u1 - 0.2 ? Math.max(2.6, ro + 2.4) : 2.66;
+}
+/* does a shot stop here: in the deck between the two, the round end, or the engine casing */
+function flHard55(p, lx, lz, h) {
+  const u = -lz - 2, ax = Math.abs(lx), up = h > TI55.UP - 0.02;
+  if (h > TI55.H1 && !up && !(ax < TI55.wx && u > TI55.wu && u < TI55.u1)) return true;
+  if (ax > tiHw55(u, up ? TI55.E : TI55.R)) return true;
+  return ax < TI55.CW && u > TI55.mu && u < TI55.cu && h < TI55.UP + 4;
+}
+var npcUp55 = (p, n) => fl55(p) && !n.staff && n.seed % 2 ? TI55.UP : 0;
+function npcWay55(p, n, a, b) {
+  const F = fl55(p);
+  if (!F || !npcUp55(p, n)) return lmWay(p, a, b);
+  return lmWay(F.way || (F.way = { x: p.x, z: p.z, yaw: p.yaw, shop: { w: p.shop.w, d: p.shop.d, z: p.shop.z, walls: F.W1.map((q) => [q[0], q[1] - 2, q[2], q[3]]) } }), a, b);
+}
+/* ======== the mirror at the head of the stairs, and the daylight ======== */
+var MIR55 = { rt: null, cam: null, t: 0, v: null };
+function tiStep55() {
+  const p = foot && foot.room;
+  if (!fl55(p) || !p.lmI.group.userData.ti55) return;
+  const G = p.lmI.group, D = 1 - Math.max(0, Math.min(1, W2.nightK || 0)), V = MIR55.v || (MIR55.v = [0, 1, 2, 3].map(() => new THREE76.Vector3()));
+  TI55.uDay.value += (D - TI55.uDay.value) * 0.1;
+  const d = TI55.uDay.value, Q = TI55.mats || {};
+  Q.view && Q.view.color.setRGB(0.012 + d * 0.95, 0.018 + d * 0.95, 0.035 + d * 0.93), Q.frost && Q.frost.color.setRGB(0.02 + d * 0.98, 0.03 + d * 0.97, 0.055 + d * 0.95);
+  camera.getWorldPosition(V[0]), G.updateWorldMatrix(true, false), TI55.uCam.value.copy(G.worldToLocal(V[1].copy(V[0])));
+  const M = G.userData.mirror55, e = TI55.uCam.value, zp = M.m.position.z, dz = e.z - zp;
+  /* only when you're upstairs in front of it, looking that way, and not every frame */
+  if (dz < 0.25 || dz > 15 || Math.abs(e.x) > dz * 2 + 2 || e.y < TI55.UP + 0.2) return;
+  camera.getWorldDirection(V[1]), G.getWorldDirection(V[2]);
+  if (V[1].dot(V[2]) > 0.25 && !vr.presenting) return;
+  MIR55.t++;
+  if (MIR55.rt && MIR55.t % (vr.presenting ? 6 : touchDevice ? dz > 6 ? 6 : 3 : dz > 8 ? 4 : 2)) return;
+  if (!MIR55.rt) MIR55.rt = new THREE76.WebGLRenderTarget(touchDevice ? 512 : 896, touchDevice ? 400 : 704, { samples: touchDevice ? 0 : 4, colorSpace: THREE76.SRGBColorSpace }), MIR55.cam = new THREE76.PerspectiveCamera(50, 1, 0.1, 40), MIR55.rt.texture.wrapS = THREE76.RepeatWrapping, MIR55.rt.texture.repeat.set(-1, 1), MIR55.rt.texture.offset.set(1, 0);
+  const mt = M.m.material;
+  if (mt.map !== MIR55.rt.texture) mt.map = MIR55.rt.texture, mt.color.set("#e6ece8"), mt.toneMapped = true, mt.needsUpdate = true;
+  /* stand as far behind the glass as you are in front, and look back out through it */
+  const C = MIR55.cam, n = dz, x = e.x, y = e.y - M.m.position.y, near = Math.max(0.08, n + 0.03), k = near / n;
+  C.position.copy(G.localToWorld(V[3].set(e.x, e.y, zp - dz))), G.getWorldQuaternion(C.quaternion), C.quaternion.multiply(MIR55.q || (MIR55.q = new THREE76.Quaternion().setFromAxisAngle(new THREE76.Vector3(0, 1, 0), Math.PI))), C.scale.set(1, 1, 1);
+  C.updateMatrixWorld(true);
+  const l = (-M.w / 2 + x) * k, r = (M.w / 2 + x) * k, t = (M.h / 2 - y) * k, b = (-M.h / 2 - y) * k;
+  C.projectionMatrix.makePerspective(l, r, t, b, near, 48), C.projectionMatrixInverse.copy(C.projectionMatrix).invert();
+  const xr = renderer.xr.enabled, su = renderer.shadowMap.autoUpdate, prev = renderer.getRenderTarget();
+  M.m.visible = false, renderer.xr.enabled = false, renderer.shadowMap.autoUpdate = false;
+  const keep = TI55.uCam.value.clone();
+  TI55.uCam.value.z = zp - dz;
+  try {
+    renderer.setRenderTarget(MIR55.rt), renderer.clear(), renderer.render(scene, C);
+  } finally {
+    renderer.setRenderTarget(prev), renderer.xr.enabled = xr, renderer.shadowMap.autoUpdate = su, M.m.visible = true, TI55.uCam.value.copy(keep);
   }
 }
 function startMenu() {
@@ -150401,7 +151180,7 @@ function roomStep(dt) {
       return;
     }
     const sh = p.shop, [dx, dz] = shopW(p, sh.doorIn[0], sh.doorIn[1]), fx = Math.sin(p.yaw + (sh.doorDir || 0)), fz = Math.cos(p.yaw + (sh.doorDir || 0));
-    const leaving21=p.mallN?Math.abs((foot.x-dx)*fz-(foot.z-dz)*fx)<2.05&&Math.abs((foot.x-dx)*fx+(foot.z-dz)*fz)<1.05:p.kg?false:hyp2(foot.x-dx,foot.z-dz)<.75;
+    const leaving21=p.mallN?Math.abs((foot.x-dx)*fz-(foot.z-dz)*fx)<2.05&&Math.abs((foot.x-dx)*fx+(foot.z-dz)*fz)<1.05:p.kg?false:hyp2(foot.x-dx,foot.z-dz)<.75&&!(fl55(p)&&flUp55(p,foot.y));
     if (moving && leaving21 && mx * fx + mz * fz > 0.3) {
       portalCd = 1;
       fadeSwap(() => {
@@ -150460,7 +151239,7 @@ function roomClamp() {
   let lx = dx * c - dz * sn, lz = dx * sn + dz * c;
   lx = Math.max(sh.x - sh.w / 2 + R5, Math.min(sh.x + sh.w / 2 - R5, lx));
   lz = Math.max(sh.z - sh.d / 2 + R5, Math.min(sh.z + sh.d / 2 - R5, lz));
-  for (const [x, z, w2, d] of sh.walls || []) {
+  for (const [x, z, w2, d] of flWalls55(p)) {
     const ox = w2 / 2 + R5 - Math.abs(lx - x), oz = d / 2 + R5 - Math.abs(lz - z);
     if (ox <= 0 || oz <= 0) continue;
     if (ox < oz) lx += Math.sign(lx - x || 1) * ox;
@@ -154100,7 +154879,7 @@ function footCamStep(dt) {
     lx = Math.max(sh.x - sh.w / 2 + 0.4, Math.min(sh.x + sh.w / 2 - 0.4, lx));
     lz = Math.max(sh.z - sh.d / 2 + 0.4, Math.min(sh.z + sh.d / 2 - 0.4, lz));
     const ro = roomOff();
-    want.set(p.x + lx * c + lz * sn, Math.max(sh.y + 0.4 + ro, Math.min(want.y, sh.y + sh.h - 0.35 + Math.max(0, ro))), p.z - lx * sn + lz * c);
+    want.set(p.x + lx * c + lz * sn, Math.max(sh.y + 0.4 + ro, Math.min(want.y, fl55(p) ? sh.y + flTop55(p, want.x, want.z, ro) : sh.y + sh.h - 0.35 + Math.max(0, ro))), p.z - lx * sn + lz * c);
   }
   if (hf) want.y = Math.min(want.y, hf.y + 2.8);
   {
@@ -161004,14 +161783,14 @@ function roomNet() {
     z = _pv.z;
   }
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = x - p.x, dz = z - p.z;
-  return [String(p.key).slice(0, 60), roomTag(p), (dx * c - dz * s).toFixed(2), (dx * s + dz * c).toFixed(2), p.yaw.toFixed(3)].join("|");
+  return [String(p.key).slice(0, 60), roomTag(p), (dx * c - dz * s).toFixed(2), (dx * s + dz * c).toFixed(2), p.yaw.toFixed(3), ...fl55(p) && flUp55(p, foot.y) ? [1] : []].join("|");
 }
 function roomPlace(pl, fw) {
   if (!pl || !pl.rm) return null;
   let R5 = pl._rm;
   if (!R5 || R5.s !== pl.rm) {
     const a = pl.rm.split("|"), lx = +a[2], lz = +a[3], yw = +a[4];
-    R5 = pl._rm = { s: pl.rm, key: a[0], tag: a[1], lx, lz, yw, ok: [lx, lz, yw].every((v) => Number.isFinite(v) && Math.abs(v) < 900) };
+    R5 = pl._rm = { s: pl.rm, key: a[0], tag: a[1], up: a[5] === "1", lx, lz, yw, ok: [lx, lz, yw].every((v) => Number.isFinite(v) && Math.abs(v) < 900) };
   }
   if (!R5.ok) return null;
   let p = pl._rmP;
@@ -161037,7 +161816,7 @@ function roomPlace(pl, fw) {
   }
   if (!p) return null;
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-  return { p, x: p.x + R5.lx * c + R5.lz * s, z: p.z - R5.lx * s + R5.lz * c, y: p.shop.y, dy: p.yaw - R5.yw };
+  return { p, x: p.x + R5.lx * c + R5.lz * s, z: p.z - R5.lx * s + R5.lz * c, y: p.shop.y, dy: p.yaw - R5.yw, up: R5.up };
 }
 var _defLook = null;
 var DEF_LOOK = () => _defLook || (_defLook = defaultDriver("m"));
@@ -161124,7 +161903,7 @@ function walkerStep(r, id, look, vp, fw, dt) {
   }
   const eye2 = Math.max(0.9, Math.min(1.9, vp[3] || 1.62));
   d.g.position.set(W22.x, W22.y + Math.min(eye2, d.standH || 1.64) + Math.max(0, Math.min(400, fw[2] || 0)), W22.z);
-  if (RP && foot && foot.room) mallRemote(d.g, W22);
+  if (RP && foot && foot.room) fl55(RP.p) ? d.g.position.y += W22.up55 = (W22.up55 || 0) + (flRise55(RP.p, W22.x, W22.z, RP.p.shop.y + (RP.up ? TI55.UP : 0)) - (W22.up55 || 0)) * Math.min(1, dt * 12) : mallRemote(d.g, W22);
   d.g.rotation.set(0, W22.h, 0);
   d.head.rotation.set(-vp[2] * 0.85, 0, 0);
   const T3 = [null, null], st = W22.st;
@@ -168474,7 +169253,8 @@ function hostPlaces(k, d) {
 /* ---------- the pictures: one film to a cinema, the same for everybody. A film starts from the beginning when the first person
    walks in, and just plays; friends who come in later join it where it's up to. Anybody can put something else on, for everyone there.
    The film itself comes straight from Wikimedia Commons ---------- */
-function roomRise(p, x, z) {
+function roomRise(p, x, z, y) {
+  if (fl55(p)) return flRise55(p, x, z, y);
   const H = p && p.airport && p.airport.hall;
   if (!H) return 0;
   const lz = (x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw), d = H.z0 - lz;
@@ -183408,6 +184188,7 @@ function frame(now) {
   }
   try {
     mirrorStep(dt);
+    tiStep55();
   } catch (e) {
     if (!W2.mirFail) {
       W2.mirFail = 1;
@@ -188238,7 +189019,7 @@ function seatsNear(r) {
   const [p, list, fl, dz] = P, out = [], c = Math.cos(p.yaw), s = Math.sin(p.yaw), X = foot.x - p.x, Z = foot.z - p.z, lx = X * c - Z * s, lz = X * s + Z * c - dz;
   for (const q of list) {
     const d = hyp2(q[0] - lx, q[1] - lz);
-    if (d < r && !q.no) out.push([d, q]);
+    if (d < r && !q.no && !(q.length > 7 && fl55(p) && !!q[7] !== flUp55(p, foot.y))) out.push([d, q]);
   }
   return out.sort((a, b) => a[0] - b[0]).map(([, q]) => seatWorld(p, q, fl, 0, dz));
 }
@@ -193607,9 +194388,9 @@ function airAct() {
     const fa = barbAct(p) || cabAct(p) || mallFloorAct(p) || innerAct(p) || cineAct(p);
     if (fa) return fa;
   }
-  for (const S2 of A.shops) if (S2.id !== "arcclaw" && near(S2.stand, p.jewel || p.hosp ? 1.7 : 2.4)) return { ic: S2.id === "arcclaw" ? "🧸" : S2.id === "barbar" ? "🍺" : S2.id === "jungle" ? "🍔" : S2.id === "jbbar" ? "🍹" : "🛍️", label: (S2.id === "hosdesk" ? "Talk to " : S2.id === "hosvend" ? "Use " : S2.id === "barbar" || S2.id === "jungle" || S2.id === "jbbar" ? "Order at " : "Shop at ") + S2.name, go: () => airShopOpen(S2) };
+  for (const S2 of A.shops) if (S2.id !== "arcclaw" && !(fl55(p) && flUp55(p, foot.y)) && near(S2.stand, p.jewel || p.hosp ? 1.7 : 2.4)) return { ic: S2.id === "arcclaw" ? "🧸" : S2.id === "barbar" ? "🍺" : S2.id === "jungle" ? "🍔" : S2.id === "jbbar" ? "🍹" : "🛍️", label: (S2.id === "hosdesk" ? "Talk to " : S2.id === "hosvend" ? "Use " : S2.id === "barbar" || S2.id === "jungle" || S2.id === "jbbar" ? "Order at " : "Shop at ") + S2.name, go: () => airShopOpen(S2) };
   if (A.gate && near(A.gate.stand, 2.6)) return { ic: "🛫", label: flyTicket() ? `Board for ${W2.ticket.dest.name}` : "Gate A1", go: boardStart };
-  if (p.lmI) for (const a of p.lmI.L.acts) if (near([a.at[0], a.at[1] - 2], a.r || 1.4)) return { ic: a.ic, label: a.label, go: () => lmAct(p, a) };
+  if (p.lmI) for (const a of p.lmI.L.acts) if ((!fl55(p) || !!a.lv === flUp55(p, foot.y)) && near([a.at[0], a.at[1] - 2], a.r || 1.4)) return { ic: a.ic, label: a.label, go: () => lmAct(p, a) };
   return null;
 }
 /* the things to do inside landmarks */
@@ -193855,10 +194636,10 @@ function lmSeatNear() {
   let best = null, bd = 1.1;
   for (const q of p.lmI.L.seats) {
     const [x, z] = shopW(p, q[0], q[1] - 2), d = hyp2(foot.x - x, foot.z - z);
-    if (d < bd) {
+    if (d < bd && !(fl55(p) && !!q[7] !== flUp55(p, foot.y))) {
       bd = d;
       const [ox, oz] = shopW(p, q[4], q[5] - 2);
-      best = { x, z, y: sh.y + q[3], floor: sh.y, yaw: p.yaw + q[2], ox, oz, kind: q[6] === "sofa" ? "sofa" : "chair", throne: q[6] === "throne" };
+      best = { x, z, y: sh.y + q[3] + (q[7] || 0), floor: sh.y + (q[7] || 0), yaw: p.yaw + q[2], ox, oz, kind: q[6] === "sofa" ? "sofa" : "chair", throne: q[6] === "throne" };
     }
   }
   return best;
@@ -194165,7 +194946,7 @@ function airLife(dt) {
       for (let i = Lf.ppl.length - 1; i >= 0; i--) {
         const n = Lf.ppl[i];
         if (n.stun > 0 || n.fight) {
-          lifeFight(p, n, dt, y);
+          lifeFight(p, n, dt, y + npcUp55(p, n));
           continue;
         }
         if (n.staff || n.tx == null) continue;
@@ -194173,7 +194954,7 @@ function airLife(dt) {
         n.x += dx * k;
         n.z += dz * k;
         if (n.sp.userData.pu) n.sp.userData.pu.face = null;
-        n.sp.position.set(n.x, y, n.z);
+        n.sp.position.set(n.x, y + npcUp55(p, n), n.z);
         poolKeep(p, n);
       }
       continue;
@@ -194184,7 +194965,7 @@ function airLife(dt) {
     }
     for (let i = Lf.ppl.length - 1; i >= 0; i--) {
       const n = Lf.ppl[i];
-      if ((n.stun > 0 || n.fight || n.scare > 0) && lifeFight(p, n, dt, y)) continue;
+      if ((n.stun > 0 || n.fight || n.scare > 0) && lifeFight(p, n, dt, y + npcUp55(p, n))) continue;
       if (n.staff) continue;
       if (n.path.length) {
         const [tx2, tz] = n.path[0], dx = tx2 - n.x, dz = tz - n.z, d = hyp2(dx, dz), st = (n.run ? 4.4 : 1.2) * dt;
@@ -194208,12 +194989,12 @@ function airLife(dt) {
           airRoute(p, A, n);
         }
       }
-      n.sp.position.set(n.x, y, n.z);
+      n.sp.position.set(n.x, y + npcUp55(p, n), n.z);
     }
     /* nobody stands inside anybody else: shoppers closer than a shoulder-width step apart (staff stay put, shoppers move round them) */
     for (let i = 0; i < Lf.ppl.length; i++) for (let j = i + 1; j < Lf.ppl.length; j++) {
       const a = Lf.ppl[i], b = Lf.ppl[j];
-      if (a.staff && b.staff) continue;
+      if (a.staff && b.staff || npcUp55(p, a) !== npcUp55(p, b)) continue;
       let dx = b.x - a.x, dz = b.z - a.z;
       if (Math.abs(dx) > 0.65 || Math.abs(dz) > 0.65) continue;
       const d = hyp2(dx, dz);
@@ -194230,12 +195011,12 @@ function airLife(dt) {
       if (!a.staff) {
         a.x -= dx * push;
         a.z -= dz * push;
-        a.sp.position.set(a.x, y, a.z);
+        a.sp.position.set(a.x, y + npcUp55(p, a), a.z);
       }
       if (!b.staff) {
         b.x += dx * push;
         b.z += dz * push;
-        b.sp.position.set(b.x, y, b.z);
+        b.sp.position.set(b.x, y + npcUp55(p, b), b.z);
       }
     }
     if (A.pool) for (const n of Lf.ppl) poolKeep(p, n);
@@ -194245,7 +195026,7 @@ function airLife(dt) {
 function airSpot(p, A, self) {
   const taken = new Set();
   if (A.life) for (const m of A.life.ppl) if (m !== self && m.spotI != null) taken.add(m.spotI);
-  const sN = A.secs && foot ? lifeSec(p, foot.x, foot.z) : 0, here = A.spots.map((_, i) => i).filter((i) => !A.secs || A.spots[i][1] <= A.secs[sN].z0 && A.spots[i][1] >= A.secs[sN].z1), free = here.filter((i) => !taken.has(i)), list = free.length ? free : here, i = list[Math.random() * list.length | 0];
+  const sN = A.secs && foot ? lifeSec(p, foot.x, foot.z) : 0, here = A.spots.map((_, i) => i).filter((i) => (!fl55(p) || !!A.spots[i][2] === !!(self && npcUp55(p, self))) && (!A.secs || A.spots[i][1] <= A.secs[sN].z0 && A.spots[i][1] >= A.secs[sN].z1)), free = here.filter((i) => !taken.has(i)), list = free.length ? free : here, i = list[Math.random() * list.length | 0];
   if (self) self.spotI = i;
   const q = A.spots[i], a = Math.random() * 6.283, r = 0.3 + Math.random() * 0.6;
   return airW(p, [q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r]);
@@ -194276,7 +195057,7 @@ function airRoute(p, A, n) {
     n.path.push(airW(p, [gx, sec + 1.5]), airW(p, [gx, sec - 1.5]));
   }
   const bar2 = A.pool ? barWay(p, A) : null;
-  if (p.lmPL || p.hosp || bar2) n.path.push(...lmWay(bar2 || p, [n.x, n.z], [tx2, tz]) || []);
+  if (p.lmPL || p.hosp || bar2) n.path.push(...(bar2 ? lmWay(bar2, [n.x, n.z], [tx2, tz]) : npcWay55(p, n, [n.x, n.z], [tx2, tz])) || []);
   if (p.plan) {
     /* out of the shop into the corridor, along it, and in at the next door: not through the walls */
     const lx = (v) => (v[0] - p.x) * Math.cos(p.yaw) - (v[1] - p.z) * Math.sin(p.yaw), x0 = lx([n.x, n.z]), x1 = lx([tx2, tz]);
@@ -194285,7 +195066,8 @@ function airRoute(p, A, n) {
   }
   n.path.push([tx2, tz]);
   n.wait = 6 + Math.random() * 20;
-  n.gone = Math.random() < 0.15;
+  n.gone = !npcUp55(p, n) && Math.random() < 0.15;
+  if (n.gone && fl55(p)) n.path.push(...lmWay(p, [tx2, tz], airW(p, [0, -2.9])) || []);
   if (n.gone && (p.hosp || bar2)) n.path.push(...lmWay(bar2 || p, [tx2, tz], airW(p, [0, -2.2])) || []);
   if (n.gone && p.plan) n.path.push(airW(p, [5.4, b]));
   if (n.gone) n.path.push(p.plan && foot ? lifeExit(p, n) : airW(p, [0, -2.2]));
@@ -194295,7 +195077,7 @@ function airNpc(p, A, y, already) {
   const sd = Math.random() * 1e9 | 0, o = ownerSprite(sd);
   if (!o) return;
   const n = { nid: airNid = airNid % 9e5 + 1 + Math.floor(Math.random() * 5), seed: sd, sp: o.sp, T: o.T, x: 0, z: 0, path: [], wait: 0 };
-  if (already) {
+  if (already || npcUp55(p, n)) {
     [n.x, n.z] = airSpot(p, A, n);
     n.wait = Math.random() * 15;
   } else {
@@ -194303,7 +195085,7 @@ function airNpc(p, A, y, already) {
     airRoute(p, A, n);
     n.gone = false;
   }
-  o.sp.position.set(n.x, y, n.z);
+  o.sp.position.set(n.x, y + npcUp55(p, n), n.z);
   A.life.ppl.push(n);
 }
 function boardStart() {
