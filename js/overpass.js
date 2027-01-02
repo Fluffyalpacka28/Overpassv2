@@ -8874,7 +8874,7 @@ function shoeSoleBox(w2,h,l,spring){
 // Shape the vamp, curve lace ends down around the instep and flatten
 // the toe box while preserving ankle pivots, sewn-on details and logos.
 function finishShoe12(parts,kind,upper,laces){
-  const closed=!/^(slide|wedge|flop|bunny|shark|clog|ballet)$/.test(kind);
+  const closed=!/^(slide|wedge|flop|bunny|shark|clog|ballet|bear|cat|frog|duck|dino|pig|cow|mouse|unicorn|monster)$/.test(kind);
   for(const g of parts){
     const p=g.attributes.position,n=g.attributes.normal;
     const lace=laces&&g.type==="CylinderGeometry"&&g.parameters?.radialSegments===5;
@@ -9084,16 +9084,17 @@ function shoeGeos(kind, tuck = false) {
       A.push(shoePart(new THREE12.TorusGeometry(0.041, 7e-3, 6, 18), 0, 0.106, -0.049, 1, 1.1, 1, Math.PI / 2, 0, 0));
       for (let i = 0; i < 5; i++) L.push(shoePart(cyl(28e-4, 28e-4, 0.04, 5), 6e-3, 0.09 - i * 7e-3, -0.02 + i * 0.019, 1, 1, 1, 0, 0.2, Math.PI / 2));
       for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) A.push(shoePart(new THREE12.BoxGeometry(4e-3, 7e-3, 0.06 - i * 0.013), sx * (0.0435 - i * 1e-3), 0.026 + i * 0.015, -0.01 + i * 4e-3, 1, 1, 1, 0.35, 0, 0));
-    } else if (kind === "bunny" || kind === "shark") {
+    } else if (kind === "bunny" || kind === "shark" || /^(bear|cat|frog|duck|dino|pig|cow|mouse|unicorn|monster)$/.test(kind)) {
       /* novelty slippers: big, soft and looking back at you */
-      const bn = kind === "bunny";
+      const bn = kind !== "shark", cr56 = /^(bear|cat|frog|duck|dino|pig|cow|mouse|unicorn|monster)$/.test(kind);
       S2.push(shoePart(shoeSoleBox(0.112, 0.022, 0.28, 0.05), 0, 0, 0.02));
       U3.push(shoePart(sph(20), 0, 0.044, 0.05, 0.057, 0.05, 0.1));
       U3.push(shoePart(sph(20), 0, 0.046, 0, 0.055, 0.05, 0.08));
       U3.push(shoePart(sph(18), 0, 0.04, -0.065, 0.05, 0.04, 0.052));
       U3.push(shoePart(new THREE12.TorusGeometry(0.044, 0.014, 8, 20), 0, 0.074, -0.045, 1, 1.15, 1, Math.PI / 2, 0, 0));
-      for (const sx of [-1, 1]) L.push(shoePart(sph(10), sx * (bn ? 0.022 : 0.042), bn ? 0.074 : 0.062, bn ? 0.12 : 0.098, 7e-3, 8e-3, 7e-3));
-      if (bn) {
+      if (!/^(frog|monster)$/.test(kind)) for (const sx of [-1, 1]) L.push(shoePart(sph(10), sx * (bn ? 0.022 : 0.042), bn ? 0.074 : 0.062, bn ? 0.12 : 0.098, 7e-3, 8e-3, 7e-3));
+      if (cr56) crit56(kind, U3, A, L, S2, sph, shoePart, THREE12);
+      else if (bn) {
         for (const sx of [-1, 1]) {
           U3.push(shoePart(sph(12), sx * 0.024, 0.118, 0.032, 0.014, 0.05, 0.011, -0.55, 0, sx * -0.18));
           A.push(shoePart(sph(10), sx * 0.0245, 0.119, 0.0385, 8e-3, 0.036, 7e-3, -0.55, 0, sx * -0.18));
@@ -9670,21 +9671,37 @@ function torsoSkin(B2) {
   });
 }
 /* the seat of the trousers: waistband, hips, bottom, and in between the legs */
-function hipSkin(B2, hipW, thR, top, stand, over = 0) {
-  const k = ["hips", B2.key, hipW.toFixed(3), thR.toFixed(3), top.toFixed(3), stand ? 1 : 0, over].join("|");
+function hipSkin(B2, hipW, thR, top, stand, over = 0, br = 0) {
+  const k = ["hips", B2.key, hipW.toFixed(3), thR.toFixed(3), top.toFixed(3), stand ? 1 : 0, over, br].join("|");
   return shapeOf(k, () => {
     /* over: the waistband sits on bare skin, so it goes round the outside of you. Otherwise it tucks up under a shirt */
     const W0 = torsoAt(B2, -0.445), ww = hipW + thR * (B2.F3 ? 0.93 : 0.92), gl2 = (B2.F3 ? 0.041 : 0.029) * (1 + 0.45 * B2.fat + 0.35 * B2.lMus) * (1 + (B2.gl > 0 ? 0.5 : 0.7) * (B2.gl || 0)), H3 = top + 0.115, q = over ? 1.03 : 0.965, bk = 0.079 + thR * 0.17, fr = 0.074 + thR * 0.1;
     /* measured down from the waistband; 0 at the top, H3 at the crotch */
     const rows = [[-6e-3, W0[0] * (q - 0.02), W0[1] * (q - 0.03), W0[2] * (q - 0.02)], [0, W0[0] * q, W0[1] * (q - 0.01), W0[2] * q], [top * 0.3, W0[0] * (q + 0.02) * 0.86 + ww * 0.14, W0[1] * (q + 5e-3), W0[2] * (q + 0.04)], [top * 0.65, W0[0] * 0.46 + ww * 0.54, W0[1] * 0.4 + fr * 0.6, W0[2] * 0.4 + bk * 0.6 + 2e-3], [top * 0.85, W0[0] * 0.2 + ww * 0.8, W0[1] * 0.17 + fr * 0.83, W0[2] * 0.17 + bk * 0.83 + 1e-3], [top + 5e-3, ww, fr, bk], [top + 0.022, ww * 1.004, fr * 0.97, bk], [top + 0.04, ww * 1.005, fr * 0.93, bk * 0.99], [top + 0.058, ww * 0.99, 0.076, bk * 0.95], [top + 0.075, ww * 0.95, 0.07, bk * 0.88], [top + 0.09, ww * 0.88, 0.061, bk * 0.77], [top + 0.1, ww * 0.8, 0.052, bk * 0.66], [H3, ww * 0.55, 0.034, 0.04], [H3 + 0.01, 0.02, 0.01, 0.012]], nu = 28;
-    return gridSkin(nu, rows.length - 1, (i, j) => {
-      const a = i / nu * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), [d, w2, f, b] = rows[j], x = Math.sign(s) * Math.abs(s) ** 0.9 * w2;
+    const row56 = (d) => {
+      let k = 0;
+      while (k < rows.length - 2 && d > rows[k + 1][0]) k++;
+      const t = Math.max(0, Math.min(1, (d - rows[k][0]) / (rows[k + 1][0] - rows[k][0])));
+      return rows[k].map((v, n) => v + (rows[k + 1][n] - v) * t);
+    };
+    return gridSkin(br > 0 ? 44 : nu, br > 0 ? 19 : rows.length - 1, (i, j) => {
+      const a = i / (br > 0 ? 44 : nu) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
+      let R = rows[br > 0 ? 0 : j], up = 1;
+      /* what's underneath sits a little further in, so it can't show through */
+      if (br < 0) R = [...rows[j]], R[0] -= 6e-3 * Math.min(1, Math.max(0, R[0]) * 12), up = 0.95;
+      if (br > 0) {
+        /* swimwear cut high: each strip of cloth stops at the leg line */
+        let D = 0.1;
+        for (let n = 0; n < 6; n++) D += (Math.min(H3 + 0.01, briefLine56(br, Math.abs(s) ** 0.9 * row56(D)[1] / ww, c)) - D) * 0.6;
+        R = row56(-6e-3 + (D + 6e-3) * Math.min(1, j / 18)), up = j === 19 ? 0.985 : 1.02;
+      }
+      const [d, w2, f, b] = R, x = Math.sign(s) * Math.abs(s) ** 0.9 * w2 * up;
       let z = Math.sign(c) * Math.abs(c) ** 0.9 * (c > 0 ? f : b);
       if (c < 0) z -= gl2 * Math.min(1, -c * 2) * bump1(Math.abs(x), ww * 0.46, ww * 0.33) * (d < top + 0.052 ? bump1(d, top + 0.052, 0.068) : bump1(d, top + 0.052, 0.046));
       /* in between the legs at the front */
       z -= Math.sign(c) * 0.012 * bump1(x, 0, 0.018) * step1(top * 0.8, H3, d);
-      return [x, -d, z];
-    });
+      return [x, -d, z * up];
+    }, br > 0 ? { uv: (u, v) => [u * 2, 1 - v * 0.3] } : {});
   });
 }
 /* limbs: [t along the bone, half width, front, back] with the joints rounded off at both ends */
@@ -11467,6 +11484,18 @@ function underCovers(cut, y, az, x) {
   if (cut === "band") return y < -0.088 + 0.012 * side && y > -0.226 || strap(0.054, 0.063);
   return false;
 }
+/* everything a piece covers: its top half, and for swimwear cut short, the bottom half where the legs start */
+function underCov56(U3, y, az, x) {
+  if (U3.cut && (underCovers(U3.cut, y, az, x) || swimCovers56(U3.cut, y, az, x))) return true;
+  return !!U3.brief && y < BRIEF56[U3.brief][0] - 0.01 * Math.cos(az);
+}
+/* where the leg opening runs: how far down from the waistband, by how far out from the middle you are. The same line on the seat and on the leg, so they meet */
+function briefLine56(n, X, c) {
+  const q = BRIEF56[n];
+  X = Math.max(0, Math.min(1, X));
+  const m = c > 0 ? q[2] : q[3];
+  return q[1] + (0.215 - q[1]) * (1 - X) ** (-Math.log2((m - q[1]) / (0.215 - q[1])));
+}
 function underPaint(x, U3, w2, h) {
   /* the cloth itself, tiled from the same patterns the shirts use */
   const src = clothMat({ ...U3, type: "tee" }).map.image, p = x.createPattern(src, "repeat");
@@ -11480,30 +11509,34 @@ function underTorso(U3, skinC, BD) {
   const k = ["uT", U3.id, skinC, BD.key].join("|");
   let m = mats5.get(k);
   if (m) return m;
-  const W3 = 256, H3 = 256, mk = () => {
+  const W3 = 256, H3 = 256, mk = (h = H3) => {
     const c = document.createElement("canvas");
     c.width = W3;
-    c.height = H3;
+    c.height = h;
     return [c, c.getContext("2d", { willReadFrequently: true })];
-  }, [c, x] = mk(), [c2, x2] = mk(), T3 = TORSO_V, cut9 = /^(tube|crop|bra|band)$/.test(U3.cut);
+  }, [c, x] = mk(), [c2, x2] = mk(512), T3 = TORSO_V, cut9 = !/suit|full|plunge|cutout/.test(U3.cut || "");
   x.fillStyle = skinC;
   x.fillRect(0, 0, W3, H3);
-  underPaint(x2, U3, W3, H3);
-  const A = x.getImageData(0, 0, W3, H3), B2 = x2.getImageData(0, 0, W3, H3), tr = new THREE12.Color(U3.band || U3.col), tc = [tr.r, tr.g, tr.b].map((v) => Math.round(255 * (v <= 31308e-7 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
+  underPaint(x2, U3, W3, 512);
+  /* the print goes by the length of the cloth, so it isn't squashed where the body turns under */
+  let arc56 = 0, py56 = T3[0], pw56 = -1;
+  const A = x.getImageData(0, 0, W3, H3), B2 = x2.getImageData(0, 0, W3, 512), tr = new THREE12.Color(U3.band || U3.col), tc = [tr.r, tr.g, tr.b].map((v) => Math.round(255 * (v <= 31308e-7 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
   for (let j = 0; j < H3; j++) {
     const v = (j + 0.5) / H3 * 9, r = Math.min(8, Math.floor(v)), y = T3[r] + (T3[r + 1] - T3[r]) * (v - r), hw = torsoAt(BD, Math.max(-0.445, Math.min(0, y)))[0];
+    arc56 += Math.max(Math.hypot(py56 - y, pw56 < 0 ? 0 : pw56 - hw), y < -0.45 ? 15e-4 : 0), py56 = y, pw56 = hw;
+    const jq = Math.min(511, Math.floor(arc56 * 420)) * W3;
     for (let i = 0; i < W3; i++) {
       const az = (i + 0.5) / W3 * Math.PI * 2, X = Math.abs(Math.sin(az)) ** 0.88 * hw;
       let n = 0;
-      for (const [oy, ox] of [[-15e-4, 0], [15e-4, 0], [0, -0.012], [0, 0.012]]) n += underCovers(U3.cut, y + oy, az + ox, X) ? 0.25 : 0;
+      for (const [oy, ox] of [[-15e-4, 0], [15e-4, 0], [0, -0.012], [0, 0.012]]) n += underCov56(U3, y + oy, az + ox, X) ? 0.25 : 0;
       if (n < 0.5 && y < -0.3 && cut9 && i < 256) {
         const ax = Math.min(az, Math.PI * 2 - az), bb = 0.4 * Math.exp(-((ax / 0.034) ** 2) - ((y + 0.352) / 5e-3) ** 2) + 0.05 * Math.exp(-((ax / 0.03) ** 2)) * (y > -0.35 ? 1 : 0);
         if (bb > 0.01) for (let e = 0; e < 3; e++) A.data[(j * W3 + i) * 4 + e] *= 1 - bb;
       }
       if (!n) continue;
       /* a stitched edge */
-      const edge = !(underCovers(U3.cut, y + 7e-3, az, X) && underCovers(U3.cut, y - 7e-3, az, X)) && y > -0.4, q = (j * W3 + i) * 4;
-      for (let e = 0; e < 3; e++) A.data[q + e] += ((edge ? tc[e] : B2.data[q + e]) - A.data[q + e]) * n;
+      const edge = !(underCov56(U3, y + 6e-3, az, X) && underCov56(U3, y - 6e-3, az, X)) && (y > -0.4 || !!U3.brief && y > -0.515), q = (j * W3 + i) * 4;
+      for (let e = 0; e < 3; e++) A.data[q + e] += ((edge ? tc[e] : B2.data[(jq + i) * 4 + e]) - A.data[q + e]) * n;
     }
   }
   x.putImageData(A, 0, 0);
@@ -11527,6 +11560,23 @@ function underTorso(U3, skinC, BD) {
   return m;
 }
 /* the leg of a pair of shorts: the thigh's own shape a touch bigger, cut off where it ends */
+/* the leg of something cut high: the hem's up on the hip, comes down to the front, and is lower behind */
+function briefLeg56(U3, mus, fat, side) {
+  const q = BRIEF56[U3.brief], k = ["bleg", U3.brief, side, Math.round(mus * 4), Math.round(fat * 2)].join("|");
+  return shapeOf(k, () => {
+    const R5 = LIMB2.thigh(Math.round(mus * 4) / 4, Math.round(fat * 2) / 2), at = (t2) => {
+      let i = 0;
+      while (i < R5.length - 2 && t2 > R5[i + 1][0]) i++;
+      const f = Math.max(0, Math.min(1, (t2 - R5[i][0]) / (R5[i + 1][0] - R5[i][0])));
+      return [1, 2, 3].map((w) => R5[i][w] + (R5[i + 1][w] - R5[i][w]) * f);
+    }, N3 = 10, cp = 0.195;
+    return gridSkin(28, N3 + 1, (i, j) => {
+      const last = j === N3 + 1, a = i / 28 * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), w0 = at(0)[0], X = (0.09 - 0.09 * w0 * s * side) / 0.176, hem = Math.max(-0.17, Math.min(0.17, (briefLine56(U3.brief, X, c) - 0.08) / 0.42));
+      const u = last ? 1 : j / N3, t2 = -cp + (hem + cp) * Math.sin(u * Math.PI / 2), cap = t2 < 0 ? Math.sqrt(Math.max(0, 1 - (t2 / cp) ** 2)) : 1, [w2, f, b] = at(Math.max(0, t2)), g = last ? 0.985 : 1.035;
+      return [s * w2 * g * cap, t2 - 0.5, c * (c > 0 ? f : b) * g * cap];
+    }, { flip: true, uv: (u, v) => [u * 0.9, 1 - v * 0.3] });
+  });
+}
 function underLeg(U3, mus, fat) {
   const n = Math.round(U3.leg * 100) / 100, k = ["uleg", n, U3.loose ? 1 : 0, Math.round(mus * 4), Math.round(fat * 2)].join("|");
   return shapeOf(k, () => {
@@ -12232,7 +12282,7 @@ function buildDriver(look, opts = {}) {
   }, { colour: true })), vMat(skinC, { roughness: 0.62 }), 0, -0.12, -0.045);
   const topParts = [], pantParts = [];
   const cut9 = !UW9 && top !== skin && WR.top && /^(tube|crop|cami)$/.test(WR.top.type) ? WR.top.type : "", topT = cut9 ? underTorso({ ...WR.top, cut: cut9 }, skinC, BD) : top;
-  const torso = add2(torsoSkin(BD), UW9 && UW9.cut ? underTorso(UW9, skinC, BD) : topT, 0, -0.2, -0.06);
+  const torso = add2(torsoSkin(BD), UW9 && (UW9.cut || UW9.brief) ? underTorso(UW9, skinC, BD) : topT, 0, -0.2, -0.06);
   topParts.push(torso);
   /* every piece that shapes the shirt; a jacket gets a slightly bigger copy of each, so nothing of the shirt pokes through */
   const shellSrc = [torso];
@@ -12271,12 +12321,16 @@ function buildDriver(look, opts = {}) {
   topParts.push(collar2);
   const hemY = -0.2 - 0.44 * tsy, belt = add2(geo2("belt3", () => new THREE12.TorusGeometry(0.15, 9e-3, 6, 30)), mat3(UW9 ? UW9.band || UW9.col : "#2a1d14", { roughness: UW9 ? 0.85 : 0.5 }), 0, hemY - 0.03, -0.06);
   belt.rotation.x = Math.PI / 2;
-  const over9 = cut9 || UW9 && !/suit|full/.test(UW9.cut || "") ? 1 : 0;
+  const over9 = cut9 || UW9 && !/suit|full|plunge|cutout/.test(UW9.cut || "") ? 1 : 0;
   ringAt(belt, hemY, over9 ? 0.99 : 0.925, over9 ? 0.975 : 0.925);
   if (over9 && !UW9) belt.visible = false, belt.userData.off = 1;
   belt.scale.z = 1.7;
+  if (UW9 && UW9.brief) {
+    const y56 = -0.2 + (BRIEF56[UW9.brief][0] - 2e-3) * tsy;
+    ringAt(belt, y56, 1.005, 1), belt.position.y = y56, belt.scale.z = UW9.brief === 3 ? 0.42 : 0.9;
+  }
   pantParts.push(belt);
-  if (UW9 && /suit|full/.test(UW9.cut)) belt.visible = false, belt.userData.off = 1;
+  if (UW9 && /suit|full|plunge|cutout/.test(UW9.cut)) belt.visible = false, belt.userData.off = 1;
   if (!opts.undress) {
   const buckle = add2(geo2("buckle", () => new THREE12.BoxGeometry(0.03, 0.022, 4e-3)), mat3("#b9bcc2", { roughness: 0.25, metalness: 0.9 }), 0, hemY - 0.03, belt.position.z + belt.scale.y * 0.15 + 9e-3);
   buckle.rotation.x = torso.rotation.x;
@@ -12943,7 +12997,7 @@ function buildDriver(look, opts = {}) {
     const bt = WR.bottom && WR.bottom.type, cutL = !UW9 && !skirt && bt === "shorts" && WR.bottom.leg, bareL = skirt || opts.undress || cutL, snug = bareL || bt === "tights", th = add2(limbSkin(snug ? "thigh" : bt === "shorts" ? "thighSC" : "thighC", BD.lMus, BD.fat), skirt || UW9 || cutL ? skin : pants, 0, 0, 0);
     limbA(th, hip, knee, (F3 ? 0.09 : 0.087) * legR);
     if (cutL) pantParts.push(add2(underLeg(WR.bottom, BD.lMus, BD.fat), pants, 0, 0, 0, th));
-    if (UW9) pantParts.push(add2(underLeg(UW9, BD.lMus, BD.fat), pants, 0, 0, 0, th));
+    if (UW9) pantParts.push(add2(UW9.brief ? briefLeg56(UW9, BD.lMus, BD.fat, s) : underLeg(UW9, BD.lMus, BD.fat), pants, 0, 0, 0, th));
 
     const rolled13=!!L.roll13&&!opts.undress&&!snug&&!skirt&&bt!=="shorts";
     const foldLength13=shoeKind==="rain" ? .55 : /^(hitop|ice|boot|cowboy)$/.test(shoeKind) ? .73 : 1;
@@ -13119,7 +13173,8 @@ function buildDriver(look, opts = {}) {
     walk(0, 0);
   }
   const standH = (-(hipY - 2 * L1) + 0.045 * fK) * HT;
-  const seatM = add2(hipSkin(BD, hipW, (F3 ? 0.09 : 0.087) * legR, hemY - hipY, !!opts.stand, over9), pants, 0, hemY, -0.057);
+  const seatM = add2(hipSkin(BD, hipW, (F3 ? 0.09 : 0.087) * legR, hemY - hipY, !!opts.stand, over9, UW9 && UW9.brief ? -1 : 0), UW9 && UW9.brief ? skin : pants, 0, hemY, -0.057);
+  if (UW9 && UW9.brief) pantParts.push(add2(hipSkin(BD, hipW, (F3 ? 0.09 : 0.087) * legR, hemY - hipY, !!opts.stand, over9, UW9.brief), pants, 0, hemY, -0.057));
   if (WR.bottom && WR.bottom.type === "shorts" || opts.undress) seatM.scale.set(1.01, 1, 1.01);
   pantParts.push(seatM);
   const arms = [-1, 1].map((s) => {
@@ -15770,6 +15825,8 @@ function slab9(w2, h, d, r = 0.02) {
 /* what goes on over the plain shapes */
 function brandWear9(par, c, D, x, y, z) {
   const out = [], bd = (...a) => {
+    if (!c.br) return { rotation: { set() {
+    } } };
     const o = badge9(par, c, ...a);
     o.position.x += x;
     o.position.y += y;
@@ -15810,6 +15867,14 @@ function brandWear9(par, c, D, x, y, z) {
       }
       break;
     case "bbelt":
+      if (c.pat && !c.br) {
+        const o = new THREE12.Mesh(geo2("belt56", () => {
+          const g = new THREE12.CylinderGeometry(1, 1, 0.034, 40, 1, true), U = g.attributes.uv;
+          for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * 9, U.getY(i) * 0.34);
+          return g;
+        }), clothMat(c));
+        o.position.set(x, y - 0.474, z + (D.fz + D.bz) / 2), o.scale.set(D.tx * 0.93 * 1.075, 1, ((D.fz - D.bz) / 2 + 0.014) * 1.075), par.add(o), out.push(o);
+      }
       bd("pic", 0.056, 0.056, 0, -0.474, D.fz + 0.0445);
       break;
     case "bchain":
@@ -17806,8 +17871,20 @@ function gearGeos(c, D) {
     case "bbelt":
       tor(1, 0.07, a, 0, -0.474, (D.fz + D.bz) / 2, PI2, 0, 0, [D.tx * 0.93, (D.fz - D.bz) / 2 + 0.014, 0.26]);
       K9.m = 1;
-      box5(0.074, 0.066, 0.012, gold, 0, -0.474, D.fz + 0.036);
-      box5(0.062, 0.054, 0.013, b, 0, -0.474, D.fz + 0.0365);
+      if (c.stud) for (let i = 0; i < 30; i++) {
+        const t2 = i / 30 * Math.PI * 2, X = Math.sin(t2), Z4 = Math.cos(t2);
+        if (Z4 > 0.97) continue;
+        sph(6e-3, "#dfe4ea", X * D.tx * 0.93 * 1.08, -0.474, (D.fz + D.bz) / 2 + Z4 * ((D.fz - D.bz) / 2 + 0.014) * 1.08, 1, 6);
+      }
+      if (c.ch) {
+        sph(0.034, "#c9d0d8", 0, -0.474, D.fz + 0.032, [1.25, 1, 0.28], 14);
+        K9.m = 0;
+        charm9(K9, c.ch, a, b, 0, -0.449, D.fz + 0.046, 0.024, 0);
+        K9.m = 1;
+      } else {
+        box5(0.074, 0.066, 0.012, gold, 0, -0.474, D.fz + 0.036);
+        box5(0.062, 0.054, 0.013, b, 0, -0.474, D.fz + 0.0365);
+      }
       break;
     case "bchain": {
       const N3 = neck9(D, -0.36);
@@ -17836,7 +17913,7 @@ function gearWear(par, c, D, x = 0, y = 0, z = 0) {
     par.add(o);
     out.push(o);
   });
-  if (c.br) out.push(...brandWear9(par, c, D, x, y, z));
+  if (c.br || c.pat || /^(xbody|beltbag|bpack|duffel|handbag)$/.test(c.kit)) out.push(...brandWear9(par, c, D, x, y, z));
   return out;
 }
 /* ---------- what people wear around the world: whole garments the shops don't sell, for the people who live there. One line each:
@@ -101588,7 +101665,7 @@ var Net = class {
       if (!g || typeof g !== "object") continue;
       const la = +g.la, lo = +g.lo, y = +g.y;
       if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) continue;
-      out.push({ ...typeof g.fp === "string" && FURN_OK.test(g.fp) ? { fp: g.fp } : {}, ...typeof g.cp === "string" && g.cp.length < 200 && CHAIR_OK9.test(g.cp) ? { cp: g.cp } : {}, ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,80}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.ws ? { ws: 1 } : {}, b: g.b ? 1 : 0 });
+      out.push({ ...typeof g.fp === "string" && FURN_OK.test(g.fp) ? { fp: g.fp } : {}, ...typeof g.cp === "string" && g.cp.length < 200 && CHAIR_OK9.test(g.cp) ? { cp: g.cp } : {}, ...typeof g.fs === "string" && /^[a-z]{1,8}$/.test(g.fs) ? { fs: g.fs } : {}, ...typeof g.pl === "string" && /^[0-9a-z]{1,200}$/.test(g.pl) ? { pl: g.pl } : {}, i: String(g.i || "").slice(0, 12), n: String(g.n || "Garage").slice(0, 18), la: Math.round(la * 1e7) / 1e7, lo: Math.round(lo * 1e7) / 1e7, y: isFinite(y) ? Math.round(y * 1e3) / 1e3 : 0, c: /^#[0-9a-f]{6}$/i.test(g.c) ? g.c : "#ff5a3c", f: Math.max(1, Math.min(6, g.f | 0 || 1)), h: [0, 1, -1, 2].includes(g.h | 0) ? g.h | 0 : 0, hs: g.hs === 2 ? 2 : 1, m: g.m ? 1 : 0, ...g.ws ? { ws: 1 } : {}, b: g.b ? 1 : 0 });
     }
     return out;
   }
@@ -103928,7 +104005,7 @@ var BG_MAP9 = (() => {
   put2("top", "Long sleeves", "top/longtee top/turtle"), put2("top", "Tanks", "top/tank"), put2("top", "Crops & tube tops", "top/crop top/cami top/tube"), put2("top", "Jerseys", "top/jersey top/wetsuit");
   put2("outer", "Leather", "outer/leather"), put2("outer", "Varsity", "outer/varsity"), put2("outer", "Puffers & vests", "outer/puffer outer/vest"), put2("outer", "Coats", "outer/trench"), put2("outer", "Rain", "outer/rain"), put2("outer", "Blazers", "outer/blazer");
   put2("bottom", "Shorts", "bottom/shorts"), put2("bottom", "Skirts", "bottom/skirt bottom/maxi"), put2("bottom", "Leggings", "bottom/tights");
-  put2("shoes", "High-tops", "shoes/hitop"), put2("shoes", "Running", "shoes/runner"), put2("shoes", "Boots", "shoes/boot shoes/cowboy shoes/rain"), put2("shoes", "Dressy", "shoes/oxford shoes/loafer shoes/ballet shoes/wedge"), put2("shoes", "Sandals & clogs", "shoes/flop shoes/slide shoes/clog"), put2("shoes", "Slippers", "shoes/bunny shoes/shark"), put2("shoes", "Sport & skates", "shoes/cleat shoes/ice");
+  put2("shoes", "High-tops", "shoes/hitop"), put2("shoes", "Running", "shoes/runner"), put2("shoes", "Boots", "shoes/boot shoes/cowboy shoes/rain"), put2("shoes", "Dressy", "shoes/oxford shoes/loafer shoes/ballet shoes/wedge"), put2("shoes", "Sandals & clogs", "shoes/flop shoes/slide shoes/clog"), put2("shoes", "Slippers", "shoes/bunny shoes/shark shoes/bear shoes/cat shoes/frog shoes/duck shoes/dino shoes/pig shoes/cow shoes/mouse shoes/unicorn shoes/monster"), put2("shoes", "Sport & skates", "shoes/cleat shoes/ice");
   put2("hat", "Caps", "hat/ballcap hat/visor hat/prop hat/flatcap hat/sailor hat/bucket"), put2("hat", "Beanies", "hat/beanie hat/cuffy hat/durag hat/ushanka hat/nightcap");
   put2("hat", "Classic hats", "hat/fedora hat/beret hat/cowboy hat/straw hat/tophat hat/boater hat/bowler hat/sombrero hat/fez hat/deer hat/aviatorcap hat/turban hat/pirate hat/chef hat/grad hat/wizard hat/santa");
   put2("hat", "Headbands & ears", "hat/antlers hat/band hat/scrunch hat/bow hat/bopper hat/bunny hat/cat hat/roundears hat/crown hat/tiara hat/halo hat/horns hat/flower hat/laurel hat/unicorn hat/candles"), put2("hat", "Helmets", "hat/bike hat/hard hat/knight hat/viking hat/spartan hat/soda hat/melon hat/mirror");
@@ -104519,7 +104596,15 @@ var PhoneWeb = class {
     }) };
   }
   bgPairs(B2, L, S2, buy) {
-    for (let i = 0; i < L.length; i += 2) B2.push(this.bgPair(L.slice(i, i + 2), S2, buy));
+    /* a long shelf comes a bit at a time */
+    const F = this.bgF || (this.bgF = {}), at = this.bgAt + "|" + (F.hue || "") + (F.so || 0) + (F.hide || "") + (F.sec || "");
+    if (F.at56 !== at) F.at56 = at, F.cap = 120;
+    const n = L.length > F.cap + 20 ? F.cap : L.length;
+    for (let i = 0; i < n; i += 2) B2.push(this.bgPair(L.slice(i, Math.min(n, i + 2)), S2, buy));
+    if (n < L.length) B2.push(this.bBtn(`Show more (${(L.length - n).toLocaleString()} left)`, S2.acc, () => {
+      F.cap += 120;
+      this.os.dirty = true;
+    }));
   }
   // sort, colour, and hiding what you've got
   bgFilter(L, S2, B2, hues) {
@@ -105550,11 +105635,12 @@ var APPS = [
   ["decor", "My Home"],
   ["appstore","App Store"],
   ["metric", "Metric"],
-  ["flights", "Flights"]
+  ["flights", "Flights"],
+  ["gadgets", "Gadgets"]
 ];
 /* the four along the bottom, and the tiles for apps without a picture of their own */
 var HOME_DOCK = ["call", "msg", "travel", "camera"];
-var HOME_TILE = { flights: ["#2f8fd8", "#0b3f78", "✈️"], metric: ["#f2b61c", "#3a3f48", "🤖"], envirobear: ["#d98a3a", "#5a2f0e", "🐻"], logcanoe: ["#2fb3a0", "#0b3f4a", "🛶"], jobs: ["#2bb5e8", "#0b5fa5", "🎣"], camp: ["#7ccf6a", "#1f6a3a", "⛺"], decor: ["#ffd23f", "#1f4fa0", "🛋️"], call: ["#6fe08a", "#17a34a", "📞"], msg: ["#6fd0ff", "#1f74e8", "💬"], travel: ["#e9f3ff", "#7db4f2", "🧭"], camera: ["#e6e8ec", "#8f97a5", "📷"], settings: ["#c3c8d1", "#6b7280", "⚙️"], friends: ["#ffb36b", "#e2552c", "👥"], overpass: ["#4b5a7a", "#141c30", "🛸"], bank: ["#5ee08e", "#0d7a45", "💵"], maps: ["#c8f0c0", "#3d9be0", "🗺️"], radio: ["#ff8ab0", "#b3246b", "📻"], stash: ["#c79a6a", "#6a4322", "📦"] };
+var HOME_TILE = { gadgets: ["#6b5a3a", "#1c1712", "🔎"], flights: ["#2f8fd8", "#0b3f78", "✈️"], metric: ["#f2b61c", "#3a3f48", "🤖"], envirobear: ["#d98a3a", "#5a2f0e", "🐻"], logcanoe: ["#2fb3a0", "#0b3f4a", "🛶"], jobs: ["#2bb5e8", "#0b5fa5", "🎣"], camp: ["#7ccf6a", "#1f6a3a", "⛺"], decor: ["#ffd23f", "#1f4fa0", "🛋️"], call: ["#6fe08a", "#17a34a", "📞"], msg: ["#6fd0ff", "#1f74e8", "💬"], travel: ["#e9f3ff", "#7db4f2", "🧭"], camera: ["#e6e8ec", "#8f97a5", "📷"], settings: ["#c3c8d1", "#6b7280", "⚙️"], friends: ["#ffb36b", "#e2552c", "👥"], overpass: ["#4b5a7a", "#141c30", "🛸"], bank: ["#5ee08e", "#0d7a45", "💵"], maps: ["#c8f0c0", "#3d9be0", "🗺️"], radio: ["#ff8ab0", "#b3246b", "📻"], stash: ["#c79a6a", "#6a4322", "📦"] };
 var WALLS2 = ["wall1.jpg", "wall2.jpg", "wall3.jpg"];
 /* more of them (31p): places 4 to 13, after your own picture (3). Only unpacked once you look at them */
 var WALLS43 = ["w43_galaxy", "w43_cats", "w43_calm", "w43_bubbles", "w43_ocean", "w43_waves", "w43_aurora", "w43_lava", "w43_rainbow", "w43_slime"];
@@ -106782,6 +106868,27 @@ var PhoneOS = class {
     this.btn(6, ky + 248, 320, 74, "space", () => put(" "), "#33404c", 24);
     this.btn(336, ky + 248, 198, 74, "Done", () => (V.kb = false, this.dirty = true), "#2f7fd0", 26);
   }
+  /* ---- Gadgets: everything you've bought, to pick up and turn over ---- */
+  app_gadgets() {
+    const g = this.g, A = this.api, L = A.gadgets56 ? A.gadgets56() : [], V = this.gad56 || (this.gad56 = { pg: 0 }), per = 12, pages = Math.max(1, Math.ceil(L.length / per));
+    const bg = g.createLinearGradient(0, 0, 0, 1046);
+    bg.addColorStop(0, "#3a3226"), bg.addColorStop(0.5, "#1c1914"), bg.addColorStop(1, "#0e0d0b"), g.fillStyle = bg, g.fillRect(0, 0, 540, 1046);
+    this.header("Gadgets");
+    V.pg = Math.max(0, Math.min(pages - 1, V.pg));
+    if (!L.length) return this.txt("Nothing yet", 270, 420, 36, "#ece6d8", 480, "center", 700), this.wrap("Shops in malls, airports and landmarks sell gadgets. Whatever you buy turns up here, and you can pick it up and look at it from every side.", 50, 470, 440, 23, "#c9bfa8", 1.35, 5), void 0;
+    this.txt(`${L.length} kind${L.length === 1 ? "" : "s"} · ${L.filter((q) => q.seen).length} fully examined`, 30, 186, 21, "#d9b45a", 480, "left", 700);
+    L.slice(V.pg * per, V.pg * per + per).forEach((q, i) => {
+      const x = 24 + i % 3 * 166, y = 206 + (i / 3 | 0) * 178;
+      this.card(x, y, 158, 168, 0.5);
+      this.txt(q.icon, x + 79, y + 84, 62, "#fff", 120, "center", 400);
+      this.wrap(q.name, x + 10, y + 122, 138, 18, "#ece6d8", 1.15, 2);
+      if (q.n > 1) this.txt("×" + q.n, x + 146, y + 30, 20, "#ece6d8", 60, "right", 800);
+      if (q.seen) this.txt("✓", x + 14, y + 30, 22, "#d9b45a", 40, "left", 900);
+      this.hit(x, y, 158, 168, () => A.gadLook56(q.id));
+    });
+    if (pages > 1) this.btn(24, 946, 150, 62, "‹ Back", () => (V.pg--, this.dirty = true), "#4a4030", 24, V.pg > 0), this.txt(`${V.pg + 1} of ${pages}`, 270, 986, 22, "#c9bfa8", 150, "center", 700), this.btn(366, 946, 150, 62, "More ›", () => (V.pg++, this.dirty = true), "#4a4030", 24, V.pg < pages - 1);
+    else this.txt(A.vr && A.vr() ? "Tap one and it turns up in front of you" : "Tap one to take a good look at it", 270, 986, 22, "#c9bfa8", 480, "center", 600);
+  }
   app_metric() {
     const g = this.g, A = this.api, I = A.metric50 ? A.metric50() : null, V = this.metric50 || (this.metric50 = {});
     if (!I) return this.open("home");
@@ -106996,6 +107103,7 @@ var PhoneOS = class {
     for (const [k, name] of L48) {
       const d = HOME_DOCK.indexOf(k);
       if (d >= 0) out.push([k, 81 + d * 126, 868, ""]);
+      else if (L48.length - HOME_DOCK.length > 16) out.push([k, 58 + i % 5 * 106, 366 + Math.floor(i++ / 5) * 122, name]);
       else out.push([k, 72 + i % 4 * 132, 366 + (i++ >> 2) * (T48 ? 122 : 162), name]);
     }
     return out;
@@ -118916,7 +119024,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2027.01.02c";
+var GAME_VER = "2027.01.02d";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -126757,6 +126865,8 @@ function bankUi() {
   cyBankSet(bankEl);
 }
 BS("18 your driver");
+wardMore56(CLOTHES);
+for (const c of CLOTHES) CLOTH_BY[c.id] || (CLOTH_BY[c.id] = c);
 var DRIVER_KEY = "osm.driver.v1";
 var NO_DRIVER = new Set();
 var myDriver = (() => {
@@ -128102,6 +128212,10 @@ function bgTake9() {
     u = cv ? cv.toDataURL("image/webp", 0.86) : "";
   } catch (e) {
     console.warn("[overpass] shop picture", e);
+  }
+  try {
+    wardForget56(id);
+  } catch {
   }
   if (wdPic9.size > 1200) wdPic9.clear();
   wdPic9.set(id, u);
@@ -139409,6 +139523,1078 @@ function tiStep55() {
   } finally {
     renderer.setRenderTarget(prev), renderer.xr.enabled = xr, renderer.shadowMap.autoUpdate = su, M.m.visible = true, TI55.uCam.value.copy(keep);
   }
+}
+/* ---------- the 210 drop: every shelf on Bungle has two hundred and ten things on it. Each shelf is told which shapes it stocks, in what colours, cloths, charms and
+   slogans, and the rest is dealt out from those in the same order on everybody's phone, so a friend's outfit always looks the same to you ---------- */
+function wardMore56(L) {
+  const COL = `Ink Black|#17181b|#ffc531;Chalk|#f4f2ea|#22335f;Ash|#8f959d|#17181b;Charcoal|#3a3f46|#d9dde2;Scarlet|#c8261d|#ffffff;Cherry|#9c1630|#ffd9e0;Burgundy|#5f1626|#e8c8a0;Coral|#ff7a66|#fff1e0;Peach|#ffc09a|#8a3f2a;Terracotta|#c0603a|#fbe6d0;Rust|#9a4320|#ffd9a8;Tangerine|#ff8a1f|#17181b;Apricot|#f7b267|#5a2f1a;Mustard|#d9a21f|#2a2a33;Butter|#fbe7a1|#7a5a20;Lemon|#ffe14a|#1f4fa0;Gold|#d9ab3a|#2a1c12;Olive|#5f6638|#f1e3c4;Moss|#6f8a3f|#fff6d6;Sage|#9db59a|#33453a;Mint|#a8e8cf|#1f5a4a;Seafoam|#6fd6bd|#ffffff;Emerald|#0f8a5a|#ffe9a8;Forest|#1f4a34|#e8c84a;Lime|#b4e33a|#17181b;Teal|#12878a|#ffd9a0;Lagoon|#1fb0c4|#fff4d0;Turquoise|#3fd0c9|#7a2f5a;Sky|#8fcdf2|#ffffff;Powder Blue|#bcd6ec|#3a5a8a;Denim Blue|#4f78ac|#f4efe0;Cobalt|#1f4fd8|#ffd23f;Navy|#1b2a4a|#ff8a66;Midnight|#12163a|#a8b8ff;Indigo|#3b3a8f|#ffc9e6;Periwinkle|#8f9cf0|#fff6c8;Lavender|#c3b0ee|#4a2f7a;Lilac|#d9b8ea|#5a3a6a;Violet|#7a3fd0|#d8ff5a;Plum|#5a2050|#ffb8a0;Orchid|#c95fc0|#fff0fa;Magenta|#d6207a|#ffe14a;Hot Pink|#ff3f9a|#17181b;Bubblegum|#ff9acb|#ffffff;Blush|#f6cfd4|#a03a55;Rose|#d9667f|#fff4ea;Mauve|#a67a96|#f7e6d6;Cocoa|#5a3a28|#f3d9b0;Caramel|#b9783f|#fff0d8;Camel|#c9a26a|#3a2a1c;Sand|#e0cfa8|#4a5a6a;Oatmeal|#e6dcc6|#7a4a3a;Silver|#c6ccd4|#2a3a5a;Neon Green|#39ff5a|#17181b;Neon Orange|#ff6a1f|#17181b;Ice|#dff1fa|#2f6fa8`.split(";").map((s) => s.split("|"));
+  /* cloths: print | what it's called | anything it needs */
+  const PAT = `polka|polka dot;hoops|striped;vstr|pinstripe;leopard|leopard print;zebra|zebra print;tiger|tiger stripe;stars|starry;fade|sunset fade;flame|flame;check|checkerboard;chev|chevron;cow|cow print;wave|wave print;argyle|argyle;hound|houndstooth;zig|zigzag;patch|patchwork;tart|tartan;ging|gingham;paisley|paisley;cloud|cloud print;cord|corduroy;palm|palm tree;koi|koi;tweed|tweed;velvet|velvet;sequin|sequin;scale|mermaid scale;honey|honeycomb;brick|brick wall;lava|lava lamp;terrazzo|terrazzo;confetti|confetti;bubble|bubble;topo|contour map;marble|marble;candy|candy stripe;quilt|quilted;splat|paint splat;galaxy|galaxy;camo|camo;tiedye|tie-dye;floral|floral;circuit|circuit board;glitch|glitch;waffle|waffle knit;flake|snowflake;suits|playing card;news|newsprint;piano|piano key;bones|skeleton;track|side stripe;block|colour block;half|two-tone`.split(";").map((s) => s.split("|"));
+  const EMO = `🍓|strawberry;🍋|lemon;🥝|kiwi;🍑|peach;🥥|coconut;🍒|cherry;🌽|sweetcorn;🥕|carrot;🍄|mushroom;🌵|cactus;🌻|sunflower;🐝|bumblebee;🦋|butterfly;🐞|ladybird;🐌|snail;🐙|octopus;🦀|crab;🐠|tropical fish;🐳|whale;🦩|flamingo;🦜|parrot;🐧|penguin;🦉|owl;🐸|frog;🦔|hedgehog;🐨|koala;🐼|panda;🦊|fox;🦖|dinosaur;🦄|unicorn;👽|alien;🚀|rocket;🛸|flying saucer;🌈|rainbow;⚡|lightning;🍩|donut;🍣|sushi;🍜|ramen;🥨|pretzel;🧀|cheese;🍔|burger;🥐|croissant;🍦|ice cream;🧁|cupcake;☕|coffee;🧋|bubble tea;🎈|balloon;🎸|guitar;🎲|dice;🎳|bowling;🛼|roller skate;🏄|surfer;🚲|bicycle;🗝️|antique key;📼|videotape;🪩|disco ball;💎|diamond;👁️|evil eye;🐈|cat;🐕|dog`.split(";").map((s) => s.split("|"));
+  const SAY = `🥔|SPUD LIFE|Potato;🐢|NO RUSH|Turtle;🦝|TRASH PANDA|Raccoon;🧀|BRIE MINE|Cheese;🌶️|HOT MESS|Chilli;🐑|COUNT ME|Sheep;🪿|HONK|Goose;🫖|SPILL IT|Teapot;🥖|GET THIS BREAD|Baguette;🐌|SLOW DOWN|Snail;🛋️|INDOORSY|Sofa;🍳|EGGCELLENT|Fried egg;🐙|MULTITASKING|Octopus;🦥|MAYBE LATER|Sloth;🌭|RELISH THIS|Hot dog;🧦|ODD ONE OUT|Sock;🦆|QUACK ON|Duck;🚧|UNDER REPAIR|Road works;🌮|LET'S TACO|Taco;🪴|PLANT DAD|House plant;🧊|CHILL|Ice cube;🐻|BEAR WITH ME|Bear;🍕|PIZZA MY HEART|Pizza;🦖|RAWR MEANS HI|T. rex;🛸|TAKE ME WITH YOU|UFO;🥑|HOLY GUAC|Avocado;🎣|GONE FISHING|Fishing;🧠|LOADING|Brain;🪩|DISCO NAP|Disco;🐓|NOT A MORNING BIRD|Rooster;🍪|ONE TOUGH COOKIE|Cookie;🦞|FEELING SHELLFISH|Lobster;🚲|PEDAL PUSHER|Bicycle;📎|ATTACHED|Paperclip;🧂|A BIT SALTY|Salt;🐝|BEE KIND|Bee;🦉|NIGHT SHIFT|Owl;🌋|PRESSURE'S FINE|Volcano;🍜|SEND NOODLES|Noodle;🧃|JUICED|Juice box;🐧|DRESSED UP|Penguin;🏕️|S'MORE FUN|Camp;🎹|KEY PLAYER|Piano;🐐|THE GOAT|Goat;🦈|FIN-TASTIC|Shark;🧅|CRY ABOUT IT|Onion;🍞|TOASTY|Toast;🐈|PURRFECT|Kitten;⛷️|ALL DOWNHILL|Ski;🚂|LOCO|Locomotive;🦙|NO DRAMA|Llama;🥁|OFF BEAT|Drum;🍉|ONE IN A MELON|Melon;🗿|STONE FACE|Statue;🕯️|WICKED|Candle;🌚|LATE AGAIN|Moon;🦑|INKREDIBLE|Squid;🧁|SWEET ENOUGH|Cupcake;🦜|SAY THAT AGAIN|Parrot;🐊|SEE YOU LATER|Gator`.split(";").map((s) => s.split("|"));
+  const CH = `star|star;sun|sunburst;snow|snowflake;moon|crescent moon;gem|gemstone;drop|teardrop;feather|feather;leaf|leaf;heart|heart;bolt|lightning bolt;tooth|shark tooth;pick|guitar pick;bat9|bat;crown9|crown;arch9|rainbow arch;banana|banana;fish|fish;key|key;lock|padlock;coin|coin;ring9|ring;anchor|anchor;clover|four-leaf clover;skull|skull;ghost|ghost;dice|dice;donut9|donut;ice|ice cream;pizza|pizza slice;taco|taco;berry|strawberry;avo|avocado;fry|fried egg;flower9|daisy;bee|bumblebee;duck|rubber duck;catF|cat face;pawp|paw print;shroom9|mushroom;bell9|bell;jingle|jingle bell;bauble|bauble;tree9|fir tree;candy|candy cane;ginger|gingerbread;note9|music note;tape9|mix tape;disc9|record;spoon|spoon;whistle|whistle;compass|compass;vial|potion;cookie|cookie;eye9|evil eye;carrot|carrot;puzzle|puzzle piece;smile|smiley;bowt|bow;lob|lobster;frog|frog`.split(";").map((s) => s.split("|"));
+  const ids = new Set(L.map((c) => c.id)), names = new Set(L.map((c) => c.name.toLowerCase())), lc = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+  const ALL = "polka,hoops,vstr,leopard,zebra,tiger,stars,fade,flame,check,chev,cow,wave,argyle,zig,patch,tart,ging,paisley,cloud,palm,koi,lava,terrazzo,confetti,bubble,topo,marble,candy,splat,galaxy,camo,tiedye,floral,circuit,glitch,flake,suits,honey,scale,brick", SETS = {
+    A: ALL, S: "vstr,polka,ging,tart,paisley,check,floral,hoops,hound,chev,terrazzo,palm,koi,flake,topo,confetti", K: "argyle,hoops,zig,flake,chev,waffle,cord,hound,tart,quilt,wave,block", W: "tart,hound,tweed,vstr,check,velvet,cord,quilt,leopard,zebra,cow,camo,patch,koi,floral,paisley", P: "polka,hoops,vstr,leopard,zebra,tiger,stars,fade,check,wave,ging,paisley,palm,scale,bubble,marble,candy,galaxy,tiedye,floral,terrazzo,confetti,lava,flame,cloud,honey,topo,chev",
+    O: "camo,block,leopard,quilt,flame,topo,tiger,zebra,cow,koi,check,tart,cord,splat,galaxy,patch,circuit,stars,wave,marble", B: "tart,hound,tweed,velvet,sequin,vstr,check,paisley,marble,leopard,floral,cord,zebra,koi,stars", D: "denim" };
+  /* the same numbers every time */
+  let sd = 1;
+  const nx = (n) => (sd = (sd * 48271) % 2147483647) % n;
+  const has = (k) => { const K = new Set(k); return (c) => K.has(c.slot + "/*") || K.has(c.slot + "/" + (c.type === "gear" ? c.kit : c.slot === "shoes" ? c.kind || "" : c.type)); };
+  /* shelf: how to tell what's on it already, then the shapes: slot/type | what it's called | $from-$to | how it's dressed | anything else. Dressed: a letter is a set of cloths, and
+     col plain, two two colours, say a slogan, emo little pictures, ch a charm, acc shoe colours */
+  const shelf = (is, rows, seed) => {
+    let n = L.filter(is).length;
+    sd = seed * 7919 + 13;
+    const R9 = rows.trim().split("\n").map((r) => { const [st, noun, pr, how, more] = r.trim().split("|"), [slot, type] = st.split("/"), [a, b] = pr.split("-"); return { slot, type, noun, a: +a, b: +b, how: how.split(","), more: (more || "").split(";").filter(Boolean).map((k) => { const i = k.indexOf("="); const v = i < 0 ? 1 : k.slice(i + 1); return [i < 0 ? k : k.slice(0, i), v !== "" && isFinite(v) ? +v : v]; }) }; });
+    for (let i = 0, t = 0; n < 210 && t < 9e3; t++) {
+      const R = R9[i % R9.length], how = R.how[(i / R9.length | 0) % R.how.length], C = COL[nx(COL.length)], gear = /^g:/.test(R.type), c = { id: "", store: "", slot: R.slot, type: gear ? "gear" : R.slot === "shoes" ? "shoes" : R.type, col: C[1], name: "", price: 0 };
+      if (gear) c.kit = R.type.slice(2);
+      if (R.slot === "shoes" && R.type !== "shoes") c.kind = R.type;
+      let nm = C[0], up = 0;
+      const noun = R.noun.includes("/") ? R.noun.split("/")[nx(R.noun.split("/").length)] : R.noun;
+      for (const [k, v] of R.more) c[k] = typeof v === "string" && v.includes(",") && k !== "ch" ? v.split(",")[nx(v.split(",").length)] : v;
+      if (how === "two") { let D = COL[nx(COL.length)]; if (D === C) D = COL[(nx(COL.length) + 7) % COL.length]; c.col2 = D[1], nm = `${C[0]} and ${D[0].toLowerCase()}`; }
+      else if (how === "say") { const q = SAY[nx(SAY.length)]; c.pat = "print", c.col2 = C[2], c.pr = q[0], c.tx = q[1], nm = `${q[2]} ${noun}, ${C[0].toLowerCase()}`, up = 3; }
+      else if (how === "emo") { const q = EMO[nx(EMO.length)]; c.pat = "emo", c.emo = q[0], c.col2 = C[2], nm = `${C[0]} ${q[1]}`, up = 2; }
+      else if (how === "ch") { const q = CH[nx(CH.length)]; c.ch = q[0], c.col2 = C[2], nm = `${C[0]} ${q[1]}`; }
+      else if (how === "acc") { const D = COL[nx(COL.length)]; c.acc = D === C ? C[2] : D[1], c.lace = nx(3) ? "#ffffff" : c.acc, nx(4) || (c.sole = c.acc), nm = `${C[0]} and ${(D === C ? COL[1] : D)[0].toLowerCase()}`; }
+      else if (how !== "col") { const S = (SETS[how] || how).split(","), p = S[nx(S.length)], q = PAT.find((w) => w[0] === p); c.pat = p, c.col2 = C[2], c.col3 = COL[nx(COL.length)][1]; if (q) nm = `${C[0]} ${q[1]}`, up = p === "sequin" || p === "velvet" ? 12 : 3; }
+      else c.col2 && typeof c.col2 === "number" || (gear || R.type === "fedora" || R.type === "tophat") && (c.col2 = C[2]);
+      if (c.sleeve === 1) c.sleeve = C[2];
+      if (c.rib === 1) c.rib = C[2];
+      if (c.btn === 1) c.btn = C[2];
+      if (c.band === 1) c.band = C[2];
+      if (c.sash === 1) c.sash = C[2];
+      if (c.badge === 1) c.badge = C[2];
+      if (c.pom === 1) c.pom = C[2];
+      if (c.feather === 1) c.feather = C[2];
+      if (c.plume === 1) c.plume = C[2];
+      if (c.fur === 1) c.fur = C[2];
+      if (c.trim === 1) c.trim = C[2];
+      if (c.chain === 1) c.chain = nx(2) ? "#e8b83a" : "#c9d0d8";
+      const name = how === "say" ? nm : lc(nm + " " + noun), key = name.toLowerCase();
+      /* round again with a different shape now and then, so a shelf isn't in stripes */
+      i++;
+      c.name = name;
+      if (names.has(key) || !is(c)) continue;
+      const id = "x6_" + key.normalize("NFD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 46);
+      if (ids.has(id)) continue;
+      ids.add(id), names.add(key), c.id = id, c.name = name, /^(bear|cat|frog|duck|dino|pig|cow|mouse|unicorn|monster)$/.test(c.kind || "") && (c.lace = "#15161a"), c.price = Math.round(R.a + nx(1000) / 1000 * (R.b - R.a)) + up, c.store = c.price < 40 ? "mm" : "kcl";
+      L.push(c), n++;
+    }
+  };
+  const isJean = (c) => /jean|denim/i.test(c.name);
+  shelf(has(["top/tee"]), `
+    top/tee|tee|9-20|say,A,emo,say,col
+    top/tee|ringer tee|11-19|half,block,hoops
+    top/tee|vintage tee|14-26|A,say,fade`, 1);
+  shelf(has(["top/hoodie"]), `
+    top/hoodie|hoodie|28-68|say,A,col,emo,A
+    top/hoodie|fleece hoodie|34-58|O,fleece,col
+    top/hoodie|skate hoodie|38-64|say,check,flame,splat,glitch`, 2);
+  shelf(has(["top/sweater"]), `
+    top/sweater|jumper|32-78|K,emo,K,A
+    top/sweater|cable knit|45-90|waffle,cord,quilt,K
+    top/sweater|knit sweater|29-66|K,col,hoops,stars,cloud`, 3);
+  shelf(has(["top/dshirt", "top/flannel"]), `
+    top/dshirt|shirt|28-74|S,emo,col,A
+    top/flannel|flannel|26-52|tart,ging,hound,check
+    top/dshirt|satin shirt|48-96|col,paisley,marble,leopard|sheen=1
+    top/dshirt|bowling shirt|24-44|half,block,flame,vstr`, 4);
+  shelf(has(["top/hawaii"]), `
+    top/hawaii|holiday shirt|18-42|palm,floral,koi,wave,A
+    top/hawaii|camp shirt|22-48|emo,A,terrazzo,cloud
+    top/hawaii|party shirt|20-46|emo,lava,confetti,leopard,flame,stars`, 5);
+  shelf(has(["top/polo"]), `
+    top/polo|polo|22-58|col,hoops,S,block,half
+    top/polo|golf polo|34-72|argyle,chev,emo,S
+    top/polo|rugby polo|32-64|hoops,half,check`, 6);
+  shelf(has(["top/longtee", "top/turtle"]), `
+    top/longtee|long sleeve|18-44|A,say,col,emo
+    top/turtle|turtleneck|30-70|col,K,leopard,hoops,velvet
+    top/longtee|thermal|20-38|waffle,hoops,col`, 7);
+  shelf(has(["top/tank"]), `
+    top/tank|tank top|8-24|A,say,col,emo
+    top/tank|gym vest|12-28|col,track,block,camo,say
+    top/tank|beach tank|10-26|palm,wave,fade,tiedye,floral`, 8);
+  shelf(has(["top/crop", "top/cami", "top/tube"]), `
+    top/crop|crop top|14-38|A,say,col,emo
+    top/cami|cami top|16-44|col,P,velvet,floral
+    top/tube|tube top|12-36|P,col,sequin,velvet,emo`, 9);
+  shelf(has(["top/jersey", "top/wetsuit"]), `
+    top/jersey|team jersey|24-60|num,num,hoops,half,vstr
+    top/jersey|training jersey|22-48|block,check,chev,wave,fade
+    top/jersey|cycling jersey|34-78|A,block,topo,zig`, 10);
+  shelf(has(["outer/jacket"]), `
+    outer/jacket|bomber jacket|48-120|O,col,koi,tiger|zip;rib=1
+    outer/jacket|track jacket|32-70|track,block,col|zip;rib=1
+    outer/jacket|denim jacket|58-96|denim,patch,splat,stars|btn=1
+    outer/jacket|cardigan|38-82|K,col,patch|btn=1
+    outer/jacket|teddy jacket|58-110|fleece,check,cow,leopard|zip
+    outer/jacket|windbreaker|34-76|block,half,wave,glitch|zip`, 11);
+  shelf(has(["outer/leather"]), `
+    outer/leather|leather jacket|180-420|col,leopard,tiger,flame
+    outer/leather|biker jacket|210-460|col,splat,stars,bones,zebra
+    outer/leather|suede jacket|160-340|fleece,col,patch
+    outer/leather|racing leather|240-520|race,block,check,half`, 12);
+  shelf(has(["outer/varsity"]), `
+    outer/varsity|varsity jacket|78-160|col,velvet,cord,col|sleeve=1
+    outer/varsity|letterman jacket|84-175|S,check,tart,camo|sleeve=1
+    outer/varsity|souvenir jacket|90-190|koi,tiger,stars,floral,palm|sleeve=1`, 13);
+  shelf(has(["outer/puffer", "outer/vest"]), `
+    outer/puffer|puffer jacket|52-180|O,col,block,sequin
+    outer/puffer|fur-hood parka|78-220|col,camo,tart|fur=1
+    outer/vest|puffer gilet|36-90|col,O,quilt|gilet
+    outer/vest|sweater vest|30-64|argyle,K,col`, 14);
+  shelf(has(["outer/trench"]), `
+    outer/trench|trench coat|120-340|col,W,leopard
+    outer/trench|overcoat|140-380|tart,hound,tweed,col,velvet
+    outer/trench|dressing gown|42-96|tart,P,waffle,velvet|plain;sash=1
+    outer/trench|satin robe|48-120|col,koi,floral,paisley,stars|plain;sash=1;sheen=1`, 15);
+  shelf(has(["outer/rain"]), `
+    outer/rain|raincoat|24-68|col,A,emo
+    outer/rain|festival poncho|12-34|P,emo,tiedye
+    outer/rain|fisherman's mac|40-88|col,hoops,camo,half`, 16);
+  shelf(has(["outer/blazer"]), `
+    outer/blazer|blazer|90-240|B,col,tart
+    outer/blazer|dinner jacket|140-360|velvet,sequin,paisley,col
+    outer/blazer|suit jacket|110-280|vstr,hound,tweed,col,check`, 17);
+  shelf((c) => c.slot === "bottom" && c.type === "pants" && isJean(c), `
+    bottom/pants|jeans|34-82|denim,denim,splat,patch
+    bottom/pants|bootcut jeans|38-88|denim|flare=1
+    bottom/pants|cargo jeans|42-92|denim,camo|cargo=1
+    bottom/pants|denim dungarees|46-98|denim,vstr|bib=1
+    bottom/pants|printed jeans|44-96|stars,leopard,flame,cow,check,paisley,koi,bones`, 18);
+  shelf((c) => c.slot === "bottom" && c.type === "pants" && !isJean(c), `
+    bottom/pants|trousers|36-96|W,col,vstr
+    bottom/pants|joggers|20-48|col,A,track,tiedye
+    bottom/pants|flares|38-84|A,velvet,sequin,cord|flare=1
+    bottom/pants|cargo pants|32-70|col,camo,topo|cargo=1
+    bottom/pants|pyjama bottoms|16-36|emo,P,ging
+    bottom/pants|dungarees|44-92|cord,hoops,col,emo|bib=1`, 19);
+  shelf(has(["bottom/shorts"]), `
+    bottom/shorts|shorts|14-38|A,col,emo|leg=0.55,0.6,0.7;loose=1
+    bottom/shorts|gym shorts|12-32|track,block,col,camo
+    bottom/shorts|cargo shorts|20-42|col,camo|cargo=1`, 20);
+  shelf(has(["bottom/skirt", "bottom/maxi"]), `
+    bottom/skirt|skirt|24-62|tart,A,col,cord
+    bottom/skirt|party skirt|34-88|sequin,velvet,P,leopard
+    bottom/maxi|maxi skirt|42-98|P,col,patch,floral
+    bottom/skirt|tennis skirt|26-54|col,hem,ging,vstr`, 21);
+  shelf(has(["bottom/tights"]), `
+    bottom/tights|leggings|14-38|col,A,emo
+    bottom/tights|yoga leggings|24-58|col,marble,fade,wave,topo
+    bottom/tights|running tights|28-64|block,zig,camo,circuit,half`, 22);
+  shelf((c) => c.slot === "shoes" && (!c.kind || /^(chunky|skate|check|slip)$/.test(c.kind)) && !/loafer/i.test(c.name), `
+    shoes/chunky|chunky sneakers|38-120|acc
+    shoes/skate|skate shoes|24-68|acc
+    shoes/check|checkered slip-ons|22-48|acc
+    shoes/slip|slip-ons|16-40|acc
+    shoes/shoes|court sneakers|20-84|acc`, 23);
+  shelf(has(["shoes/hitop"]), `
+    shoes/hitop|canvas high-tops|24-64|acc
+    shoes/hitop|court high-tops|42-140|acc
+    shoes/hitop|light-up high-tops|38-90|acc|glow=1
+    shoes/hitop|chrome high-tops|54-130|acc|metal=1`, 24);
+  shelf(has(["shoes/runner"]), `
+    shoes/runner|running shoes|30-110|acc
+    shoes/runner|trail runners|42-128|acc
+    shoes/runner|racing flats|48-150|acc`, 25);
+  shelf(has(["shoes/boot", "shoes/cowboy", "shoes/rain"]), `
+    shoes/boot|lace-up boots|48-150|acc
+    shoes/cowboy|cowboy boots|68-240|acc
+    shoes/rain|wellies|16-44|acc
+    shoes/boot|combat boots|54-165|acc|sole=#17181b`, 26);
+  shelf((c) => c.slot === "shoes" && (/^(oxford|loafer|ballet|wedge)$/.test(c.kind || "") || !c.kind && /loafer/i.test(c.name)), `
+    shoes/oxford|dress shoes|38-180|acc|shine=1
+    shoes/loafer|loafers|36-160|acc
+    shoes/ballet|ballet flats|14-58|acc
+    shoes/wedge|wedge sandals|22-84|acc
+    shoes/oxford|suede brogues|42-170|acc`, 27);
+  shelf(has(["shoes/flop", "shoes/slide", "shoes/clog"]), `
+    shoes/flop|flip-flops|5-24|acc
+    shoes/slide|slides|9-48|acc
+    shoes/clog|foam clogs|12-46|acc`, 28);
+  shelf(has(["shoes/bunny", "shoes/shark", "shoes/bear", "shoes/cat", "shoes/frog", "shoes/duck", "shoes/dino", "shoes/pig", "shoes/cow", "shoes/mouse", "shoes/unicorn", "shoes/monster"]), `
+    shoes/bear|bear slippers|14-32|acc
+    shoes/cat|cat slippers|14-32|acc
+    shoes/frog|frog slippers|14-32|acc
+    shoes/duck|duck slippers|14-32|acc
+    shoes/dino|dino slippers|16-34|acc
+    shoes/pig|pig slippers|14-32|acc
+    shoes/cow|moo slippers|14-32|acc
+    shoes/mouse|mouse slippers|14-32|acc
+    shoes/unicorn|unicorn slippers|18-38|acc
+    shoes/monster|monster slippers|16-36|acc
+    shoes/bunny|bunny slippers|14-32|acc
+    shoes/shark|shark slippers|14-32|acc`, 29);
+  shelf(has(["shoes/ice", "shoes/cleat"]), `
+    shoes/ice|figure skates|64-180|acc|sole=#cfd8e2
+    shoes/ice|hockey skates|78-220|acc|sole=#cfd8e2
+    shoes/cleat|soccer cleats|32-140|acc
+    shoes/cleat|track spikes|38-150|acc|sole=#17181b`, 30);
+  shelf(has(["hat/ballcap", "hat/visor", "hat/prop", "hat/flatcap", "hat/sailor", "hat/bucket"]), `
+    hat/ballcap|cap|12-38|col,A,col|badge=1
+    hat/ballcap|backwards snapback|16-42|col,camo,check|back=1;badge=1
+    hat/bucket|bucket hat|12-44|A,emo,col
+    hat/g:visor|visor|9-26|two|light=1
+    hat/g:flatcap|flat cap|26-58|two
+    hat/g:prop|propeller cap|12-24|two
+    hat/g:sailor|sailor cap|12-26|two`, 31);
+  shelf(has(["hat/beanie", "hat/cuffy", "hat/durag", "hat/ushanka", "hat/nightcap"]), `
+    hat/beanie|bobble beanie|9-28|knit,hoops,flake,col
+    hat/g:cuffy|watch cap|12-34|two
+    hat/g:cuffy|bobble hat|14-36|two|pom=1
+    hat/g:cuffy|bear ear beanie|16-34|two|ears=1
+    hat/g:durag|durag|8-22|two
+    hat/g:ushanka|ushanka|38-88|two
+    hat/g:nightcap|nightcap|10-24|two`, 32);
+  shelf(has("fedora,beret,cowboy,straw,tophat,boater,bowler,sombrero,fez,deer,aviatorcap,turban,pirate,chef,grad,wizard,santa".split(",").map((k) => "hat/" + k)), `
+    hat/fedora|fedora|32-98|col
+    hat/beret|beret|22-64|col
+    hat/cowboy|cowboy hat|28-140|col
+    hat/straw|straw hat|12-42|col
+    hat/tophat|top hat|68-180|col
+    hat/g:bowler|bowler hat|38-96|two,two|feather=1
+    hat/g:boater|boater|28-62|two
+    hat/g:sombrero|sombrero|26-70|two
+    hat/g:fez|fez|24-54|two
+    hat/g:deer|detective hat|34-72|two
+    hat/g:aviatorcap|flying cap|42-96|two
+    hat/g:turban|jewelled turban|28-84|two
+    hat/g:pirate|pirate hat|24-58|two
+    hat/g:wizard|wizard hat|26-66|two
+    hat/g:grad|graduation cap|12-32|two`, 33);
+  shelf(has("antlers,band,scrunch,bow,bopper,bunny,cat,roundears,crown,tiara,halo,horns,flower,laurel,unicorn,candles".split(",").map((k) => "hat/" + k)), `
+    hat/g:scrunch|knotted headband|6-18|two|light=1
+    hat/g:band|sweatband|6-16|two|light=1
+    hat/g:bow|hair bow|8-26|two|light=1
+    hat/g:cat|cat ears|10-28|two|light=1
+    hat/g:cat|fox ears|12-30|two|light=1;tall=1
+    hat/g:bunny|bunny ears|10-28|two|light=1
+    hat/g:roundears|bear ears|10-26|two|light=1
+    hat/g:roundears|mouse ears|10-26|two|light=1;big=1
+    hat/g:bopper|heart boppers|7-16|two|ch=heart;light=1
+    hat/g:bopper|star boppers|7-16|two|ch=star;light=1
+    hat/g:bopper|glow boppers|9-20|two|glow=1;light=1
+    hat/g:horns|devil horns|12-28|two|light=1
+    hat/g:flower|flower crown|16-44|two|light=1
+    hat/g:unicorn|unicorn headband|14-34|two|light=1
+    hat/g:tiara|tiara|60-260|two|light=1
+    hat/g:antlers|antlers|12-26|two|light=1
+    hat/g:crown|crown|90-420|two`, 34);
+  shelf(has("bike,hard,knight,viking,spartan,soda,melon,mirror".split(",").map((k) => "hat/" + k)), `
+    hat/g:bike|bike helmet|28-96|two
+    hat/g:hard|hard hat|16-42|two
+    hat/g:hard|caving helmet|28-68|two|lamp=1
+    hat/g:knight|knight's helmet|110-320|two
+    hat/g:viking|viking helmet|38-92|two
+    hat/g:spartan|gladiator helmet|120-340|two
+    hat/g:soda|soda helmet|18-38|two
+    hat/g:mirror|disco helmet|70-160|two`, 35);
+  shelf(has("party,jester,cone,shroom,frog,elf,chicken,sheep,sharkfin,pineapple,burger,cake,donut,egg,cactus,pumpkin,snowman,lampshade,foil,cheese,brolly,pigeon,napcat,octo,ufo,cone9,popcorn,plantpot,arrow,nest".split(",").map((k) => "hat/" + k)), `
+    hat/g:party|party hat|3-12|two
+    hat/g:jester|jester hat|18-44|two
+    hat/g:shroom|mushroom hat|18-42|two
+    hat/g:frog|frog hat|16-38|two
+    hat/g:elf|elf hat|10-26|two
+    hat/g:octo|octopus hat|22-46|two
+    hat/g:donut|donut hat|16-36|two
+    hat/g:cake|cake hat|24-52|two
+    hat/g:sheep|sheep hat|22-44|two
+    hat/g:sharkfin|shark hat|18-40|two
+    hat/g:brolly|umbrella hat|9-24|two|light=1
+    hat/g:lampshade|lampshade|9-28|two
+    hat/g:napcat|sleeping cat hat|22-44|two|light=1
+    hat/g:ufo|UFO hat|26-54|two|light=1
+    hat/g:cactus|potted cactus hat|18-38|two|light=1
+    hat/g:pigeon|pigeon hat|14-34|two|light=1
+    hat/g:cone|road cone|8-20|two
+    hat/g:popcorn|popcorn hat|14-30|two|light=1
+    hat/g:pineapple|pineapple hat|24-48|two`, 36);
+  shelf((c) => c.slot === "eyes" && has("shades,aviator,round,heart,bigsq,cateye,club,hexa,wrap,tiny,star,bloom,moony,rhine".split(",").map((k) => "eyes/" + k))(c), `
+    eyes/shades|sunglasses|8-48|two
+    eyes/aviator|aviators|24-140|two|metal=1
+    eyes/round|round glasses|18-90|two
+    eyes/heart|heart sunglasses|8-34|two
+    eyes/g:cateye|cat-eye shades|22-120|two
+    eyes/g:club|clubmasters|28-130|two
+    eyes/g:hexa|hexagon glasses|24-110|two
+    eyes/g:bigsq|oversized shades|32-180|two
+    eyes/g:wrap|wrap shades|26-120|two
+    eyes/g:tiny|tiny round shades|12-60|two
+    eyes/g:star|star sunglasses|9-34|two
+    eyes/g:bloom|daisy sunglasses|9-32|two
+    eyes/g:moony|moon shades|9-32|two
+    eyes/g:rhine|rhinestone shades|44-180|two`, 37);
+  shelf(has("goggles,steam,swimg,labgog,snorkel,cyber,headset".split(",").map((k) => "eyes/" + k)), `
+    eyes/goggles|ski goggles|18-96|two
+    eyes/g:steam|steampunk goggles|38-110|two
+    eyes/g:swimg|swimming goggles|9-34|two
+    eyes/g:labgog|lab goggles|10-28|two
+    eyes/g:snorkel|mask and snorkel|18-54|two
+    eyes/g:cyber|cyber visor|48-150|two|glow=1
+    eyes/g:headset|VR headset|110-320|two`, 38);
+  shelf(has("pixel,threed,mono,patch,groucho,shutter,cash,flamey,googly,spiral,ticket,sleepy,loupe".split(",").map((k) => "eyes/" + k)), `
+    eyes/g:shutter|shutter shades|8-22|two
+    eyes/g:flamey|flame sunglasses|9-26|two
+    eyes/g:cash|dollar glasses|9-26|two
+    eyes/g:spiral|hypno glasses|7-20|two
+    eyes/g:sleepy|sleep mask|6-22|two
+    eyes/g:pixel|pixel shades|5-16|two
+    eyes/g:threed|3D glasses|4-14|two
+    eyes/g:ticket|ticket glasses|6-18|two
+    eyes/g:patch|eye patch|6-20|two
+    eyes/g:mono|monocle|38-120|two
+    eyes/g:googly|googly eyes|4-14|two`, 39);
+  shelf(has(["mask/balaclava", "mask/bandana"]), `
+    mask/balaclava|shiesty|32-64|col,camo|holes=2;drape=1
+    mask/balaclava|ski mask|10-28|col|holes=3;knit=1;trim=1
+    mask/balaclava|racing balaclava|34-72|col|holes=1;trim=1
+    mask/bandana|face bandana|5-22|two,two`, 40);
+  shelf(has(["mask/n95", "mask/surgical", "mask/gasmask"]), `
+    mask/n95|respirator|5-22|col|txt=N95;strap=#f4f6f8
+    mask/surgical|surgical mask|1-9|col|loops=1;strap=#ffffff
+    mask/n95|valved respirator|9-28|col|txt=N95;valve=1;strap=#22252b
+    mask/g:gasmask|gas mask|38-120|two`, 41);
+  shelf(has("clownnose,bill,snout,plague,masque,beard,tash,robo".split(",").map((k) => "mask/" + k)), `
+    mask/g:clownnose|clown nose|2-9|two
+    mask/g:clownnose|glowing nose|6-16|two|glow=1
+    mask/g:bill|duck bill|4-14|two
+    mask/g:snout|snout|4-14|two
+    mask/g:plague|plague doctor mask|38-96|two
+    mask/g:masque|masquerade mask|24-84|two|plume=1
+    mask/g:masque|party mask|16-58|two
+    mask/g:beard|big fake beard|8-24|two|long=1
+    mask/g:beard|fake beard|7-20|two
+    mask/g:tash|curly moustache|3-12|two|curl=1
+    mask/g:tash|droopy moustache|3-12|two|droop=1
+    mask/g:robo|robot face|28-78|two`, 42);
+  shelf(has(["ears/*"]), `
+    ears/g:echarm|earrings|6-44|ch,ch,ch
+    ears/g:echarm|drop earrings|9-58|ch|long=0.013
+    ears/g:tassel|tassel earrings|12-38|two
+    ears/g:stud|studs|9-140|two
+    ears/g:hoop|hoops|14-90|two|r=0.014,0.02,0.028
+    ears/g:disco|disco earrings|10-28|two
+    ears/g:glowdrop|glow drops|9-26|two`, 43);
+  shelf(has("chain,bchain,beads,charm,charms,choker,clock,glowring,lights,locket,medal,pearls,spikecol,tags,lei".split(",").map((k) => "acc/" + k)), `
+    acc/g:charm|necklace|12-90|ch,ch,ch|chain=1
+    acc/g:charm|cord necklace|9-34|ch,ch|cord=#17181b;size=0.03
+    acc/g:charm|pendant|28-180|ch,ch|chain=1;low=-0.36;size=0.034
+    acc/chain|chain|48-260|col
+    acc/g:choker|choker|9-38|two
+    acc/g:beads|party beads|4-18|two
+    acc/lei|flower lei|4-16|col
+    acc/g:locket|locket|38-150|two
+    acc/g:pearls|pearls|54-240|two`, 44);
+  shelf(has("bangles,bigcuff,charmband,friend,glowband,rings,spikes,wristband,wraps,corsage".split(",").map((k) => "hands/" + k)), `
+    hands/g:bangles|bangles|18-120|two
+    hands/g:friend|friendship bracelets|4-16|two
+    hands/g:bigcuff|cuffs|24-110|two
+    hands/g:bigcuff|leather cuffs|18-64|two|matte=1
+    hands/g:wristband|wristbands|4-18|two
+    hands/g:wraps|wrist wraps|6-20|two
+    hands/g:glowband|glow bracelets|4-14|two
+    hands/g:spikes|spiked cuffs|14-44|two
+    hands/g:rings|rings|28-220|two
+    hands/g:corsage|corsage|12-38|two
+    hands/g:charmband|charm bracelet|16-74|two|ch=heart,clover,star,key,moon
+    hands/g:charmband|snack bracelet|14-48|two|ch=donut9,pizza,ice,berry,taco`, 45);
+  shelf(has(["acc/backpack", "back/bpack", "back/hiker", "back/satchel", "back/animalbag", "back/duffel", "back/pizzabag"]), `
+    back/g:bpack|backpack|24-96|A,col,emo,A
+    back/g:duffel|duffel bag|32-120|camo,A,col,check
+    acc/backpack|school bag|14-44|col
+    back/g:hiker|hiking pack|58-180|two
+    back/g:satchel|satchel|38-130|two
+    back/g:animalbag|frog backpack|22-48|two|ch=frog
+    back/g:animalbag|bunny backpack|22-48|two|ch=bunny`, 46);
+  shelf(has(["acc/xbody", "hands/handbag"]), `
+    hands/g:handbag|handbag|38-320|W,A,col,quilt
+    hands/g:handbag|mini bag|28-240|A,col,sequin,velvet|mini=1
+    acc/g:xbody|crossbody bag|26-260|A,quilt,col,W
+    acc/g:xbody|camera bag|24-140|camo,col,check,cord`, 47);
+  shelf(has(["acc/fanny", "acc/beltbag"]), `
+    acc/fanny|bum bag|8-36|A,col,emo
+    acc/g:beltbag|belt bag|18-140|A,quilt,col,W
+    acc/g:beltbag|festival pouch|12-48|tiedye,sequin,P,emo`, 48);
+  shelf(has("bowtie,tie,ktie,scarf,necktie9,boa,towel,ruff,sash".split(",").map((k) => "acc/" + k)), `
+    acc/tie|tie|12-88|S,emo,col,paisley
+    acc/bowtie|bow tie|10-64|S,col,polka
+    acc/scarf|scarf|14-78|K,tart,col
+    acc/g:necktie9|neckerchief|8-28|two
+    acc/g:boa|feather boa|16-48|two
+    acc/g:ktie|rubber duck tie|16-38|two|ch=duck`, 49);
+  shelf(has("glove,mitt,boxing,foamhand,catcher,paw,lobster,robohand,sock,pompom".split(",").map((k) => "hands/" + k)), `
+    hands/g:glove|leather gloves|24-110|two
+    hands/g:glove|winter gloves|9-34|two|cuff=1
+    hands/g:mitt|mittens|7-28|two
+    hands/g:boxing|boxing gloves|32-110|two
+    hands/g:paw|paw gloves|16-42|two
+    hands/g:paw|monster claws|20-48|two|claws=1
+    hands/g:sock|sock puppets|5-18|two
+    hands/g:pompom|pom-poms|8-26|two
+    hands/g:foamhand|foam finger|9-26|two
+    hands/g:lobster|lobster claws|18-44|two
+    hands/g:robohand|robot hands|34-90|two`, 50);
+  shelf(has(["acc/bbelt"]), `
+    acc/g:bbelt|belt|14-120|two,W,A
+    acc/g:bbelt|buckle belt|18-160|ch,ch,ch
+    acc/g:bbelt|studded belt|22-98|two,two|stud=1
+    acc/g:bbelt|western belt|28-180|ch,two|stud=1`, 51);
+  shelf(has(["acc/headphones", "acc/headph"]), `
+    acc/headphones|big headphones|48-220|col
+    acc/g:headph|headphones|38-240|two
+    acc/g:headph|cat ear headphones|44-160|two|ears=1
+    acc/g:headph|light-up headphones|54-190|two|glow=1
+    acc/g:headph|light-up cat headphones|64-210|two|glow=1;ears=1`, 52);
+  shelf(has("angel,bat,beewing,butterfly,dragon,fairy,cape,tail".split(",").map((k) => "back/" + k)), `
+    back/g:angel|angel wings|54-160|two
+    back/g:bat|bat wings|42-120|two
+    back/g:butterfly|butterfly wings|34-110|two
+    back/g:fairy|fairy wings|28-96|two
+    back/g:dragon|dragon wings|58-180|two
+    back/g:cape|hero cape|22-78|two
+    back/g:tail|fox tail|10-34|two
+    back/g:tail|ringed tail|10-34|two|rings=1
+    back/g:tail|cat tail|10-34|two|long=1
+    back/g:beewing|bee wings|24-64|two`, 53);
+  shelf(has("guitar,jet,turtle,board,foamsword,shield,quiver,tank,baguette,windup,balloons,keytar,rod,rocket".split(",").map((k) => "back/" + k)), `
+    back/g:guitar|guitar case|48-180|two
+    back/g:board|skateboard|38-130|two|wheels=1;col3=#f4f1e8
+    back/g:board|surfboard|120-380|two|surf=1;len=1.3;wide=1.5;col3=#fff6d8
+    back/g:foamsword|foam sword|12-34|two
+    back/g:foamsword|pair of foam swords|20-52|two|two=1
+    back/g:shield|toy shield|18-64|ch
+    back/g:shield|round shield|22-70|ch|round=1
+    back/g:keytar|keytar|78-260|two
+    back/g:jet|cardboard jetpack|58-140|two
+    back/g:rocket|toy rocket pack|54-130|two
+    back/g:balloons|bunch of balloons|6-20|two
+    back/g:tank|scuba tank|58-170|two
+    back/g:quiver|quiver of arrows|34-96|two
+    back/g:turtle|turtle shell|28-80|two
+    back/g:rod|fishing rod|32-110|two`, 54);
+  shelf(has("steth,camera,ducks,lanyard,pillow,bibb,binos,tape,snakey".split(",").map((k) => "acc/" + k)), `
+    acc/g:camera|vintage camera|54-220|two
+    acc/g:pillow|neck pillow|12-38|two
+    acc/g:lanyard|lanyard|3-14|two
+    acc/g:binos|binoculars|32-140|two
+    acc/g:snakey|rubber snake|12-36|two
+    acc/g:tape|measuring tape|5-16|two
+    acc/g:steth|stethoscope|22-64|two
+    acc/g:ducks|duck bandolier|10-28|two
+    acc/g:bibb|novelty bib|6-20|ch,ch`, 55);
+  const un = (f) => (c) => c.slot === "under" && f(c);
+  shelf(un((c) => !c.swim && !c.cut), `
+    under/under|boxers|7-24|emo,A,emo,tart|band=1;leg=0.52;loose=1
+    under/under|boxer briefs|7-26|col,emo,A|band=1;leg=0.42
+    under/under|satin boxers|16-38|col,P,paisley|band=1;leg=0.5;loose=1;sheen=1`, 56);
+  shelf(un((c) => !c.swim && c.cut), `
+    under/under|sports set|12-44|col,A,emo|band=1;cut=bra;leg=0.3
+    under/under|camisole set|16-54|col,P,floral,emo|band=1;cut=cami;leg=0.24
+    under/under|lounge set|14-42|waffle,hoops,col,ging|band=1;cut=crop;leg=0.4;loose=1`, 57);
+  shelf(un((c) => c.swim && !c.cut), `
+    under/under|board shorts|16-58|A,emo,block,palm|swim=1;band=1;leg=0.8,0.86;loose=1;big=1
+    under/under|swim shorts|12-46|P,emo,col|swim=1;band=1;leg=0.5,0.6;loose=1
+    under/under|swim briefs|10-34|col,P|swim=1;band=1;leg=0.14;brief=1
+    under/under|racing jammers|24-68|block,half,col,circuit|swim=1;band=1;leg=0.62`, 58);
+  shelf(un((c) => c.swim && c.cut), `
+    under/under|string bikini|14-58|col,P,emo,P|swim=1;band=1;cut=tri;leg=0.1;brief=3
+    under/under|bandeau bikini|14-56|P,col,emo|swim=1;band=1;cut=bandeau;leg=0.1;brief=2
+    under/under|halter bikini|16-60|P,col,floral|swim=1;band=1;cut=halter;leg=0.1;brief=2
+    under/under|knot-front bikini|16-58|ging,P,col|swim=1;band=1;cut=knot;leg=0.1;brief=2
+    under/under|high-waist bikini|18-64|polka,P,col,emo|swim=1;band=1;cut=band;leg=0.12;brief=4
+    under/under|sporty bikini|18-62|col,block,zig,wave|swim=1;band=1;cut=bra;leg=0.12;brief=1
+    under/under|plunge swimsuit|24-88|col,P,velvet|swim=1;band=1;cut=plunge;leg=0.1;brief=2
+    under/under|cut-out swimsuit|26-92|col,P,leopard|swim=1;band=1;cut=cutout;leg=0.1;brief=2
+    under/under|open-back swimsuit|22-84|P,col,floral,emo|swim=1;band=1;cut=suitb;leg=0.1;brief=2
+    under/under|racer swimsuit|22-76|block,half,col,wave|swim=1;band=1;cut=suit;leg=0.12;brief=1
+    under/under|tankini|18-58|P,hoops,col|swim=1;band=1;cut=cami;leg=0.16;brief=1
+    under/under|surf suit|42-140|col,block,palm|swim=1;band=1;cut=full;leg=0.6`, 59);
+  /* the two-pieces that were in the shop already get cut like real ones too */
+  for (const c of L) if (c.slot === "under" && c.swim && c.cut === "band" && !c.brief) c.cut = ["tri", "halter", "bandeau", "knot"][c.id.length % 4], c.leg = 0.1, c.brief = c.cut === "tri" ? 3 : 2;
+    else if (c.slot === "under" && c.swim && c.cut === "suit" && !c.brief) c.brief = 1;
+}
+/* swimwear: how far down and out the bottom half goes. 1 ordinary, 2 high on the hip, 3 little with ties at the sides, 4 up to the waist. [where the top of it is, the hem at the hip, in front, behind] */
+var BRIEF56 = { 1: [-0.424, 0.065, 0.1, 0.16], 2: [-0.428, 0.045, 0.083, 0.15], 3: [-0.44, 0.03, 0.068, 0.138], 4: [-0.34, 0.055, 0.092, 0.158] };
+function swimCovers56(cut, y, az, x) {
+  const f = Math.cos(az), s = Math.sin(az), side = Math.abs(s), fr = f > 0.05;
+  if (cut === "tri") {
+    /* two triangles, tied round the neck and round the back */
+    const t = (-0.078 - y) / 0.106;
+    if (fr && t > 0 && t < 1 && Math.abs(x - 0.061 - 0.004 * t) < 0.009 + 0.041 * t ** 0.9) return true;
+    if (Math.abs(y + 0.183) < 0.0042) return true;
+    return fr && y >= -0.084 && Math.abs(x - 0.06 - (y + 0.08) * 0.22) < 0.0042;
+  }
+  if (cut === "bandeau") return y < -0.092 + 0.01 * side && y > -0.2 - 0.006 * f;
+  if (cut === "halter") return fr && y < -0.06 && y > -0.204 && x < 0.112 + (y + 0.204) * -0.35 && x > Math.max(0, (y + 0.15) * 0.62) || Math.abs(y + 0.196) < 0.007 || fr && y >= -0.062 && Math.abs(x - 0.062 - (y + 0.06) * 0.3) < 0.009;
+  if (cut === "knot") return y < -0.094 + 0.012 * side - (fr && x < 0.02 ? 0.022 * (1 - x / 0.02) : 0) && y > -0.204 + (fr && x < 0.02 ? 0.026 * (1 - x / 0.02) : 0) || y > -0.1 && Math.abs(x - 0.062) < 0.005;
+  if (cut === "plunge") return fr ? y < -0.07 && x > Math.max(0, (y + 0.235) * 0.4) || y >= -0.072 && Math.abs(x - 0.068) < 0.009 : y < -0.27 + 0.16 * side || Math.abs(x - 0.068) < 0.009;
+  if (cut === "cutout") return (y < (f > 0 ? -0.088 - 0.012 * f : -0.17 + 0.07 * side) || Math.abs(x - 0.06) < 0.008 && y > -0.18) && !(y < -0.222 && y > -0.345 && x > 0.045 + 0.9 * Math.abs(y + 0.284));
+  if (cut === "suitb") return fr ? y < -0.09 - 0.016 * f || Math.abs(x - 0.058) < 0.007 && y > -0.1 : y < -0.34 + 0.2 * side ** 1.5 || Math.abs(x - 0.058 + (y + 0.1) * 0.12) < 0.006 && y > -0.35;
+  return false;
+}
+/* which slippers have what on them: ears (or eyes, or spikes), a nose */
+function crit56(kind, U3, A, L, S2, sp, P, T9) {
+  const e = (f) => [-1, 1].forEach(f), b = (G, r, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => G.push(P(sp(r), x, y, z, sx, sy, sz, rx, ry, rz)), cn = (G, r, h, n, x, y, z, rx = 0, ry = 0, rz = 0, k = 1) => G.push(P(new T9.ConeGeometry(r, h, n), x, y, z, 1, 1, k, rx, ry, rz));
+  const nose = (w, h, d, y = 0.056) => b(A, 10, 0, y, 0.143, w, h, d);
+  if (kind === "bear" || kind === "mouse" || kind === "cow") e((s) => (b(U3, 12, s * (kind === "mouse" ? 0.036 : 0.034), 0.104, 0.05, kind === "mouse" ? 0.028 : 0.018, kind === "mouse" ? 0.028 : 0.018, 0.009, -0.3), b(A, 10, s * (kind === "mouse" ? 0.036 : 0.034), 0.104, 0.057, kind === "mouse" ? 0.019 : 0.011, kind === "mouse" ? 0.019 : 0.011, 0.007, -0.3)));
+  if (kind === "bear") nose(0.02, 0.016, 0.012), b(L, 8, 0, 0.061, 0.155, 0.008, 0.006, 0.005);
+  if (kind === "mouse") b(L, 8, 0, 0.056, 0.15, 0.008, 0.007, 0.007);
+  if (kind === "cow") nose(0.034, 0.02, 0.016, 0.05), e((s) => (b(L, 6, s * 0.012, 0.052, 0.158, 0.004, 0.005, 0.003), cn(S2, 0.007, 0.022, 7, s * 0.018, 0.112, 0.05, -0.2, 0, -s * 0.3), b(A, 9, s * 0.03, 0.074, 0.03, 0.022, 0.014, 0.03)));
+  if (kind === "cat") e((s) => (cn(U3, 0.02, 0.036, 4, s * 0.032, 0.108, 0.05, -0.25, 0.78, -s * 0.15, 0.6), cn(A, 0.012, 0.024, 4, s * 0.032, 0.105, 0.058, -0.25, 0.78, -s * 0.15, 0.5))), b(A, 8, 0, 0.06, 0.147, 0.008, 0.006, 0.006), e((s) => [0, 1].forEach((i) => L.push(P(new T9.BoxGeometry(0.03, 0.0012, 0.0012), s * 0.03, 0.053 + i * 0.006, 0.138, 1, 1, 1, 0, -s * 0.5, s * (i ? 0.15 : -0.1)))));
+  if (kind === "frog") e((s) => (b(U3, 12, s * 0.028, 0.1, 0.085, 0.018, 0.018, 0.018), b(L, 9, s * 0.028, 0.105, 0.098, 0.009, 0.01, 0.007))), L.push(P(new T9.TorusGeometry(0.03, 0.0018, 4, 16, Math.PI), 0, 0.052, 0.132, 1, 0.5, 1, 0.2, 0, Math.PI));
+  if (kind === "duck") b(A, 12, 0, 0.05, 0.152, 0.03, 0.009, 0.026), b(A, 10, 0, 0.043, 0.148, 0.026, 0.006, 0.02), cn(U3, 0.008, 0.03, 6, 0, 0.112, 0.06, -0.5);
+  if (kind === "pig") e((s) => cn(U3, 0.02, 0.03, 4, s * 0.034, 0.1, 0.055, 0.6, 0.78, -s * 0.5, 0.5)), A.push(P(new T9.CylinderGeometry(0.02, 0.022, 0.014, 14), 0, 0.055, 0.147, 1.15, 1, 0.9, Math.PI / 2)), e((s) => b(L, 6, s * 0.008, 0.056, 0.155, 0.0035, 0.005, 0.003)), A.push(P(new T9.TorusGeometry(0.011, 0.003, 5, 12), 0, 0.05, -0.12, 1, 1, 1, 0, 0.5, 0));
+  if (kind === "dino") for (let i = 0; i < 6; i++) cn(A, 0.014 - Math.abs(i - 2) * 0.0015, 0.03, 4, 0, 0.098 - i * 0.004 + (i < 2 ? i * 0.008 : 0.008), 0.09 - i * 0.034, -0.3 - i * 0.08, 0, 0, 0.5);
+  if (kind === "dino") e((s) => b(L, 6, s * 0.012, 0.064, 0.145, 0.003, 0.003, 0.003)), cn(U3, 0.022, 0.07, 8, 0, 0.05, -0.135, -1.9);
+  if (kind === "unicorn") cn(S2, 0.01, 0.05, 9, 0, 0.122, 0.085, 0.45), e((s) => cn(U3, 0.012, 0.03, 5, s * 0.03, 0.104, 0.06, -0.1, 0, -s * 0.2, 0.6)), [0, 1, 2, 3].forEach((i) => b(A, 9, (i % 2 ? 1 : -1) * 0.006, 0.1 - i * 0.004, 0.05 - i * 0.024, 0.013, 0.016, 0.018)), e((s) => b(L, 6, s * 0.01, 0.055, 0.148, 0.0025, 0.0035, 0.002));
+  if (kind === "monster") b(S2, 14, 0, 0.088, 0.105, 0.026, 0.026, 0.02), b(L, 10, 0, 0.09, 0.122, 0.012, 0.013, 0.008), e((s) => cn(A, 0.009, 0.034, 7, s * 0.03, 0.112, 0.05, -0.1, 0, -s * 0.4)), [-2, -1, 0, 1, 2].forEach((i) => cn(S2, 0.006, 0.016, 4, i * 0.013, 0.036, 0.146 - i * i * 0.0024, i % 2 ? 0 : Math.PI, 0, 0));
+  return !/^(frog|monster)$/.test(kind);
+}
+var CRIT56 = /^(bear|cat|frog|duck|dino|pig|cow|mouse|unicorn|monster)$/;
+/* the shop's pictures are taken one at a time: what a picture needed is thrown away again unless it's yours */
+function wardForget56(id) {
+  const w = myDriver && myDriver.look && myDriver.look.wear || {};
+  if (wardrobe.has(id) || Object.values(w).includes(id)) return;
+  for (const k of [...mats5.keys()]) if (k.includes(id) && k.split("|").includes(id)) { const m = mats5.get(k); mats5.delete(k); m && m.map && m.map.dispose && m.map.dispose(), m && m.dispose && m.dispose(); }
+  if (_gearGeo) for (const k of [..._gearGeo.keys()]) if (k.startsWith(id + "|")) (_gearGeo.get(k) || []).forEach((g) => g && g.dispose && g.dispose()), _gearGeo.delete(k);
+}
+/* ---------- fifty more plushies, made of things plushies can't be made of. Each one is the same few hundred triangles as the others: everything you see inside it is worked
+   out on the skin, from where you're looking, so a shelf of them costs about what a shelf of teddies does ---------- */
+var PL56 = {}, PLT56 = { value: 0 };
+function plushList56() {
+  return `nebula|Nebula Whale|Legendary|🐋|whale|210,40;hole|Event Horizon Hedgehog|Legendary|🦔|hedgehog|20,30;globe|Snow Globe Penguin|Epic|🐧|wood|205,70;tank|Aquarium Kitty|Legendary|🐱|glass|190,60;city|Midtown Moose|Epic|🫎|corduroy|30,30;code|Source Code Sloth|Epic|🦥|tiedye|130,20;melt|Molten Dragon|Legendary|🐲|dragon|20,40;ferro|Ferrofluid Hedgehog|Legendary|🦔|hedgehog|260,15;merc|Quicksilver Fox|Legendary|🦊|ice|210,70;soap|Soap Bubble Bunny|Epic|🐰|grass|300,80;opal|Opal Octopus|Epic|🐙|jelly|170,85;auro|Aurora Bear|Legendary|🐻|lava|160,30;plas|Plasma Ball Piggy|Epic|🐷|brick|280,40;glit|Glitch Kitty|Epic|🐈|glass|180,60;grid|Neon Grid Shark|Epic|🦈|chrome|190,20;crt|Old Telly Panda|Rare|🐼|bamboo|200,40;xray|X-Ray Pup|Epic|🐶|denim|200,40;kale|Kaleidoscope Owl|Epic|🦉|knit|320,60;geod|Geode Turtle|Epic|🐢|patch|275,50;embr|Ember Duckling|Legendary|🐥|gold|18,30;ambr|Amber Mouse|Rare|🐭|choco|38,55;ink|Ink Drop Axolotl|Rare|🦎|water|220,80;maze|Coral Maze Froggy|Rare|🐸|stone|160,55;glas|Stained Glass Bat|Epic|🦇|velvet|290,50;dune|Desert Dune Capybara|Rare|🟤|capy|35,65;stom|Thundercloud Lamb|Epic|🐑|wool|225,50;rain|Rainy Window Koala|Epic|🐨|koala|215,45;fold|Origami Flamingo|Rare|🦩|sequin|350,75;voxl|Voxel Dino|Rare|🦖|holo|110,50;circ|Circuit Crab|Epic|🦀|crab|150,25;disc|Mirrorball Bee|Epic|🐝|honeycomb|280,70;fibr|Fibre Optic Unicorn|Legendary|🦄|candy|300,35;deep|Deep Sea Narwhal|Legendary|🌊|galaxy|200,20;heat|Thermal Elephant|Rare|🐘|marble|40,50;blue|Blueprint Raccoon|Rare|🦝|raccoon|212,45;cont|Mountain Map Moose|Common|🗺️|corduroy|90,60;pour|Poured Paint Snail|Rare|🐌|snail|330,60;gumm|Gummy Bear|Common|🧸|lava|350,55;glac|Glacier Whale|Epic|🐳|whale|195,70;moon|Lunar Bunny|Epic|🌙|grass|220,60;sun|Solar Flare Fox|Legendary|☀️|ice|35,55;gas|Gas Giant Piggy|Epic|🪐|brick|28,60;wax|Candlelight Owl|Rare|🕯️|knit|36,65;asci|ASCII Shiba|Rare|🐕|porcelain|120,40;comc|Comic Book Pup|Common|💥|denim|45,70;pool|Swimming Pool Turtle|Rare|🏊|patch|190,60;moir|Moiré Cub|Rare|🐆|leopard|0,60;gear|Clockwork Mouse|Legendary|⚙️|choco|40,40;cell|Petri Dish Octopus|Epic|🧫|jelly|100,70;infi|Infinity Mirror Bear|Legendary|♾️|lava|300,30`.split(";").map((l, i) => {
+    const [k, name, rar, icon, s, hs] = l.split("|"), t = "m56" + k, [h, l9] = hs.split(",");
+    PL56[t] = { k, n: i + 1, s, h: +h, l: +l9 };
+    return [t, name, rar, icon, 0.72 + i * 37 % 70 / 100, 0.18 + i * 23 % 45 / 100];
+  });
+}
+/* eight new characters, in the same way the others are put together */
+var PLUSH_FACE56 = { whale: [215, 360, 1, "u"], hedgehog: [205, 400, 0.92, "u"], koala: [225, 370, 0.95, 0], crab: [205, 340, 1, "u"], dragon: [215, 350, 0.98, 0], raccoon: [210, 375, 0.95, 0], capy: [235, 330, 0.85, 0], snail: [205, 370, 1, "u"] };
+function plushShape56(s, { add2, h, both, limbs, Sp, Co, Cy }) {
+  const NOSE = "#261c1a";
+  if (s === "whale") {
+    both((q) => (add2(Sp(0.13, 9, 6), q * 0.36, 0.25, 0.06, { sx: 1.45, sy: 0.32, sz: 0.8, rz: -q * 0.5 }), add2(Sp(0.14, 9, 6), q * 0.13, 0.36, -0.46, { sx: 1.25, sy: 0.3, sz: 0.85, ry: q * 0.5, rx: -0.5 })));
+    add2(Co(0.17, 0.36, 9), 0, 0.25, -0.3, { rx: -Math.PI / 2 - 0.35 }), add2(Sp(0.22, 10, 8), 0, 0.25, 0.165, { sz: 0.75, c: "#f2f7ff" });
+    h(Cy(0.016, 0.026, 0.1, 7), 0, 0.37, -0.04, { c: "#bfe6ff" }), both((q) => h(Sp(0.045, 8, 6), q * 0.05, 0.46, -0.04, { sx: 1.2, c: "#dff4ff" })), h(Sp(0.04, 8, 6), 0, 0.49, -0.04, { c: "#ffffff" });
+  } else if (s === "hedgehog") {
+    limbs(0.3, 0.2);
+    for (let i = 0; i < 44; i++) { const a = i * 2.39996, y = 1 - i / 44 * 1.5, r = Math.sqrt(Math.max(0, 1 - y * y)), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0.28) continue; add2(Co(0.05, 0.17, 5), x * 0.35, 0.52 + y * 0.36, z * 0.35 - 0.04, { rx: Math.atan2(z, y) * (Math.abs(y) < 2 ? 1 : 0), rz: -Math.asin(Math.max(-1, Math.min(1, x))) }); }
+    h(Sp(0.09, 9, 7), 0, -0.1, 0.33, { sz: 1.3, c: "#f3dcc0" }), h(Sp(0.035, 8, 6), 0, -0.085, 0.45, { c: NOSE }), both((q) => h(Sp(0.07, 8, 6), q * 0.24, 0.22, 0.14, { sz: 0.5, c: "#e8c6a0" }));
+  } else if (s === "koala") {
+    limbs();
+    both((q) => (h(Sp(0.16, 11, 8), q * 0.33, 0.2, -0.02, { sz: 0.5 }), h(Sp(0.1, 9, 7), q * 0.34, 0.2, 0.05, { sz: 0.35, c: "#ffd9e2" })));
+    h(Sp(0.072, 10, 8), 0, -0.055, 0.345, { sx: 0.85, sy: 1.25, sz: 0.7, c: NOSE }), add2(Sp(0.2, 10, 8), 0, 0.27, 0.17, { sz: 0.6, c: "#f6f3ee" });
+  } else if (s === "crab") {
+    for (let i = 0; i < 3; i++) both((q) => add2(Cy(0.02, 0.032, 0.26, 6), q * (0.33 + i * 0.02), 0.12, 0.14 - i * 0.14, { rz: q * (1.05 + i * 0.1) }));
+    both((q) => { add2(Sp(0.075, 8, 6), q * 0.37, 0.4, 0.14, { sx: 1.5, rz: q * 0.7 }); add2(Sp(0.14, 10, 8), q * 0.52, 0.58, 0.18, { sx: 0.85, sz: 0.7, rz: -q * 0.3 }); add2(Co(0.06, 0.17, 7), q * 0.47, 0.73, 0.19, { rz: q * 0.25, sz: 0.7 }), add2(Co(0.045, 0.14, 7), q * 0.6, 0.71, 0.19, { rz: -q * 0.35, sz: 0.7 }); });
+  } else if (s === "dragon") {
+    limbs();
+    both((q) => { h(Co(0.045, 0.2, 7), q * 0.17, 0.37, -0.06, { rx: -0.35, rz: -q * 0.2, c: "#ffe7b0" }); h(Co(0.06, 0.16, 5), q * 0.35, 0.1, -0.03, { rz: -q * 1.25, sz: 0.4 }); for (const [a, b, r] of [[0.34, 0.5, 0.16], [0.49, 0.56, 0.15], [0.63, 0.53, 0.11]]) add2(Sp(r, 9, 6), q * a, b, -0.19, { sy: 1.3, sz: 0.14, rz: -q * 0.4 }); h(Sp(0.02, 6, 5), q * 0.05, -0.03, 0.41, { c: NOSE }); });
+    h(Sp(0.13, 10, 8), 0, -0.08, 0.29, { sx: 1.15, sy: 0.72, sz: 1 }), add2(Co(0.14, 0.42, 9), 0, 0.17, -0.34, { rx: -Math.PI / 2 + 0.2 }), add2(Sp(0.2, 10, 8), 0, 0.26, 0.17, { sz: 0.65, c: "#ffe7b0" });
+    for (const [y, z, r] of [[1, -0.12, 0.055], [0.84, -0.3, 0.065], [0.56, -0.33, 0.06], [0.36, -0.36, 0.05]]) add2(Co(r, r * 2, 4), 0, y, z, { rx: -0.9, sx: 0.4, c: "#ffb347" });
+  } else if (s === "raccoon") {
+    limbs();
+    both((q) => (h(Co(0.1, 0.17, 7), q * 0.22, 0.29, 0, { rz: -q * 0.35, sz: 0.6 }), h(Co(0.055, 0.1, 6), q * 0.217, 0.285, 0.04, { rz: -q * 0.35, sz: 0.5, c: "#f3f3f0" })));
+    h(Sp(0.095, 10, 8), 0, -0.1, 0.31, { sz: 1.05, c: "#f6f4ee" }), h(Sp(0.034, 7, 6), 0, -0.065, 0.405, { c: NOSE });
+    for (let i = 0; i < 6; i++) add2(Sp(0.115 - Math.abs(i - 2) * 0.012, 9, 7), 0.07 + i * 0.045, 0.16 + i * i * 0.011, -0.3 - i * 0.045, i % 2 ? { c: "#22242a" } : {});
+  } else if (s === "capy") {
+    limbs(0.27, 0.2);
+    h(Sp(0.2, 12, 9), 0, -0.07, 0.22, { sx: 0.95, sy: 0.85, sz: 1.05 }), both((q) => (h(Sp(0.018, 6, 5), q * 0.055, -0.03, 0.42, { c: NOSE }), h(Sp(0.055, 8, 6), q * 0.22, 0.28, -0.04, { sy: 1.1, sz: 0.6 })));
+    h(Sp(0.085, 12, 9), 0, 0.39, 0, { c: "#ff9a2e" }), h(Sp(0.03, 7, 5), 0.03, 0.475, 0, { sx: 1.5, sy: 0.3, rz: 0.4, c: "#4ade80" });
+  } else if (s === "snail") {
+    add2(Sp(0.3, 14, 10), 0, 0.42, -0.24, { sx: 0.72 }), both((q) => { for (let i = 0; i < 3; i++) add2(new THREE76.TorusGeometry(0.2 - i * 0.065, 0.034, 6, 18), q * (0.17 + i * 0.022), 0.42, -0.24, { ry: Math.PI / 2, c: i % 2 ? "#fff6e0" : "#ff8ab8" }); h(Cy(0.014, 0.018, 0.2, 6), q * 0.12, 0.4, 0.04, { rz: -q * 0.25, c: "#f4d8b8" }), h(Sp(0.042, 8, 6), q * 0.147, 0.5, 0.04, { c: "#fff6e0" }); });
+    add2(Sp(0.24, 12, 7), 0, 0.07, 0.02, { sx: 0.95, sy: 0.35, sz: 1.75, c: "#f4d8b8" });
+  }
+}
+var PL_GL56 = `
+varying vec3 vO56; varying vec3 vN56; varying vec3 vV56; varying vec2 vU56; varying mat3 vM56; varying float vS56; uniform float uT56; uniform vec2 uH56;
+float h1(float n) { return fract(sin(n) * 43758.5453); } float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float fb(vec3 p) { return n3(p) * 0.55 + n3(p * 2.03 + 7.1) * 0.28 + n3(p * 4.1 + 3.3) * 0.17; }
+vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); } vec3 pal(float t, vec3 d) { return 0.5 + 0.5 * cos(6.28318 * (t + d)); }
+vec2 rt(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
+vec3 vor(vec3 x) { vec3 b = floor(x), f = fract(x); float d1 = 8.0, d2 = 8.0, id = 0.0; for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec3 g = vec3(i, j, k), o = vec3(h3(b + g), h3(b + g + 31.7), h3(b + g + 57.3)), r = g + o - f; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; id = h3(b + g + 11.3); } else if (d < d2) d2 = d; } return vec3(sqrt(d1), sqrt(d2), id); }
+float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0)); }
+/* flat coordinates on whichever side of it you're looking at */
+vec2 tri(vec3 p, vec3 n) { vec3 a = abs(n); return a.z > a.x && a.z > a.y ? p.xy : a.x > a.y ? p.zy : p.xz; }
+float stars(vec3 d, float s, float k) { vec3 q = d * s, i = floor(q); float h = h3(i); vec3 o = fract(q) - 0.5 - 0.3 * vec3(h3(i + 3.1) - 0.5, h3(i + 5.7) - 0.5, h3(i + 9.2) - 0.5); return step(k, h) * smoothstep(0.16, 0.0, length(o)) * (0.5 + h1(h * 91.0)); }
+void k56(vec3 p, vec3 n, vec3 v, float t, float f, inout vec3 c, inout vec3 e, inout float r, inout float m, inout vec3 b) {
+#if KIND == 1
+  /* gas clouds, four slices deep */
+  vec3 q = p * 2.2, s = vec3(0.0); float a = 0.0; for (int i = 0; i < 4; i++) { float d = fb(q + vec3(0.0, t * 0.05, float(i) * 0.7) + fb(q * 1.4 - t * 0.04) * 1.3); s += smoothstep(0.42, 0.85, d) * pal(d * 1.2 + float(i) * 0.13 + p.y * 0.3, vec3(0.0, 0.25, 0.55)) * (1.0 - float(i) * 0.16); q -= v * 0.42; }
+  c = vec3(0.01, 0.005, 0.03); e = s * 0.75 + stars(p - v * 0.5, 15.0, 0.86) + stars(p - v * 0.9, 22.0, 0.9) * vec3(0.8, 0.9, 1.0) + vec3(0.25, 0.3, 0.9) * f * 0.5; r = 0.22;
+#elif KIND == 2
+  /* light bent round something very heavy in the middle */
+  vec3 o = p - vec3(0.0, 0.52, 0.0), d = -v; float tc = -dot(o, d); vec3 cl = o + d * max(tc, 0.0); float q = length(cl), bend = 0.06 / max(q, 0.07); vec3 rd = normalize(d - cl / max(q, 0.01) * bend * 1.9);
+  float ring = smoothstep(0.045, 0.0, abs(q - 0.155)); vec2 dk = o.xz + d.xz * (-o.y / (abs(d.y) < 0.05 ? 0.05 * (d.y < 0.0 ? -1.0 : 1.0) : d.y)); float dr = length(dk), ds = smoothstep(0.16, 0.2, dr) * smoothstep(0.46, 0.24, dr) * (0.5 + 0.5 * n3(vec3(dr * 26.0, atan(dk.y, dk.x) * 2.0 - t * 1.4 / (dr + 0.1), 1.0)));
+  c = vec3(0.004); e = (stars(rd, 9.0, 0.8) + stars(rd, 16.0, 0.86) * vec3(0.7, 0.8, 1.0)) * smoothstep(0.13, 0.17, q) + vec3(1.6, 0.7, 0.22) * ds * 1.2 + vec3(1.5, 1.0, 0.6) * ring; r = 0.12; e += vec3(0.5, 0.25, 0.1) * f * 0.4;
+#elif KIND == 3
+  c = mix(vec3(0.05, 0.16, 0.36), vec3(0.5, 0.72, 0.9), smoothstep(0.1, 1.0, p.y)); float s = 0.0; for (int i = 0; i < 5; i++) { float z = 0.06 + float(i) * 0.11; vec3 q = p - v * z; vec2 w = vec2(atan(q.x, q.z) * 3.0 + sin(t * 0.5 + q.y * 5.0 + float(i)) * 0.18, q.y * 7.0 + t * (0.5 + float(i) * 0.13)); vec2 g = floor(w * 1.6); float h = h2(g + float(i) * 17.0); s += step(0.55, h) * smoothstep(0.2, 0.04, length(fract(w * 1.6) - 0.5 - 0.25 * vec2(h1(h * 33.0) - 0.5, h1(h * 77.0) - 0.5))) * (1.0 - float(i) * 0.13); }
+  float tr = smoothstep(0.02, 0.0, abs(p.x) * 0.9 + (p.y - 0.47) * 0.55 - 0.0) * step(0.14, p.y); c = mix(c, vec3(0.04, 0.2, 0.13), tr * 0.0); c = mix(c, vec3(0.95, 0.98, 1.0), smoothstep(0.2, 0.15, p.y + 0.03 * sin(p.x * 14.0))); e = vec3(s) * 0.9 + c * 0.25 + vec3(0.7, 0.9, 1.0) * f * 0.55; r = 0.06;
+#elif KIND == 4
+  /* somebody lives in there */
+  vec3 w = vec3(0.01, 0.16, 0.24) + vec3(0.0, 0.3, 0.36) * smoothstep(0.0, 1.1, p.y); float s = 0.0; vec3 fc = vec3(0.0); for (int i = 0; i < 4; i++) { float z = 0.08 + float(i) * 0.12, sp = (h1(float(i) + 2.0) - 0.5) * 0.9 + (i == 1 ? -0.5 : 0.4); vec3 q = p - v * z; vec2 u = vec2(atan(q.x, q.z + 0.001) * 1.6 + t * sp * 0.35, q.y * 4.6 + sin(t * 0.6 + float(i) * 2.0) * 0.25 + float(i) * 0.37); vec2 g = floor(u); vec2 a = fract(u) - 0.5; a.x *= sp > 0.0 ? -1.0 : 1.0; float h = h2(g + float(i) * 7.0); float fs = length(a * vec2(1.0, 2.1)) - 0.17; float tl = max(abs(a.y + sin(t * 7.0 + h * 9.0) * 0.02) - (-a.x - 0.13) * 0.75, max(-a.x - 0.29, a.x + 0.12)); float k = smoothstep(0.02, -0.02, min(fs, tl)) * step(0.35, h); k *= 1.0 - s; s += k; vec3 hc = hue(h * 3.7); fc += k * mix(hc, vec3(1.0), smoothstep(0.03, 0.0, abs(fract(a.x * 7.0) - 0.5) - 0.18) * 0.45) * (1.0 - step(length(a - vec2(0.09, 0.02)), 0.022)) * (1.0 - float(i) * 0.14); }
+  float cs = n3(vec3(p.xz * 9.0 + t * 0.3, p.y * 3.0 - t * 0.4)); c = mix(w + 0.1 * pow(1.0 - abs(cs - 0.5) * 2.0, 5.0), fc, s); vec2 bu = vec2(atan(p.x, p.z) * 5.0, p.y * 5.0 - t * 0.55); float bh = h2(floor(bu)); float bb = length(fract(bu) - 0.5 - 0.2 * (bh - 0.5)); e = c * 0.5 + step(0.7, bh) * smoothstep(0.04, 0.0, abs(bb - 0.11)) * 0.6 + vec3(0.4, 0.9, 1.0) * f * 0.6; r = 0.05;
+#elif KIND == 5
+  /* a street at night behind every pane */
+  vec2 u = tri(p, n) * vec2(13.0, 11.0), g = floor(u), a = fract(u); vec3 w = abs(n); vec3 d = w.z > w.x && w.z > w.y ? vec3(-v.xy, max(v.z * sign(n.z), 0.2)) : w.x > w.y ? vec3(-v.zy, max(v.x * sign(n.x), 0.2)) : vec3(-v.xz, max(v.y * sign(n.y), 0.2)); vec2 dr = d.xy / d.z; vec2 tt = (step(0.0, dr) - a) / (max(abs(dr), vec2(0.01)) * (step(vec2(0.0), dr) * 2.0 - 1.0)); float far = min(min(tt.x, tt.y), 0.9); vec2 hit = a + dr * far; float h = h2(g), on = step(0.38, h1(h * 31.0 + floor(t * 0.05 + h * 9.0)));
+  float back = step(0.89, far); vec3 wl = mix(vec3(1.0, 0.72, 0.36), vec3(0.55, 0.8, 1.0), step(0.75, h1(h * 7.0))); float pr = back * smoothstep(0.02, 0.0, max(abs(hit.x - 0.3 - h * 0.4) - 0.1, hit.y - 0.25 - h1(h * 3.0) * 0.3)); float fr = step(0.1, a.x) * step(a.x, 0.9) * step(0.1, a.y) * step(a.y, 0.86);
+  c = mix(vec3(0.05, 0.055, 0.075), vec3(0.02), fr); e = fr * on * wl * (0.35 + 0.55 * back - 0.15 * far) * (1.0 - pr * 0.85) * (hit.y > 0.97 ? 1.5 : 1.0); r = mix(0.7, 0.1, fr);
+#elif KIND == 6
+  vec2 u = vec2(atan(p.x, p.z) * 9.0, p.y * 24.0), g = floor(u); float col = h1(g.x * 3.7 + 1.0), y = fract(p.y * 0.9 + t * (0.1 + col * 0.16) + col * 7.0), gh = h2(g + floor(t * 1.2 + col * 5.0)); vec2 a = floor(fract(u) * vec2(4.0, 5.0)); float on = step(0.48, h2(a + gh * 97.0)) * step(0.5, a.x + 0.5) * step(a.x, 2.5) * step(a.y, 3.5); float k = pow(1.0 - y, 3.0);
+  c = vec3(0.0, 0.02, 0.008); e = on * mix(vec3(0.06, 0.95, 0.25) * k * 1.3, vec3(0.8, 1.0, 0.88), smoothstep(0.05, 0.0, y)) + vec3(0.0, 0.3, 0.1) * f; r = 0.25;
+#elif KIND == 7
+  vec3 q = p * 3.2; float a = fb(q + vec3(0.0, t * 0.14, 0.0)), d = fb(q + a * 2.6 + vec3(t * 0.05)); float cr = smoothstep(0.5, 0.62, d); c = mix(vec3(0.045, 0.02, 0.018), vec3(0.15, 0.07, 0.05), n3(p * 30.0)) * (1.0 - cr); float g = smoothstep(0.42, 0.7, d); e = (vec3(1.5, 0.22, 0.02) * g + vec3(1.2, 0.8, 0.15) * smoothstep(0.6, 0.78, d)) * (0.9 + 0.1 * sin(t * 0.8 + p.y * 4.0)); e += vec3(0.9, 0.2, 0.03) * f * 0.35; r = mix(0.9, 0.35, cr); b = normalize(n + (n3(p * 24.0) - 0.5) * 0.7 * (1.0 - cr));
+#elif KIND == 8
+  float s = vS56; c = vec3(0.012, 0.012, 0.018); m = 0.9; r = 0.1; e = pal(f * 0.9 + s * 0.35 + p.y * 0.25, vec3(0.62, 0.35, 0.1)) * (0.05 + 0.38 * f) * (0.5 + s);
+#elif KIND == 9
+  vec3 w = normalize(n + 0.35 * vec3(sin(p.y * 9.0 + t * 1.3), sin(p.z * 8.0 - t), sin(p.x * 9.0 + t * 0.9))); vec3 q = reflect(-v, w); float s = q.y * 0.5 + 0.5; c = vec3(0.75, 0.78, 0.83); m = 1.0; r = 0.06; b = w; e = mix(vec3(0.03, 0.035, 0.05), vec3(0.78, 0.84, 0.95), smoothstep(0.42, 0.58, s + 0.08 * sin(q.x * 5.0 + q.z * 3.0))) * 0.7 + smoothstep(0.93, 1.0, s) * 0.5;
+#elif KIND == 10
+  float th = f * 1.6 + fb(p * 2.4 + vec3(0.0, t * 0.16, t * 0.05)) * 1.7 + p.y * 0.7; vec3 q = pal(th, vec3(0.0, 0.33, 0.67)); c = vec3(0.04, 0.05, 0.08) + q * 0.16; e = q * (0.12 + 0.95 * f * f) + vec3(0.8, 0.9, 1.0) * smoothstep(0.96, 0.99, dot(reflect(-v, n), normalize(vec3(0.4, 0.8, 0.45)))) * 1.2; r = 0.03;
+#elif KIND == 11
+  vec3 q = p * 7.0 - v * 1.1, o = vor(q); float k = o.z * 2.0 + dot(v, normalize(vec3(h1(o.z * 9.0) - 0.5, h1(o.z * 17.0) - 0.5, h1(o.z * 29.0) - 0.5))) * 1.6; vec3 fl = pal(k, vec3(0.0, 0.3, 0.6)); float mk = smoothstep(0.35, 0.95, sin(k * 6.0) * 0.5 + 0.5); c = mix(vec3(0.86, 0.9, 0.92), fl, 0.28 + 0.35 * mk); e = fl * mk * 0.5 + vec3(0.6, 0.8, 1.0) * f * 0.25; r = 0.09;
+#elif KIND == 12
+  float a = atan(p.x, p.z + 0.001); vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) { vec3 q = p - v * float(i) * 0.1; float w = fb(vec3(atan(q.x, q.z + 0.001) * 2.2 + float(i), t * 0.09, float(i) * 3.0)), y = q.y - 0.1 - w * 0.75; float k = smoothstep(0.0, 0.05, y) * exp(-y * 5.0) * (0.6 + 0.4 * n3(vec3(atan(q.x, q.z + 0.001) * 22.0, t * 0.3, float(i)))); s += k * mix(vec3(0.08, 1.0, 0.5), vec3(0.6, 0.12, 0.95), smoothstep(0.0, 0.38, y)); }
+  c = vec3(0.006, 0.014, 0.045); e = s * 0.8 + stars(p - v * 0.6, 17.0, 0.88) * 0.8 + vec3(0.1, 0.4, 0.5) * f * 0.4; r = 0.3;
+#elif KIND == 13
+  vec3 o = p - vec3(0.0, p.y < 0.45 ? 0.27 : 0.62, 0.0); float s = 0.0, hh = 0.0; for (int i = 0; i < 5; i++) { float q = float(i) * 1.257 + t * 0.23; vec3 d = normalize(vec3(cos(q) * (0.6 + 0.4 * sin(t * 0.3 + float(i) * 2.0)), sin(t * 0.37 + float(i) * 1.9) * 0.8, sin(q))); vec3 w = normalize(o) + 0.16 * (vec3(n3(o * 9.0 + t * 0.5 + float(i) * 5.0), n3(o * 9.0 + 40.0 - t * 0.4), n3(o * 9.0 + 80.0 + t * 0.3)) - 0.5); float k = length(cross(normalize(w), d)) + step(dot(w, d), 0.0) * 9.0; s += 0.012 / (k + 0.012); hh += smoothstep(0.22, 0.0, k); }
+  float core = pow(max(dot(v, n), 0.0), 9.0); c = vec3(0.02, 0.005, 0.045); e = vec3(0.75, 0.3, 1.0) * s * 0.5 + vec3(1.0, 0.5, 0.8) * hh * 0.35 + vec3(0.9, 0.5, 1.0) * core * 0.7 + vec3(0.35, 0.2, 0.9) * f * 0.7; r = 0.05;
+#elif KIND == 14
+  float l = p.y * 90.0 - t * 2.2, sc = 0.72 + 0.28 * sin(l); float sl = h1(floor(p.y * 9.0) + floor(t * 0.7)); c = vec3(0.0, 0.03, 0.05); vec3 q = mix(vec3(0.1, 0.85, 1.0), vec3(1.0, 0.25, 0.75), step(0.82, sl)); e = q * (0.16 + 0.95 * pow(f, 1.3)) * sc + q * smoothstep(0.03, 0.0, abs(fract(p.y * 0.8 - t * 0.12) - 0.5)) * 0.5; r = 0.5;
+#elif KIND == 15
+  vec2 u = tri(p, n) * 9.0 + vec2(0.0, t * 0.35), a = abs(fract(u) - 0.5), w = fwidth(u) * 1.2 + 0.015; vec2 g = smoothstep(0.5 - w * 1.6, vec2(0.5), a); float k = max(g.x, g.y), gl = max(smoothstep(0.2, 0.5, a.x), smoothstep(0.2, 0.5, a.y)); vec3 q = mix(vec3(1.0, 0.12, 0.7), vec3(0.05, 0.8, 1.0), smoothstep(0.15, 0.95, p.y)); c = vec3(0.012, 0.006, 0.03); e = q * (k * 1.25 + gl * gl * 0.22) + q * f * 0.4; r = 0.18; m = 0.3;
+#elif KIND == 16
+  vec2 u = tri(p, n) * 46.0, g = floor(u / vec2(3.0, 1.0)); vec2 s = g * vec2(3.0, 1.0) / 46.0; float ph = floor(mod(u.x, 3.0)); vec3 mask = vec3(step(ph, 0.5), step(0.5, ph) * step(ph, 1.5), step(1.5, ph)) * 1.9; float bar = floor((s.x + 0.5) * 7.0 + sin(s.y * 5.0 + t * 0.5) * 0.9); vec3 q = vec3(mod(bar, 2.0), mod(floor(bar / 2.0), 2.0), mod(floor(bar / 4.0), 2.0)) * 0.75 + 0.12; q = mix(q, vec3(n3(vec3(g * 0.9, floor(t * 2.0)))) , 0.28); q *= 0.8 + 0.2 * sin(s.y * 9.0 - t * 0.9); c = vec3(0.02); e = q * mask * smoothstep(0.05, 0.3, fract(u.y)) * 0.75; r = 0.15;
+#elif KIND == 17
+  /* bones, where its bones would be */
+  vec2 q = p.xy; float d = seg(q, vec2(0.0, 0.1), vec2(0.0, 0.42)) - 0.016 - 0.009 * sin(q.y * 95.0); for (int i = 0; i < 4; i++) { float y = 0.2 + float(i) * 0.055; vec2 a = vec2(abs(q.x), q.y - y + abs(q.x) * abs(q.x) * 1.6); d = min(d, max(abs(a.y) - 0.009, a.x - 0.17 + abs(float(i) - 1.5) * 0.02)); } vec2 a = vec2(abs(q.x), q.y); d = min(d, seg(a, vec2(0.05, 0.4), vec2(0.27, 0.3)) - 0.014); d = min(d, seg(a, vec2(0.06, 0.14), vec2(0.16, 0.05)) - 0.018); d = min(d, length(a - vec2(0.065, 0.13)) - 0.045); float sk = max(length(q - vec2(0.0, 0.66)) - 0.215, -(length(a - vec2(0.1, 0.63)) - 0.06)); sk = min(sk, max(abs(q.y - 0.47) - 0.03, abs(q.x) - 0.1)); d = min(d, sk);
+  float k = smoothstep(0.012, -0.012, d) * (0.65 + 0.35 * abs(n.z)); c = vec3(0.005, 0.02, 0.045); e = vec3(0.05, 0.22, 0.42) * (0.25 + f * 1.7) + vec3(0.75, 0.93, 1.0) * k * 0.85 + vec3(0.1, 0.3, 0.45) * smoothstep(0.02, 0.0, abs(fract(p.y * 0.7 - t * 0.1) - 0.5)) * 0.5; r = 0.2;
+#elif KIND == 18
+  vec2 u = tri(p - vec3(0.0, 0.5, 0.0), n); float a = atan(u.y, u.x) + t * 0.1, l = length(u); a = abs(mod(a, 0.7854) - 0.3927); vec2 w = vec2(cos(a), sin(a)) * l * 9.0; w = rt(w, t * 0.07) + vec2(t * 0.15, 0.0); vec3 o = vor(vec3(w, 2.0 + t * 0.05)); vec3 q = pal(o.z * 1.7 + l, vec3(0.0, 0.33, 0.67)); float ed = smoothstep(0.02, 0.1, o.y - o.x); c = q * ed * 0.6; e = q * ed * 0.45 * (1.0 - o.x * 0.5); r = 0.12;
+#elif KIND == 19
+  float s = fb(p * 3.0 + 4.0) + 0.16 * sin(p.x * 5.0 + 1.0), op = smoothstep(0.5, 0.56, s), bd = smoothstep(0.43, 0.5, s) * (1.0 - op); vec3 o = vor(p * 13.0 - v * 1.6), nn = normalize(vec3(h1(o.z * 7.0), h1(o.z * 13.0), h1(o.z * 19.0)) - 0.5); float sp = pow(abs(dot(normalize(nn + n * 0.6), v)), 6.0); c = mix(mix(vec3(0.3, 0.26, 0.23), vec3(0.16, 0.14, 0.13), n3(p * 26.0)), vec3(0.85, 0.82, 0.78) * (0.7 + 0.3 * sin(s * 190.0)), bd); vec3 am = mix(vec3(0.2, 0.05, 0.42), vec3(0.75, 0.5, 1.0), o.z); c = mix(c, am, op); e = op * (am * (0.12 + sp * 1.1) + vec3(1.0) * smoothstep(0.93, 1.0, sp) * 0.8); r = mix(0.9, 0.08, op); b = normalize(mix(n + (n3(p * 22.0) - 0.5) * 0.8, nn + n * 1.2, op));
+#elif KIND == 20
+  float cy = 0.5 + 0.34 * sin(t * 0.22), s = fb(p * 4.0) * 0.8 + (1.0 - p.y) * 0.2, d = s - cy * 0.75 - 0.1; float ash = smoothstep(0.0, 0.02, -d), gl = exp(-abs(d) * 34.0); c = mix(mix(vec3(0.92, 0.84, 0.66), vec3(0.75, 0.6, 0.4), n3(p * 40.0)) * (0.55 + 0.45 * smoothstep(0.0, 0.1, d)), vec3(0.025, 0.02, 0.02) + 0.05 * n3(p * 55.0), ash); e = gl * vec3(1.9, 0.6, 0.08) + ash * smoothstep(0.66, 0.8, n3(p * 19.0 + vec3(0.0, t * 0.12, 0.0))) * vec3(0.9, 0.16, 0.02); r = 0.95;
+#elif KIND == 21
+  float dp = fb(p * 2.6 - v * 0.5); c = mix(vec3(0.95, 0.5, 0.06), vec3(0.42, 0.13, 0.01), dp * 0.9); vec3 q = p - v * 0.16 - vec3(0.05, 0.27, 0.16); q.xy = rt(q.xy, 0.5); float bd = min(length(q.xy * vec2(1.0, 2.0)) - 0.042, length(q.xy - vec2(0.05, 0.0)) - 0.02); for (int i = 0; i < 3; i++) { float x = -0.02 + float(i) * 0.02; bd = min(bd, seg(vec2(q.x, abs(q.y)), vec2(x, 0.0), vec2(x * 1.9 - 0.005, 0.055)) - 0.0035); } float ins = smoothstep(0.006, -0.004, bd) * step(0.0, n.z); vec3 o = vor(p * 9.0 - v * 0.9); float bb = smoothstep(0.03, 0.0, abs(o.x - 0.17)) * step(0.72, o.z); c = mix(c, vec3(0.05, 0.02, 0.01), ins * 0.92); e = c * (0.35 + 0.9 * pow(1.0 - f, 2.0) * 0.4) + vec3(1.0, 0.6, 0.15) * f * 0.45 + bb * vec3(1.0, 0.8, 0.4) * 0.5; r = 0.06;
+#elif KIND == 22
+  vec3 q = p * 2.4 + vec3(0.0, -t * 0.05, 0.0); float a = fb(q), d = fb(q * 1.3 + a * 3.0 - vec3(t * 0.06, 0.0, t * 0.04)), k = smoothstep(0.44, 0.7, d), k2 = smoothstep(0.5, 0.72, fb(q * 1.2 + d * 2.2 + 9.0)); c = mix(vec3(0.95, 0.94, 0.9), vec3(0.03, 0.06, 0.3), k); c = mix(c, vec3(0.75, 0.05, 0.3), k2 * 0.8); e = c * 0.2; r = 0.14;
+#elif KIND == 23
+  float a = n3(p * 9.0) * 6.283 + t * 0.12, s = sin(p.x * 34.0 + cos(a) * 3.2) + sin(p.y * 34.0 + sin(a) * 3.2) + sin(p.z * 34.0 + cos(a * 1.3) * 3.2), k = smoothstep(-0.25, 0.25, s); c = mix(vec3(0.02, 0.28, 0.27), vec3(1.0, 0.56, 0.36), k); b = normalize(n + (k - 0.5) * 0.9 * vec3(cos(p.x * 34.0), cos(p.y * 34.0), cos(p.z * 34.0)) * (1.0 - abs(k * 2.0 - 1.0) * 0.6)); e = c * 0.14; r = mix(0.85, 0.35, k);
+#elif KIND == 24
+  vec3 o = vor(p * 6.5); float ld = smoothstep(0.05, 0.1, o.y - o.x); vec3 q = pow(hue(floor(o.z * 9.0) / 9.0 + 0.02) * 0.9 + 0.08, vec3(1.25)); float sun = 0.55 + 0.45 * smoothstep(-0.5, 0.9, sin(p.x * 2.0 + p.y * 3.0 - t * 0.35)); c = mix(vec3(0.03), q * 0.5, ld); e = q * ld * sun * (0.55 + 0.35 * n3(p * 40.0)); r = mix(0.55, 0.1, ld); m = (1.0 - ld) * 0.7; b = normalize(n + (vec3(n3(p * 14.0), n3(p * 14.0 + 9.0), n3(p * 14.0 + 21.0)) - 0.5) * 0.5 * ld);
+#elif KIND == 25
+  float w = p.y * 46.0 + sin(p.x * 7.0 + t * 0.15) * 2.2 + n3(p * 5.0) * 6.0, s = sin(w - t * 0.35), gr = n3(p * 130.0); c = mix(vec3(0.72, 0.42, 0.2), vec3(0.97, 0.78, 0.5), 0.5 + 0.5 * s) * (0.8 + 0.3 * gr); b = normalize(n + vec3(0.0, cos(w - t * 0.35), 0.0) * 0.5 + (gr - 0.5) * 0.3); e = step(0.965, h3(floor(p * 150.0))) * vec3(1.0, 0.9, 0.6) * pow(max(dot(v, n), 0.0), 2.0) * 0.5; r = 0.95;
+#elif KIND == 26
+  float d = fb(p * 3.0 + vec3(t * 0.06, 0.0, 0.0)), d2 = fb(p * 3.0 - v * 0.5 + vec3(t * 0.06, 0.0, 0.0)); vec3 L = vec3(sin(t * 0.31) * 0.22, 0.45 + 0.25 * sin(t * 0.23), cos(t * 0.27) * 0.2); float gl = pow(0.5 + 0.5 * sin(t * 0.9), 4.0), k = exp(-length(p - v * 0.2 - L) * 5.5); c = mix(vec3(0.12, 0.14, 0.2), vec3(0.62, 0.66, 0.76), smoothstep(0.3, 0.75, d) * (0.6 + 0.4 * n.y)); float bl = smoothstep(0.03, 0.0, abs(p.x - L.x * 0.5 - (n3(vec3(p.y * 9.0, floor(t * 0.28), 3.0)) - 0.5) * 0.34)) * step(0.0, n.z) * step(p.y, 0.8); e = vec3(0.55, 0.65, 1.0) * k * (0.25 + gl) * (0.5 + d2) + bl * gl * vec3(0.8, 0.88, 1.0) * 0.8; r = 1.0; b = normalize(n + (d - 0.5) * 1.2);
+#elif KIND == 27
+  vec2 u = tri(p, n) * vec2(9.0, 5.0); float cl = floor(u.x), h = h1(cl * 5.3 + 2.0), y = u.y + t * (0.1 + 0.2 * h) + h * 9.0; vec2 a = vec2(fract(u.x) - 0.5 - 0.2 * sin(y * 3.0 + h * 9.0), fract(y) - 0.5); float dr = smoothstep(0.2, 0.05, length(a * vec2(1.0, 0.75) - vec2(0.0, 0.1))), tl = smoothstep(0.09, 0.0, abs(a.x)) * step(0.1, a.y) * (0.5 - a.y); vec3 s2 = vor(vec3(tri(p, n) * 17.0, 3.0)); float sm = smoothstep(0.24, 0.1, s2.x) * step(0.45, s2.z); float w = clamp(dr + sm + tl, 0.0, 1.0); vec3 q = p - v * mix(0.5, 0.15, w) + n * w * 0.3; vec3 o = vor(q * 4.5 + 3.0); vec3 bk = hue(o.z * 0.35 + 0.95) * smoothstep(0.42, mix(0.1, 0.36, w), o.x) * step(0.45, h1(o.z * 31.0)); c = vec3(0.025, 0.035, 0.06) + 0.05 * (1.0 - w); e = bk * mix(0.28, 1.0, w) + vec3(0.1, 0.14, 0.22) * (1.0 - w) * 0.6 + w * smoothstep(0.75, 1.0, dot(normalize(n + vec3(a * 2.0, 0.0)), normalize(vec3(-0.3, 0.7, 0.6)))) * 0.3; r = mix(0.5, 0.04, w);
+#elif KIND == 28
+  vec3 o = vor(p * 4.2); vec3 nn = normalize(vec3(h1(o.z * 7.1), h1(o.z * 13.7), h1(o.z * 23.3)) - 0.5 + n * 1.1); float fd = smoothstep(0.0, 0.035, o.y - o.x), pa = n3(p * 70.0); vec2 u = rt(tri(p, nn), o.z * 6.0) * 15.0; float pt = smoothstep(0.08, 0.0, abs(length(fract(u) - 0.5) - 0.38)) * step(0.5, h1(o.z * 41.0)); c = mix(vec3(0.98, 0.45, 0.5), vec3(1.0, 0.9, 0.85), step(0.55, o.z)) * (0.92 + 0.1 * pa); c = mix(c, vec3(0.85, 0.65, 0.25), pt * 0.7); c *= 0.7 + 0.3 * fd; b = nn; e = c * 0.1; r = 0.85;
+#elif KIND == 29
+  vec3 g = floor(p * 15.0), a = fract(p * 15.0), q = min(a, 1.0 - a); float h = h3(g); vec3 w = abs(n); float ed = w.x > w.y && w.x > w.z ? min(q.y, q.z) : w.y > w.z ? min(q.x, q.z) : min(q.x, q.y); b = normalize(w.x > w.y && w.x > w.z ? vec3(sign(n.x), 0.0, 0.0) : w.y > w.z ? vec3(0.0, sign(n.y), 0.0) : vec3(0.0, 0.0, sign(n.z))); b = normalize(b + n * 0.35); c = mix(vec3(0.16, 0.5, 0.14), vec3(0.45, 0.78, 0.22), floor(h * 4.0) / 3.0); c = mix(c, vec3(0.48, 0.3, 0.16), step(g.y, 2.5)); c *= 0.62 + 0.38 * smoothstep(0.02, 0.12, ed); e = c * 0.15 + step(0.975, h) * (0.6 + 0.4 * sin(t * 0.8 + h * 90.0)) * vec3(0.2, 0.9, 1.0); r = 0.9;
+#elif KIND == 30
+  vec2 u = tri(p, n) * 11.0, g = floor(u), a = fract(u) - 0.5; float h = h2(g), k = h < 0.5 ? min(abs(length(a - vec2(0.5)) - 0.5), abs(length(a + vec2(0.5)) - 0.5)) : min(abs(length(a - vec2(0.5, -0.5)) - 0.5), abs(length(a + vec2(0.5, -0.5)) - 0.5)); float ln = smoothstep(0.075, 0.045, k), pad = smoothstep(0.17, 0.14, length(a)) * step(0.82, h1(h * 17.0)), ps = pow(0.5 + 0.5 * sin((g.x + g.y) * 0.8 + (a.x + a.y) * 0.8 - t * 1.6), 9.0); c = mix(vec3(0.01, 0.11, 0.06), vec3(0.75, 0.5, 0.18), max(ln, pad)); m = max(ln, pad) * 0.9; r = mix(0.55, 0.25, m); e = ln * ps * vec3(0.25, 1.0, 0.55) * 1.2 + pad * vec3(0.9, 0.5, 0.1) * (0.25 + 0.5 * ps);
+#elif KIND == 31
+  float y = floor(p.y * 21.0), ra = max(0.06, length(p.xz)), cn = max(6.0, floor(ra * 125.0)), a = atan(p.x, p.z + 0.001) / 6.28318 * cn; vec2 g = vec2(floor(a), y), q = abs(vec2(fract(a), fract(p.y * 21.0)) - 0.5); float h = h2(g + 3.0), ti = step(q.x, 0.45) * step(q.y, 0.44); b = normalize(n + (vec3(h, h1(h * 9.0), h1(h * 21.0)) - 0.5) * 0.4); vec3 rf = reflect(-v, b); float s = pow(0.5 + 0.5 * sin(rf.x * 9.0 + rf.y * 7.0 + t * 0.5 + h * 3.0), 12.0); c = mix(vec3(0.03), vec3(0.85, 0.88, 0.95), ti); m = 0.9 * ti; r = 0.12; e = ti * (hue(rf.x * 0.5 + rf.y * 0.4 + h * 0.15) * (0.14 + 0.2 * f) + s * mix(vec3(1.0), hue(h), 0.35) * 1.3);
+#elif KIND == 32
+  vec3 o = vor(p * 27.0 + n * sin(t * 0.5 + p.y * 6.0) * 0.12); float w = 0.5 + 0.5 * sin(p.y * 7.0 - t * 0.9 + sin(p.x * 5.0)); vec3 q = hue(p.y * 0.55 + t * 0.045 + o.z * 0.08); float tp = smoothstep(0.26, 0.05, o.x); c = vec3(0.02, 0.02, 0.035) + q * 0.04; e = q * tp * (0.3 + 1.2 * w * w) + q * 0.1 * f; r = 0.5;
+#elif KIND == 33
+  vec3 o = vor(p * 12.0); float w = sin(length(p - vec3(0.0, 0.6, 0.3)) * 13.0 - t * 1.1), dt = smoothstep(0.24, 0.06, o.x) * step(0.35, o.z); float ln = smoothstep(0.03, 0.0, abs(fract(p.y * 3.3 + 0.12 * sin(p.x * 9.0)) - 0.5) - 0.01) * smoothstep(0.35, 0.1, abs(fract(atan(p.x, p.z) * 5.0) - 0.5)); c = vec3(0.004, 0.012, 0.03); e = mix(vec3(0.02, 0.5, 1.0), vec3(0.2, 1.0, 0.75), o.z) * (dt + ln * 0.8) * (0.18 + 0.95 * smoothstep(0.1, 1.0, w)) + vec3(0.0, 0.12, 0.3) * f * 0.7; r = 0.22;
+#elif KIND == 34
+  float s = 0.85 * pow(max(dot(n, v), 0.0), 0.8) * (0.7 + 0.3 * smoothstep(0.2, 0.75, p.y)) + 0.14 * (fb(p * 4.0 + vec3(0.0, -t * 0.12, 0.0)) - 0.5); s = clamp(s, 0.0, 1.0); vec3 q = s < 0.25 ? mix(vec3(0.02, 0.0, 0.2), vec3(0.35, 0.0, 0.6), s * 4.0) : s < 0.5 ? mix(vec3(0.35, 0.0, 0.6), vec3(0.95, 0.15, 0.2), s * 4.0 - 1.0) : s < 0.75 ? mix(vec3(0.95, 0.15, 0.2), vec3(1.0, 0.7, 0.0), s * 4.0 - 2.0) : mix(vec3(1.0, 0.7, 0.0), vec3(1.0, 1.0, 0.85), s * 4.0 - 3.0); c = q * 0.2; e = q * 0.72; r = 1.0;
+#elif KIND == 35
+  vec2 u = tri(p, n); vec2 g1 = abs(fract(u * 6.0) - 0.5), g2 = abs(fract(u * 30.0) - 0.5); vec2 w = fwidth(u) * 6.0; float k = max(smoothstep(0.5 - w.x * 1.5, 0.5, g1.x), smoothstep(0.5 - w.y * 1.5, 0.5, g1.y)) * 0.55 + max(smoothstep(0.46, 0.5, g2.x), smoothstep(0.46, 0.5, g2.y)) * 0.12; float ol = smoothstep(0.62, 0.8, f); float cr = smoothstep(0.006, 0.002, abs(length(p.xy - vec2(0.0, 0.27)) - 0.17)) + smoothstep(0.005, 0.001, abs(p.x)) * step(0.45, fract(p.y * 16.0)) + smoothstep(0.006, 0.002, abs(length(p.xy - vec2(0.0, 0.66)) - 0.26)); c = vec3(0.02, 0.13, 0.42); e = c * 0.35 + vec3(0.75, 0.88, 1.0) * clamp(k + ol + cr * 0.7, 0.0, 1.0) * 0.62; r = 0.9;
+#elif KIND == 36
+  float hgt = fb(p * 2.6 + 2.0 + vec3(0.0, t * 0.012, 0.0)), s = hgt * 22.0, w = fwidth(s) * 1.3, l = smoothstep(w, 0.0, abs(fract(s) - 0.5) - 0.01), mj = step(mod(floor(s), 5.0), 0.5); c = hgt < 0.4 ? vec3(0.42, 0.68, 0.85) : mix(mix(vec3(0.55, 0.72, 0.42), vec3(0.9, 0.82, 0.58), smoothstep(0.42, 0.58, hgt)), vec3(0.98), smoothstep(0.62, 0.72, hgt)); c = mix(c, vec3(0.4, 0.24, 0.12), l * (0.35 + 0.5 * mj)); b = normalize(n + (hgt - 0.5) * 0.6); e = c * 0.1; r = 0.95;
+#elif KIND == 37
+  vec3 q = p * 2.0; float a = fb(q + vec3(0.0, t * 0.035, 0.0)), d = fb(q + a * 4.2 + t * 0.03), s = fract(d * 6.0), k = floor(d * 6.0); vec3 A = pal(h1(k * 1.7) + 0.1, vec3(0.0, 0.33, 0.67)), B = pal(h1((k + 1.0) * 1.7) + 0.1, vec3(0.0, 0.33, 0.67)); c = mix(A, B, smoothstep(0.82, 1.0, s)); c = mix(c, vec3(1.0), smoothstep(0.05, 0.0, abs(s - 0.4)) * 0.6); c = pow(c, vec3(1.3)); e = c * 0.14; r = 0.08;
+#elif KIND == 38
+  float th = pow(max(dot(n, v), 0.0), 0.7); vec3 q = hue(0.98 + floor(mod(p.y * 2.2 + 0.1, 3.0)) * 0.0); vec3 g = mix(vec3(0.95, 0.06, 0.12), vec3(1.0, 0.55, 0.05), smoothstep(0.35, 0.55, p.y)); c = g * (0.45 + 0.35 * (1.0 - th)); vec3 o = vor(p * 11.0 - v * 1.3); float bb = smoothstep(0.03, 0.0, abs(o.x - 0.13)) * step(0.75, o.z); e = g * (0.28 + 0.65 * pow(1.0 - th, 1.6)) + bb * 0.3; b = normalize(n + (n3(p * 7.0) - 0.5) * 0.25); r = 0.13;
+#elif KIND == 39
+  float s = 0.0; vec3 q = p; for (int i = 0; i < 4; i++) { vec3 o = vor(q * 3.4 + 5.0 + float(i) * 1.3); s += smoothstep(0.045, 0.0, o.y - o.x) * (1.0 - float(i) * 0.22); q -= v * 0.16; } float dp = pow(max(dot(n, v), 0.0), 1.5); vec3 o2 = vor(p * 16.0 - v * 1.8); c = mix(vec3(0.75, 0.92, 0.98), vec3(0.02, 0.3, 0.5), dp * 0.9); c = mix(c, vec3(0.93, 0.98, 1.0), clamp(s * 0.55, 0.0, 1.0)); e = c * 0.25 + vec3(0.3, 0.8, 1.0) * f * 0.35 + smoothstep(0.1, 0.03, o2.x) * step(0.7, o2.z) * 0.35; r = 0.07;
+#elif KIND == 40
+  float k = 0.0; vec3 g = vec3(0.0); for (int i = 0; i < 3; i++) { float z = 4.0 + float(i) * 5.5; vec3 o = vor(p * z + float(i) * 4.0); float R = 0.2 + o.z * 0.2, rim = smoothstep(0.07, 0.0, abs(o.x - R)), fl = smoothstep(R, R - 0.1, o.x); k += (rim * 0.35 - fl * 0.28) / (1.0 + float(i) * 0.5); } float mr = smoothstep(0.45, 0.6, fb(p * 1.9)); c = vec3(0.66, 0.65, 0.63) * (0.75 + k) * mix(1.0, 0.55, mr); b = normalize(n + k * 0.8 * vec3(0.4, 0.7, 0.3)); e = vec3(0.2, 0.35, 0.7) * f * 0.28 + c * 0.05; r = 1.0;
+#elif KIND == 41
+  vec3 o = vor(p * 13.0 + vec3(0.0, t * 0.07, 0.0) + fb(p * 4.0 + t * 0.05) * 2.2); float s = fb(p * 2.4 + vec3(t * 0.04)), g = 1.0 - o.x; vec3 q = mix(vec3(0.95, 0.2, 0.01), vec3(1.0, 0.78, 0.22), g * g); q = mix(q, vec3(0.22, 0.03, 0.0), smoothstep(0.66, 0.78, s)); float fl = smoothstep(0.55, 1.0, n3(vec3(atan(p.x, p.y - 0.5) * 6.0, t * 0.35, 2.0))); c = q * 0.25; e = q * (0.85 + 0.15 * sin(t * 0.5)) + vec3(1.0, 0.5, 0.1) * f * (0.5 + fl * 1.1); r = 1.0;
+#elif KIND == 42
+  float y = p.y * 7.0 + 0.5 * fb(vec3(atan(p.x, p.z) * 2.2 + t * 0.06, p.y * 7.0, 1.0)) * 2.0, l = atan(p.x, p.z + 0.001); float s = fb(vec3(l * 2.6 + t * 0.12 * (mod(floor(y), 2.0) * 2.0 - 1.0), y * 2.4, 3.0)); c = mix(vec3(0.9, 0.76, 0.58), vec3(0.68, 0.36, 0.18), smoothstep(-0.3, 0.5, sin(y * 2.3) + (s - 0.5) * 1.6)); c = mix(c, vec3(0.97, 0.93, 0.86), smoothstep(0.55, 0.8, s) * 0.7); vec2 e2 = (vec2(l - 0.55, p.y - 0.24)) * vec2(0.5, 1.0); float rs = length(e2 * vec2(1.0, 1.5)); c = mix(c, mix(vec3(0.8, 0.22, 0.1), vec3(0.98, 0.7, 0.5), 0.5 + 0.5 * sin(rs * 95.0 + atan(e2.y, e2.x) * 2.0 - t * 0.5)), smoothstep(0.13, 0.1, rs)); e = c * 0.14 + vec3(0.9, 0.6, 0.35) * f * 0.25; r = 0.75;
+#elif KIND == 43
+  float fl = 0.88 + 0.12 * sin(t * 1.1) * sin(t * 0.7 + 1.0); vec3 L = vec3(0.0, 0.5, 0.0); float k = exp(-length(p - v * 0.12 - L) * 2.9); float dr = smoothstep(0.52, 0.62, n3(vec3(atan(p.x, p.z) * 4.5, p.y * 0.9 - t * 0.008, 1.0)) + (p.y - 0.6) * 0.2); c = mix(vec3(0.95, 0.84, 0.62), vec3(1.0, 0.93, 0.78), dr); b = normalize(n + (dr - 0.5) * 0.45); e = vec3(1.3, 0.55, 0.13) * k * 1.55 * fl + vec3(0.9, 0.4, 0.1) * 0.08; r = 0.32;
+#elif KIND == 44
+  float s = clamp(dot(n, normalize(vec3(-0.35, 0.75, 0.55))) * 0.55 + 0.45 + 0.1 * sin(p.y * 6.0 - t * 0.5), 0.0, 1.0); vec2 u = tri(p, n) * vec2(30.0, 20.0), a = fract(u) - 0.5; vec2 g = floor(u); float lv = floor(s * 6.0), k = 0.0, dt = smoothstep(0.13, 0.08, length(a + vec2(0.0, 0.25))), ds = smoothstep(0.09, 0.05, abs(a.y)) * step(abs(a.x), 0.3), vb = smoothstep(0.1, 0.05, abs(a.x)) * step(abs(a.y), 0.33), x1 = smoothstep(0.1, 0.05, abs(a.x - a.y)) * step(abs(a.y), 0.32), x2 = smoothstep(0.1, 0.05, abs(a.x + a.y)) * step(abs(a.y), 0.32); k = lv < 1.0 ? 0.0 : lv < 2.0 ? dt : lv < 3.0 ? ds : lv < 4.0 ? max(ds, vb) : lv < 5.0 ? max(x1, x2) : max(max(x1, x2), max(ds, vb)); c = vec3(0.01, 0.015, 0.012); e = vec3(0.35, 1.0, 0.5) * k * (0.35 + 0.6 * s); r = 0.3;
+#elif KIND == 45
+  float s = dot(n, normalize(vec3(-0.4, 0.75, 0.5))); vec2 u = rt(tri(p, n), 0.5) * 24.0, a = fract(u) - 0.5; float d = smoothstep(0.03, -0.03, length(a) - clamp(0.52 - s * 0.55, 0.0, 0.6)); c = mix(vec3(1.0, 0.83, 0.12), vec3(0.93, 0.18, 0.16), d); c = mix(c, vec3(0.16, 0.42, 0.9), step(p.y, 0.4) * (1.0 - d * 0.0) * step(0.5, fract(p.y * 0.0 + 0.6))); c = p.y < 0.4 ? mix(vec3(0.35, 0.7, 1.0), vec3(0.1, 0.25, 0.75), d) : c; c *= 1.0 - smoothstep(0.66, 0.74, f); e = c * 0.45; r = 1.0;
+#elif KIND == 46
+  vec3 q = p * 5.5; float k = 0.0; for (int i = 0; i < 3; i++) { q += sin(q.yzx * 1.3 + t * vec3(0.5, 0.6, 0.45)) * 0.5; k += 1.0 / (0.2 + abs(sin(q.x + q.y * 0.6) + sin(q.z + q.y * 0.5))); } k = pow(k * 0.11, 2.2); vec2 u = tri(p - v * 0.14 + n * 0.02 * sin(t + p.y * 9.0), n) * 9.0, a = abs(fract(u) - 0.5); float gt = max(smoothstep(0.44, 0.48, a.x), smoothstep(0.44, 0.48, a.y)); c = mix(vec3(0.1, 0.62, 0.8), vec3(0.75, 0.93, 0.97), gt * 0.8) * (0.85 + 0.15 * h2(floor(u))); e = c * 0.25 + vec3(0.75, 1.0, 0.95) * min(k, 1.2) * 0.6 + vec3(0.4, 0.9, 1.0) * f * 0.3; r = 0.05; b = normalize(n + 0.14 * vec3(sin(q.x), sin(q.y), sin(q.z)));
+#elif KIND == 47
+  vec2 u = tri(p, n) - vec2(0.0, 0.5), q = rt(u, 0.06 * sin(t * 0.25)) * (1.0 + 0.03 * sin(t * 0.2)) + v.xy * 0.02; float a = step(0.5, fract(length(u) * 34.0)), d = step(0.5, fract(length(q + vec2(0.02 * sin(t * 0.3), 0.015)) * 34.0)); float k = abs(a - d); c = mix(vec3(0.96, 0.95, 0.92), vec3(0.03, 0.03, 0.05), k); c = mix(c, c * vec3(1.0, 0.35, 0.3) + vec3(0.12, 0.0, 0.0), smoothstep(0.3, 0.75, f)); e = c * 0.16; r = 0.6;
+#elif KIND == 48
+  /* wheels behind wheels */
+  c = vec3(0.03, 0.022, 0.016); e = vec3(0.12, 0.05, 0.015) * 0.4; float done = 0.0; for (int i = 0; i < 4; i++) { vec3 q = p - v * (0.03 + float(i) * 0.09); vec2 u = (abs(n.z) > 0.55 ? q.xy : abs(n.x) > abs(n.y) ? q.zy : q.xz) * (5.2 - float(i) * 0.7) + float(i) * vec2(0.37, 0.61), g = floor(u), a = fract(u) - 0.5; float di = mod(g.x + g.y, 2.0) * 2.0 - 1.0, an = atan(a.y, a.x) + di * (t * 0.45 + float(i)), l = length(a); float R = 0.42 + 0.045 * smoothstep(-0.25, 0.25, sin(an * 12.0)); float w = smoothstep(0.012, -0.012, l - R) * (1.0 - smoothstep(0.012, -0.012, abs(l - 0.24) - 0.09) * step(0.12, abs(fract(an / 6.28318 * 5.0) - 0.5))) * (1.0 - smoothstep(0.07, 0.055, l)); w *= 1.0 - done; float sh = 0.7 + 0.3 * sin(an * 2.0 + l * 40.0); vec3 mt = mix(vec3(0.95, 0.68, 0.25), vec3(0.72, 0.42, 0.24), step(0.5, h2(g + float(i) * 9.0))) * sh * (1.0 - float(i) * 0.2); c = mix(c, mt, w); done = max(done, w); } m = done * 0.85; r = mix(0.5, 0.26, done); e += c * done * 0.28 + vec3(1.0, 0.85, 0.6) * pow(f, 2.0) * 0.18;
+#elif KIND == 49
+  vec3 q = p * 6.5 + 0.22 * sin(t * 0.4 + p.yzx * 7.0), o = vor(q); float mb = smoothstep(0.05, 0.15, o.y - o.x), nu = smoothstep(0.17, 0.11, o.x), gr = n3(p * 60.0); vec3 k = mix(vec3(0.55, 0.9, 0.5), vec3(0.95, 0.6, 0.8), step(0.6, o.z)); c = mix(vec3(0.95, 0.98, 0.85) * 0.9, k * (0.55 + 0.25 * gr), mb); c = mix(c, vec3(0.35, 0.1, 0.5), nu * 0.9); e = c * 0.22 + k * f * 0.35 * mb; r = 0.1;
+#else
+  /* two mirrors facing each other, and a lot of little lights */
+  vec3 w = abs(n); vec2 a = (w.z > w.x && w.z > w.y ? vec2(p.x, p.y - (p.y < 0.44 ? 0.27 : 0.63)) : w.x > w.y ? vec2(p.z, p.y - (p.y < 0.44 ? 0.27 : 0.63)) : p.xz), d = (w.z > w.x && w.z > w.y ? -v.xy / max(abs(v.z), 0.25) : w.x > w.y ? -v.zy / max(abs(v.x), 0.25) : -v.xz / max(abs(v.y), 0.25)); vec3 s = vec3(0.0); for (int i = 0; i < 8; i++) { float z = float(i) * 0.11; vec2 q = a + d * z; float l = length(q) * (1.0 + z * 0.9), an = atan(q.y, q.x) / 6.28318 * 22.0; float k = smoothstep(0.028, 0.008, length(vec2((fract(an) - 0.5) * 6.28318 * l / 22.0, l - 0.2))); s += k * hue(floor(an) / 22.0 + t * 0.05 + float(i) * 0.06) * pow(0.78, float(i)); } c = vec3(0.01, 0.012, 0.018); e = s * 1.25 + vec3(0.3, 0.35, 0.5) * f * 0.35; r = 0.04; m = 0.4;
+#endif
+}`;
+function plushMat56(t2) {
+  const Q = PL56[t2], f0 = Q.s;
+  /* the face is the one that shape always has; one picture each, shared */
+  const key2 = "face:" + f0;
+  const tex = ARC.mat[key2] || (ARC.mat[key2] = plushFace56(f0)), m = new THREE76.MeshStandardMaterial({ map: tex, vertexColors: true, alphaTest: 0.5, roughness: 0.6, metalness: 0, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.22 }), K = Q.n;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT56 = PLT56;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vO56; varying vec3 vN56; varying vec3 vV56; varying vec2 vU56; varying mat3 vM56; varying float vS56; uniform float uT56;").replace("#include <begin_vertex>", `vec3 transformed = vec3(position); vS56 = 0.0;
+  ${K === 8 ? "if (uv.y > 0.5 && uv.y < 0.985) { vec3 q = position * 15.0; float s = pow(max(0.0, sin(q.x + uT56 * 0.5) * sin(q.y - uT56 * 0.4) * sin(q.z + 1.0)), 1.5); vS56 = s; transformed += normal * s * (0.1 + 0.04 * sin(uT56 * 0.7)); }" : K === 9 ? "transformed += normal * 0.014 * sin(position.y * 11.0 + uT56 * 1.4 + position.x * 6.0) * step(0.5, uv.y) * step(uv.y, 0.985);" : K === 14 ? "{ float l = floor(position.y * 9.0), g = step(0.88, fract(sin(l * 12.9 + floor(uT56 * 0.7) * 7.3) * 43758.5)); transformed.x += g * 0.05; }" : ""}
+  { mat4 M = modelMatrix;
+  #ifdef USE_INSTANCING
+  M = modelMatrix * instanceMatrix;
+  #endif
+  vec3 cw = -(transpose(mat3(viewMatrix)) * viewMatrix[3].xyz), wp = (M * vec4(transformed, 1.0)).xyz; vO56 = position; vN56 = normal; vU56 = uv; vV56 = transpose(mat3(M)) * (cw - wp); vM56 = mat3(viewMatrix) * mat3(M); }`);
+    sh.fragmentShader = `#define KIND ${K}\n` + sh.fragmentShader.replace("#include <common>", "#include <common>\n" + PL_GL56).replace("#include <color_fragment>", `#include <color_fragment>
+  float bd56 = step(0.5, vU56.y) * step(vU56.y, 0.985), rr56 = 0.85, mm56 = 0.0; vec3 ee56 = vec3(0.0), nn56 = normalize(vN56), bb56;
+  { vec3 v = normalize(vV56); if (dot(nn56, v) < 0.0) nn56 = -nn56; float f = pow(1.0 - max(dot(nn56, v), 0.0), 2.2); vec3 c = diffuseColor.rgb; bb56 = nn56; if (bd56 > 0.5) { k56(vO56, nn56, v, uT56, f, c, ee56, rr56, mm56, bb56); diffuseColor.rgb = c; } }`).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = rr56;").replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n  metalnessFactor = mm56;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  normal = normalize(normal + normalize(vM56 * bb56) - normalize(vM56 * nn56));").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance = bd56 > 0.5 ? max(ee56, vec3(0.0)) : totalEmissiveRadiance;");
+  };
+  m.customProgramCacheKey = () => "pl56-" + K;
+  return ARC.mat[t2] = m;
+}
+/* ---------- your gadgets: everything you've bought that isn't food or clothes, to pick up and turn over. Each has something on it that you only see from the right side ---------- */
+var GAD_SEC56 = `jw_chain|B|Stamped on the clasp: 18K-ISH.;jw_ring|U|Engraved inside the band: "MINE. - S."|;jw_studs|B|The left one is very slightly better than the right one.;jw_pearls|B|One of them is a mint.;jw_diver|B|Case back: WATER RESISTANT TO 300 M. WEARER: 2 M.;jw_dress|B|Engraved on the back: "To Gerald, for 40 years of being on time."|;jw_iced|B|The back has more diamonds than the front. Nobody will ever know.;jw_batt|U|Best before: last Tuesday.;hg_bear|B|A label on his back: "I've had my shots."|;hg_ball|U|Written on the weight: PLEASE DO NOT LET GO.;hg_flow|U|The card says "Get well soon, or don't, I'm not your boss."|;s32_bouquet|U|The price sticker is still on. It says REDUCED.;bl_ball|B|Somebody's written MUM'S CAR WINDOW: 1, US: 0.;bl_yoga|U|Still has the receipt from four years ago.;bl_rod|U|Scratched into the handle: "the big one got away here -> Lake Champlain"|;cas_dice|U|Every side on the bottom is a six. Interesting.;cas_deck|B|There are five aces. That's why it was retired.;cas_chip|B|The back says NO CASH VALUE. Same as the front, really.;jb_mossy|B|The washing label says: SURFACE WASH. SLOWLY.;jb_capy|T|The orange has a tiny face.;jb_toucan|U|Inside the glove: PROPERTY OF THE PREVIOUS HAND.;jb_hat|U|Inside the hat is a map. It's of the car park.;jb_cup|U|Contains one (1) storm. Do not microwave.;jb_stick|U|It was full of rice the whole time.;jb_magnet|B|Made in a place with no jungle.;bw_shoes|U|The size on the heel has been worn off by 4,000 strangers.;bw_ball|B|The initials are very nearly yours.;bw_pin|U|Signed: "Doug (not that Doug)."|;gz_ctrl|B|Player two's name has been scratched out.;gz_handheld|B|Battery sticker: 9 HOURS*  *switched off;gz_headset|L|Inside the ear cup: L. On the other one: also L.;gz_gold|B|Renews automatically until the sun burns out.;gz_guide|B|The last page just says "good luck".;lm_postcard|B|"Having a lovely time. Send money. x"|;lm_magnet|B|It's holding up a shopping list: milk, eggs, a bigger fridge.;lm_globe|U|Turn the key and it plays a tune you nearly know.;lm_mini|U|Scale 1:900. Some assembly was required. It was refused.;bj_tee|B|FACTORY STAFF. Nobody checks.;vt_syrup|B|Nutrition: yes.;vt_bear|U|Birth certificate: born 3:02 AM, 11 oz, father unknown.;vt_bigbear|B|The seat belt only just goes round him.;gb_tablet|B|Engraved: "If found, please charge."|;gb_watch|B|Today: 11 steps. Ten were to the fridge.;gb_buds|U|The left one is always in the other coat.;gb_charger|B|Rated 65 W, or about one enthusiastic hamster.;gb_laptop|U|Warranty void if gamed upon.;gb_ultra|U|So thin there was no room for the serial number.;gb_keyb|U|Crumbs: 2019 to present.;gb_mouse|U|The DPI switch is stuck on YES.;gb_monitor|B|All the ports are on the back, where your arm doesn't go.;gb_tv85|B|Sticker: TEAM LIFT. MINIMUM 2 FRIENDS.;gb_tv55|B|Somebody's drawn a moustache on the energy label.;gb_soundbar|B|Volume goes up to 11. The neighbours go up to 9.;gb_stick|B|Forgotten your password? Everyone has.;gb_console|B|MADE FOR FUN. NOT A TOASTER.;gb_vr|B|Lens cloth: used as a hanky.;gb_gto|B|Rated M for Mischief. Contains scenes of parallel parking.;gb_headph|R|Inside the band: "Shh."|;gb_speaker|U|It's waterproof because it lives in the bath.;gb_turntable|U|The feet are four wine corks.;gb_karaoke|U|Pitch correction: ON. Always. You're welcome.;gb_gift|B|Balance: a surprise.;gb_cable|B|Gold plated. The gold cost $0.02.;gb_warranty|B|In very small print: no.;cin_poster|B|On the back: a drawing of a better film.;mh_lamp|U|BULB NOT INCLUDED. PATIENCE NOT INCLUDED.;mh_plant|U|It's plastic. You've been watering it for a year.;mh_mug|U|World's Okayest Boss.;mh_candle|U|Smells like: Tuesday.`.split(";").reduce((o, l) => { const [id, d, t] = l.split("|"); return o[id.trim()] = [d, t], o; }, {});
+var GAD_LIST56 = null;
+function gadList56() {
+  if (GAD_LIST56) return GAD_LIST56;
+  const M = new Map();
+  for (const k in AIR_MENU) for (const it of AIR_MENU[k] || []) it && it.gadget && !M.has(it.id) && M.set(it.id, it);
+  return GAD_LIST56 = [...M.values()];
+}
+/* a picture on a card: [width, height, what to draw] */
+function gadPic56(k) {
+  const W = (x, t, X, Y, s, c, f = "800", fam = "Arial, sans-serif", al = "center", mw) => { x.fillStyle = c, x.textAlign = al, x.textBaseline = "middle", x.font = `${f} ${s}px ${fam}`; x.fillText(t, X, Y, mw); }, G = (x, w, h, a, b, d = 1) => { const g = x.createLinearGradient(0, 0, d ? 0 : w, h); g.addColorStop(0, a), g.addColorStop(1, b), x.fillStyle = g, x.fillRect(0, 0, w, h); };
+  const hills = (x, w, h, c) => c.forEach((q, i) => { x.fillStyle = q, x.beginPath(), x.moveTo(0, h); for (let u = 0; u <= w; u += 8) x.lineTo(u, h * (0.5 + i * 0.14) + Math.sin(u / w * 6 + i * 2.1) * h * 0.07 + Math.sin(u / w * 15 + i) * h * 0.02); x.lineTo(w, h), x.fill(); });
+  return { ace: [200, 280, (x, w, h) => { x.fillStyle = "#fbfaf4", x.fillRect(0, 0, w, h), W(x, "A", 24, 32, 40, "#b3202c", "700", "Georgia, serif"), W(x, "♥", 24, 68, 30, "#b3202c"), W(x, "♥", w / 2, h / 2, 120, "#b3202c"), x.fillStyle = "#222", x.beginPath(), x.arc(w / 2, 20, 9, 0, 7), x.fill(); }], back: [200, 280, (x, w, h) => { x.fillStyle = "#fbfaf4", x.fillRect(0, 0, w, h), x.fillStyle = "#1f4f8a", x.fillRect(12, 12, w - 24, h - 24), x.strokeStyle = "#a8c8f0", x.lineWidth = 2; for (let i = -14; i < 20; i++) x.beginPath(), x.moveTo(i * 20, 12), x.lineTo(i * 20 + 260, 272), x.moveTo(i * 20 + 260, 12), x.lineTo(i * 20, 272), x.stroke(); x.fillStyle = "#fbfaf4", x.fillRect(0, 0, w, 12), x.fillRect(0, h - 12, w, 12), x.fillRect(0, 0, 12, h), x.fillRect(w - 12, 0, 12, h); }],
+    post: [360, 240, (x, w, h) => { G(x, w, h, "#ff9a5a", "#ffe3a8"), x.fillStyle = "#fff3c0", x.beginPath(), x.arc(w * 0.7, h * 0.34, 30, 0, 7), x.fill(), hills(x, w, h, ["#7a5a8a", "#4a4a7a", "#2a3a5a"]), W(x, "WISH YOU WERE HERE", w / 2, 36, 27, "#fff", "900 italic", "Georgia, serif"); }], postb: [360, 240, (x, w, h) => { x.fillStyle = "#f6f0e0", x.fillRect(0, 0, w, h), x.strokeStyle = "#9a8f7a", x.lineWidth = 2, x.strokeRect(w - 70, 14, 54, 64), x.fillStyle = "#c8503a", x.fillRect(w - 64, 20, 42, 52), x.beginPath(), x.moveTo(w / 2, 20), x.lineTo(w / 2, h - 20), x.stroke(); for (let i = 0; i < 4; i++) x.beginPath(), x.moveTo(w / 2 + 16, 110 + i * 28), x.lineTo(w - 18, 110 + i * 28), x.stroke(); W(x, "Having a lovely time.", 88, 70, 15, "#2a3a6a", "600 italic", "Georgia, serif"), W(x, "Send money. x", 88, 100, 15, "#2a3a6a", "600 italic", "Georgia, serif"); }],
+    poster: [300, 430, (x, w, h) => { G(x, w, h, "#12082a", "#c8324a"), x.fillStyle = "#ffcf5a", x.beginPath(), x.arc(w / 2, h * 0.42, 86, 0, 7), x.fill(), x.fillStyle = "#170a1e", x.fillRect(0, h * 0.62, w, h * 0.06), x.fillRect(w * 0.1, h * 0.55, w * 0.06, h * 0.4), x.fillRect(w * 0.84, h * 0.55, w * 0.06, h * 0.4), x.beginPath(), x.moveTo(w * 0.3, h * 0.62), x.lineTo(w * 0.36, h * 0.56), x.lineTo(w * 0.6, h * 0.56), x.lineTo(w * 0.7, h * 0.62), x.fill(), W(x, "THE LAST", w / 2, 44, 34, "#fff", "900"), W(x, "OVERPASS", w / 2, 84, 44, "#ffcf5a", "900"), W(x, "HE SAID HE'D MERGE. HE LIED.", w / 2, h - 60, 15, "#fff", "700"), W(x, "COMING SOON", w / 2, h - 30, 20, "#ffcf5a", "900"); }],
+    guide: [300, 400, (x, w, h) => { G(x, w, h, "#0f1a2a", "#1f5a3a"), W(x, "HELLBREACH", w / 2, 60, 40, "#ff7a2a", "900", "Impact, Arial"), W(x, "OFFICIAL-ISH STRATEGY GUIDE", w / 2, 96, 15, "#fff", "700"), x.fillStyle = "#08120c", x.beginPath(), x.ellipse(w / 2, 250, 96, 110, 0, 0, 7), x.fill(), x.fillStyle = "#ffb02a", x.beginPath(), x.ellipse(w / 2 - 34, 230, 14, 20, 0.3, 0, 7), x.ellipse(w / 2 + 34, 230, 14, 20, -0.3, 0, 7), x.fill(), x.fillStyle = "#ffd23f", x.fillRect(0, h - 44, w, 44), W(x, "EVERY CAVE!", w / 2, h - 21, 24, "#17181b", "900"); }],
+    game: [280, 360, (x, w, h) => { G(x, w, h, "#ff7ab8", "#3a2a8a"), x.fillStyle = "#1f6fd6", x.fillRect(0, 0, w, 36), W(x, "PLAYBOX 6", w / 2, 19, 20, "#fff", "900"), W(x, "GRAND THEFT", w / 2, 92, 34, "#fff", "900", "Impact, Arial"), W(x, "OVERPASS", w / 2, 134, 46, "#ffe14a", "900", "Impact, Arial"), x.fillStyle = "#17181b", x.beginPath(), x.moveTo(30, 290), x.lineTo(60, 250), x.lineTo(110, 226), x.lineTo(180, 226), x.lineTo(216, 252), x.lineTo(252, 262), x.lineTo(254, 290), x.fill(), x.fillStyle = "#4a5468", x.beginPath(), x.arc(86, 290, 20, 0, 7), x.arc(208, 290, 20, 0, 7), x.fill(); }],
+    desk: [480, 290, (x, w, h) => { G(x, w, h, "#1a2f6a", "#d9577a"), hills(x, w, h, ["#7a3a7a", "#4a2a6a", "#22184a"]), x.fillStyle = "rgba(10,12,24,.55)", x.fillRect(0, h - 26, w, 26); for (let i = 0; i < 7; i++) x.fillStyle = ["#5ee0ff", "#ffc531", "#ff5f9a", "#8bd450", "#c9b4ff", "#ff8a3a", "#ffffff"][i], x.fillRect(w / 2 - 92 + i * 27, h - 21, 16, 16); }], rgb: [480, 290, (x, w, h) => { G(x, w, h, "#0a0c14", "#1c0a2a"), W(x, "OVERPASS", w / 2, h * 0.42, 62, "#39ff9a", "900 italic", "Arial Black, Arial"), W(x, "PRESS ANY KEY. NOT THAT ONE", w / 2, h * 0.64, 18, "#ff5fd0", "700"); }], tv: [480, 272, (x, w, h) => { G(x, w, h, "#06304a", "#0a6a5a"), x.fillStyle = "#1a9a8a"; for (let i = 0; i < 16; i++) x.beginPath(), x.ellipse(i * 73 % w, 60 + i * 47 % 170, 40, 6, 0, 0, 7), x.fill(); x.fillStyle = "#ffb02a", x.beginPath(), x.ellipse(w * 0.52, h * 0.5, 62, 34, 0, 0, 7), x.fill(), x.beginPath(), x.moveTo(w * 0.4, h * 0.5), x.lineTo(w * 0.31, h * 0.34), x.lineTo(w * 0.31, h * 0.66), x.fill(), x.fillStyle = "#17181b", x.beginPath(), x.arc(w * 0.6, h * 0.46, 6, 0, 7), x.fill(); }],
+    handh: [400, 230, (x, w, h) => { G(x, w, h, "#5ec8f0", "#bdf0ff"), x.fillStyle = "#4fa03a", x.fillRect(0, h - 50, w, 50), x.fillStyle = "#8a5a2a", x.fillRect(0, h - 32, w, 32), x.fillStyle = "#e8b03a"; for (let i = 0; i < 4; i++) x.fillRect(120 + i * 40, 90, 34, 34); x.fillStyle = "#d9303a", x.fillRect(60, h - 90, 26, 40), x.fillStyle = "#fff", W(x, "x 12", 340, 26, 24, "#fff", "900"); }], watch: [240, 280, (x, w, h) => { x.fillStyle = "#050608", x.fillRect(0, 0, w, h), W(x, "3:02", w / 2, 90, 74, "#fff", "700"); [["#ff3b5a", 62], ["#8bf03a", 46], ["#3ad8ff", 30]].forEach(([c, r]) => { x.strokeStyle = c, x.lineWidth = 13, x.lineCap = "round", x.beginPath(), x.arc(w / 2, 200, r, -1.57, r / 15), x.stroke(); }); }],
+    gift: [320, 200, (x, w, h) => { G(x, w, h, "#1f6fd6", "#12306a"), x.fillStyle = "#ffd23f", x.beginPath(), x.moveTo(w - 110, 0), x.lineTo(w, 0), x.lineTo(w, 110), x.fill(), W(x, "GOODBUY", 24, 60, 42, "#fff", "900", "Arial, sans-serif", "left"), W(x, "GIFT CARD", 24, 100, 22, "#cfe0ff", "700", "Arial, sans-serif", "left"), W(x, "$250", 24, 162, 40, "#ffd23f", "900", "Arial, sans-serif", "left"); }], gold: [320, 200, (x, w, h) => { G(x, w, h, "#f7dc7a", "#b8862a", 0), W(x, "HBOX GOLD", w / 2, 80, 42, "#3a2a08", "900"), W(x, "12 MONTHS", w / 2, 128, 26, "#5a420f", "800"); }], plan: [300, 390, (x, w, h) => { x.fillStyle = "#f7f6f0", x.fillRect(0, 0, w, h), x.fillStyle = "#1f6fd6", x.fillRect(0, 0, w, 70), W(x, "PROTECTION PLAN", w / 2, 36, 26, "#fff", "900"); for (let i = 0; i < 19; i++) x.fillStyle = "#8d939c", x.fillRect(26, 96 + i * 12, w - 52 - (i * 37 % 60), 3); W(x, "X  ______________", 110, h - 34, 20, "#22315a", "700 italic", "Georgia, serif"); }],
+    cardb: [320, 200, (x, w, h) => { x.fillStyle = "#e9ecf0", x.fillRect(0, 0, w, h), x.fillStyle = "#17181b", x.fillRect(0, 24, w, 38), x.fillStyle = "#b8bec8", x.fillRect(22, 90, 190, 26); for (let i = 0; i < 4; i++) x.fillStyle = "#9aa0aa", x.fillRect(22, 136 + i * 12, 250 - i * 30, 3); }], chip: [256, 256, (x, w, h) => { x.fillStyle = "#0f7a4f", x.fillRect(0, 0, w, h), x.strokeStyle = "#fff", x.lineWidth = 5, x.beginPath(), x.arc(128, 128, 84, 0, 7), x.stroke(), W(x, "EMERALD", 128, 108, 30, "#fff", "900"), W(x, "HEIGHTS", 128, 146, 30, "#ffe08a", "900"); }], face: [256, 256, (x, w, h) => { x.fillStyle = "#101216", x.fillRect(0, 0, w, h), x.translate(128, 128), x.fillStyle = "#f4f4ee"; for (let i = 0; i < 60; i++) x.save(), x.rotate(i * 0.10472), i % 5 ? x.fillRect(-1, -116, 2, 8) : x.fillRect(-4, -116, 8, 22), x.restore(); x.save(), x.rotate(-1.05), x.fillRect(-5, -60, 10, 66), x.restore(), x.save(), x.rotate(0.95), x.fillRect(-3.5, -90, 7, 96), x.restore(), x.save(), x.rotate(2.6), x.fillStyle = "#ff8a2a", x.fillRect(-1.5, -98, 3, 120), x.restore(), x.beginPath(), x.arc(0, 0, 7, 0, 7), x.fill(); }], face2: [256, 256, (x, w, h) => { x.fillStyle = "#f6f1e4", x.fillRect(0, 0, w, h), x.translate(128, 128), W(x, "XII", 0, -94, 24, "#3a2a1a", "600", "Georgia, serif"), W(x, "VI", 0, 96, 24, "#3a2a1a", "600", "Georgia, serif"), W(x, "IX", -94, 0, 24, "#3a2a1a", "600", "Georgia, serif"), W(x, "III", 94, 0, 24, "#3a2a1a", "600", "Georgia, serif"), x.fillStyle = "#3a2a1a", x.save(), x.rotate(-1), x.fillRect(-3, -56, 6, 60), x.restore(), x.save(), x.rotate(0.9), x.fillRect(-2, -84, 4, 88), x.restore(); }],
+    magnet: [280, 200, (x, w, h) => { G(x, w, h, "#4fc0e8", "#d8f4ff"), hills(x, w, h, ["#6fae6a", "#3a7a4a", "#1f5a34"]), W(x, "GREETINGS!", w / 2, 40, 34, "#fff", "900 italic", "Georgia, serif"); }], jungle: [280, 200, (x, w, h) => { G(x, w, h, "#1f6a3a", "#0a2f1c"), x.fillStyle = "#3fa84a"; for (let i = 0; i < 12; i++) x.save(), x.translate(i * 61 % w, i % 2 ? 0 : h), x.rotate(i), x.beginPath(), x.ellipse(0, 0, 60, 14, 0, 0, 7), x.fill(), x.restore(); W(x, "JUNGLE", w / 2, 82, 48, "#ffe14a", "900"), W(x, "BISTRO", w / 2, 128, 36, "#fff", "900"); }], syrup: [220, 160, (x, w, h) => { x.fillStyle = "#f4e6c4", x.fillRect(0, 0, w, h), W(x, "VERMONT", w / 2, 34, 28, "#7a2a14", "900", "Georgia, serif"), W(x, "PURE MAPLE SYRUP", w / 2, 66, 18, "#3a2a1a", "700", "Georgia, serif"), W(x, "🍁", w / 2, 112, 52, "#c8401f"); }], mug: [512, 200, (x, w, h) => { x.fillStyle = "#2f6f8a", x.fillRect(0, 0, w, h), W(x, "NICE", 128, 84, 58, "#fff", "900"), W(x, "MUG", 128, 136, 58, "#ffd9a0", "900"), W(x, "NICE", 384, 84, 58, "#fff", "900"), W(x, "MUG", 384, 136, 58, "#ffd9a0", "900"); }], candle: [512, 160, (x, w, h) => { x.fillStyle = "#f4efe6", x.fillRect(0, 0, w, h); for (const X of [128, 384]) W(x, "CANDLE SHOP", X, 60, 30, "#5a4a3a", "600", "Georgia, serif"), W(x, "scented candle", X, 98, 20, "#9a8a74", "500 italic", "Georgia, serif"); }], tee: [256, 256, (x, w, h) => { const C = ["#ff4f6d", "#ff9d2e", "#ffe14d", "#4fd18a", "#3f9dff", "#a05cff"]; x.fillStyle = "#ffd23f", x.fillRect(0, 0, w, h); for (let k = 200; k > 3; k -= 3) for (let q = 0; q < 6; q++) x.fillStyle = C[q], x.globalAlpha = 0.7, x.beginPath(), x.moveTo(128, 128), x.arc(128, 128, k, q * 1.047 + k * 0.03, q * 1.047 + k * 0.03 + 1.1), x.fill(); x.globalAlpha = 1; }], keys: [512, 180, (x, w, h) => { x.fillStyle = "#0c0d11", x.fillRect(0, 0, w, h); ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].forEach((r, j) => [...r].forEach((c, i) => W(x, c, 30 + j * 18 + i * 48, 32 + j * 56, 30, "#e8ecf4", "700"))); }], label: [200, 100, (x, w, h) => { x.fillStyle = "#e9ebee", x.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) x.fillStyle = "#3a3f48", x.fillRect(12, 14 + i * 13, 90 + i * 31 % 70, 4); for (let i = 0; i < 26; i++) x.fillRect(12 + i * 5, 80, 1 + i % 3, 14); }] }[k];
+}
+var GMAT56 = {};
+function gmat56(k) {
+  if (GMAT56[k]) return GMAT56[k];
+  const o = { vertexColors: true, side: THREE76.DoubleSide };
+  if (k.startsWith("pic:") || k.startsWith("lit:")) {
+    const q = gadPic56(k.slice(4)), tx = tiTex55(q[0], q[1], q[2], false);
+    return GMAT56[k] = k.startsWith("lit:") ? new THREE76.MeshBasicMaterial({ ...o, map: tx }) : new THREE76.MeshStandardMaterial({ ...o, map: tx, roughness: 0.55 });
+  }
+  const M = { gold: [0.2, 1], steel: [0.26, 0.95], dark: [0.35, 0.8], plastic: [0.42, 0.05], gloss: [0.12, 0.1], rubber: [0.85, 0], fab: [0.95, 0], wood: [0.5, 0], china: [0.16, 0.02], leather: [0.55, 0], glass: [0.04, 0.1], gem: [0.02, 0.15], paper: [0.8, 0] }[k] || [0.6, 0];
+  if (k === "glow" || k === "bulb") return GMAT56[k] = new THREE76.MeshBasicMaterial(o);
+  const m = GMAT56[k] = new THREE76.MeshStandardMaterial({ ...o, roughness: M[0], metalness: M[1] });
+  if (k === "wood") m.map = tiMat55("wood").map;
+  if (k === "glass") m.transparent = true, m.opacity = 0.26, m.depthWrite = false;
+  if (k === "gem") m.flatShading = true, m.emissive = new THREE76.Color("#8fb8d8"), m.emissiveIntensity = 0.28;
+  if (k === "fab") m.map = tiTex55(128, 128, (x) => { x.fillStyle = "#e4e4e4", x.fillRect(0, 0, 128, 128); for (let i = 0; i < 2200; i++) x.fillStyle = i % 2 ? "rgba(255,255,255,.28)" : "rgba(0,0,0,.12)", x.fillRect(i * 37 % 128, i * 91 % 128, 1 + i % 2, 3); });
+  return m;
+}
+/* ---- the things themselves ---- */
+function gadBuild56(id) {
+  if (id === "jb_capy" || id === "vt_bear" || id === "vt_bigbear" || id === "hg_bear") {
+    const g = new THREE76.Group(), T = tb55(), k = id === "jb_capy" ? "capy" : "lava", m = new THREE76.Mesh(plushGeo(k), gadFur56(id === "jb_capy" ? "#a8764a" : id === "hg_bear" ? "#f0e6d4" : id === "vt_bigbear" ? "#7a4a28" : "#c08a4e", k));
+    g.add(m);
+    if (id === "hg_bear") for (const r of [0.6, -0.6]) T.b("fab", 0.16, 0.045, 0.02, 0.17, 0.86, 0.27, "#f6c9a4", 0.5, -0.5, r);
+    if (id === "vt_bear") for (const s of [-1, 1]) T.r("fab", 0.15, 0.1, 0.06, 0.03, s * 0.09, 0.38, 0.29, "#c8261d", 0, 0, 3);
+    if (id === "vt_bear") T.s("fab", 0.035, 0, 0.38, 0.32, "#8a1410");
+    if (id === "vt_bigbear") T.add("dark", new THREE76.TorusGeometry(0.33, 0.022, 6, 30), "#22242a", T.at(0, 0.3, 0, 0, 0, 0.75, [1, 1.05, 1]));
+    return g.add(T.end(gmat56)), g;
+  }
+  const T = tb55(), { b, l, s, r, tube, add, at, q } = T, PI = Math.PI, H2 = PI / 2, C3 = (k, r0, r1, h, x, y, z, c, rx = 0, rz = 0, n = 24, op = false) => add(k, new THREE76.CylinderGeometry(r0, r1, h, n, 1, op), c, at(x, y, z, 0, rx, rz)), To = (k, R, t, x, y, z, c, rx = 0, ry = 0, rz = 0, arc = PI * 2, n = 36, m = 10, sc) => add(k, new THREE76.TorusGeometry(R, t, m, n, arc), c, at(x, y, z, ry, rx, rz, sc));
+  const pic = (k, w, h, x, y, z, ry = 0, rx = 0) => add(k, new THREE76.PlaneGeometry(w, h), "#ffffff", at(x, y, z, ry, rx), 0, true), card = (f, bk, w, h, d = 0.012) => (b("plastic", w, h, d, 0, 0, 0, "#f4f4f0"), pic("pic:" + f, w * 0.995, h * 0.995, 0, 0, d / 2 + 0.001), pic("pic:" + bk, w * 0.995, h * 0.995, 0, 0, -d / 2 - 0.001, PI));
+  const gem = (x, y, z, R, c = "#eaf6ff", rx = 0) => add("gem", new THREE76.LatheGeometry([[0, -0.8], [1, 0.1], [0.98, 0.18], [0.6, 0.45], [0, 0.45]].map((p) => new THREE76.Vector2(p[0] * R, p[1] * R)), 8).toNonIndexed(), c, at(x, y, z, 0, rx));
+  const screen = (w, h, d, f, x, y, z, c = "#15171b", k = "plastic") => (r(k, w, h, d, Math.min(d, w) * 0.3, x, y, z, c, 0, 0, 3), pic("lit:" + f, w * 0.94, h * 0.93, x, y, z + d / 2 + 0.002));
+  switch (id) {
+    case "jw_chain": for (let i = 0; i < 44; i++) { const a = i / 44 * PI * 2; To("gold", 0.075, 0.021, Math.sin(a) * 0.72, Math.cos(a) * 0.78, 0, "#f0c04a", i & 1 ? H2 : 0.35, 0, -a, PI * 2, 14, 7, [1, 1.25, 1]); } b("gold", 0.1, 0.07, 0.06, 0, 0.79, 0, "#e8b83a"); break;
+    case "jw_ring": To("gold", 0.42, 0.055, 0, 0, 0, "#e9edf2"), l("gold", [[0.06, 0.4], [0.17, 0.5], [0.2, 0.6], [0.18, 0.6], [0.1, 0.5]], 16, 0, 0, 0, "#e9edf2"), gem(0, 0.66, 0, 0.24); for (let i = 0; i < 6; i++) tube("gold", [[Math.sin(i * 1.047) * 0.12, 0.46, Math.cos(i * 1.047) * 0.12], [Math.sin(i * 1.047) * 0.24, 0.64, Math.cos(i * 1.047) * 0.24], [Math.sin(i * 1.047) * 0.2, 0.74, Math.cos(i * 1.047) * 0.2]], 0.016, "#e9edf2", 6, 5); for (const q9 of [-1, 1]) for (let i = 1; i < 5; i++) gem(Math.sin(q9 * i * 0.19) * 0.475, Math.cos(i * 0.19) * 0.475, 0, 0.045, "#eaf6ff", 0); r("fab", 0.9, 0.34, 0.7, 0.08, 0, -0.5, 0, "#22315a", 0, 0, 4); break;
+    case "jw_studs": r("fab", 1.1, 0.28, 0.6, 0.06, 0, -0.3, 0, "#17181b", 0, 0, 4); for (const x of [-0.26, 0.26]) { l("gold", [[0.04, -0.16], [0.13, -0.08], [0.16, 0], [0.13, 0.01]], 12, x, 0.02, 0, "#e9edf2"), gem(x, 0.08, 0, 0.2), C3("gold", 0.014, 0.014, 0.3, x, -0.25, 0, "#dfe3e8"); } break;
+    case "jw_pearls": for (let i = 0; i < 46; i++) { const a = i / 46 * PI * 2, R = i === 23 ? 0.062 : 0.05; add("china", new THREE76.SphereGeometry(0.056 + 0.012 * Math.max(0, -Math.cos(a)), 14, 10), i % 9 === 4 ? "#f6e4e2" : "#f8f3e8", at(Math.sin(a) * 0.72, Math.cos(a) * 0.8, 0)); } To("gold", 0.04, 0.014, 0, 0.8, 0, "#e8b83a"); break;
+    case "jw_diver": case "jw_dress": case "jw_iced": {
+      const dr = id === "jw_dress", ic = id === "jw_iced", mt = dr ? "#e0b552" : ic ? "#eef3f8" : "#b9c0c8", k = dr ? "leather" : "steel";
+      l("steel", [[0, -0.09], [0.44, -0.09], [0.5, -0.05], [0.5, 0.05], [0.46, 0.1], [0.4, 0.1]], 40, 0, 0, 0, mt, at(0, 0, 0, 0, H2)), add("pic:" + (dr ? "face2" : "face"), new THREE76.CircleGeometry(0.41, 40), "#ffffff", at(0, 0, 0.085), 0, true), l("glass", [[0.42, 0.1], [0.3, 0.125], [0, 0.135]], 32, 0, 0, 0, "#dff0ff", at(0, 0, 0, 0, H2));
+      if (!dr) To("steel", 0.455, 0.045, 0, 0, 0.1, ic ? "#f4f8fc" : "#1a2f6a"); if (id === "jw_diver") for (let i = 0; i < 12; i++) b("glow", 0.014, 0.05, 0.01, Math.sin(i * PI / 6) * 0.455, Math.cos(i * PI / 6) * 0.455, 0.145, "#f4f8f0", 0, 0, -i * PI / 6);
+      C3("steel", 0.045, 0.045, 0.09, 0.55, 0, 0, mt, 0, H2, 16);
+      for (const s9 of [-1, 1]) for (let i = 0; i < 8; i++) { const Y = s9 * Math.sin(0.62 + i * 0.36) * 0.86, Z = -0.62 + Math.cos(0.62 + i * 0.36) * 0.76; dr ? r("leather", 0.34 - i * 0.008, 0.33, 0.05, 0.02, 0, Y, Z, "#5a3018", 0, -s9 * (0.62 + i * 0.36), 3) : [-0.12, 0, 0.12].forEach((x) => r("steel", 0.115, 0.27, 0.07, 0.025, x, Y, Z, x ? mt : ic ? "#ffffff" : "#d5dbe2", 0, -s9 * (0.62 + i * 0.36), 3)); }
+      if (ic) { for (let i = 0; i < 34; i++) gem(Math.sin(i * 0.1848) * 0.46, Math.cos(i * 0.1848) * 0.46, 0.15, 0.036, "#f4fbff", H2); for (let i = 0; i < 90; i++) { const a = i * 2.4, R = 0.39 * Math.sqrt(i / 90); gem(Math.cos(a) * R, Math.sin(a) * R, 0.1, 0.026, "#f4fbff", H2); } }
+      break;
+    }
+    case "jw_batt": l("steel", [[0, 0.12], [0.5, 0.12], [0.53, 0.1], [0.53, 0.02]], 36, 0, 0, 0, "#dfe4e8"), l("steel", [[0.53, 0.02], [0.57, 0], [0.57, -0.16], [0.53, -0.19], [0, -0.19]], 36, 0, 0, 0, "#c3c9cf"); for (const z of [0, H2]) b("dark", 0.2, 0.01, 0.045, 0, 0.123, 0, "#7f868e", z); break;
+    case "hg_ball": add("gloss", new THREE76.SphereGeometry(0.5, 28, 20), "#e8365a", at(0, 0.5, 0, 0, 0, 0, [1, 1.12, 1])), l("gloss", [[0.02, 0], [0.07, -0.07], [0, -0.05]], 12, 0, -0.06, 0, "#c8244a"), tube("fab", [[0, -0.1, 0], [0.08, -0.35, 0.03], [-0.06, -0.62, -0.02], [0, -0.95, 0]], 0.008, "#f4f1e8", 20, 5), r("gloss", 0.26, 0.18, 0.26, 0.05, 0, -1.02, 0, "#ffd23f", 0.5, 0, 4), add("glow", new THREE76.SphereGeometry(0.07, 10, 8), "#ffffff", at(-0.2, 0.78, 0.4, 0, 0, 0.5, [1, 0.5, 0.3])); break;
+    case "hg_flow": case "s32_bouquet": {
+      const tu = id !== "hg_flow"; C3("paper", 0.34, 0.07, 0.85, 0, -0.25, 0, tu ? "#c9a06a" : "#f6d9e4", 0, 0, 14, true), C3("paper", 0.37, 0.1, 0.7, 0.02, -0.2, 0.01, tu ? "#e0c090" : "#ffffff", 0.05, 0.03, 9, true), To("fab", 0.15, 0.03, 0, -0.34, 0, tu ? "#3a6a3a" : "#e5506a", H2);
+      for (let i = 0; i < 26; i++) { const a = i * 2.4, R = 0.34 * Math.sqrt(i / 26), x = Math.cos(a) * R, z = Math.sin(a) * R, y = 0.52 - R * 0.55 + (i % 3) * 0.05, c = (tu ? ["#ffc531", "#ff8a3a", "#fff3d0", "#e5483b"] : ["#e5506a", "#ff9ab8", "#f4e0f0", "#c83a8a"])[i % 4]; tube("fab", [[x * 0.15, -0.5, z * 0.15], [x * 0.7, 0.1, z * 0.7], [x, y, z]], 0.009, "#3f7a3a", 5, 4); if (i % 5 === 4) { for (let j = 0; j < 7; j++) s("fab", 0.022, x + Math.cos(j) * 0.05, y + 0.04 + (j % 3) * 0.03, z + Math.sin(j) * 0.05, "#ffffff", 1, 1, 1, 6, 5); continue; } for (let j = 0; j < 8; j++) { const t = j * PI / 4 + i; add("fab", new THREE76.SphereGeometry(0.045, 7, 5), c, at(x + Math.cos(t) * 0.055, y + 0.02, z + Math.sin(t) * 0.055, -t, 0, 0.45, [1.2, 0.35, 0.75])); } s("fab", 0.035, x, y + 0.035, z, tu ? "#5a3418" : "#ffe08a", 1, 0.7, 1, 8, 6); }
+      break;
+    }
+    case "bl_ball": add("leather", new THREE76.LatheGeometry(Array.from({ length: 21 }, (_, i) => { const t = i / 20 * 2 - 1; return new THREE76.Vector2(Math.pow(Math.max(0, 1 - Math.abs(t) ** 1.9), 0.72) * 0.42, t * 0.72); }), 28), "#8a4a24", at(0, 0, 0, 0, 0, H2)); for (const x of [-0.42, 0.42]) To("fab", 0.285, 0.022, x, 0, 0, "#f4f1e8", 0, H2); for (let i = 0; i < 7; i++) b("fab", 0.03, 0.018, 0.13, -0.15 + i * 0.05, 0.415, 0, "#f4f1e8"); b("fab", 0.36, 0.014, 0.02, 0, 0.418, 0, "#f4f1e8"); break;
+    case "bl_yoga": for (let i = 0; i < 90; i++) { const a = i * 0.3, R = 0.06 + i * 0.0032; r("rubber", 1.3, 0.03, 0.02 + R * 0.3, 0.005, 0, Math.sin(a) * R, Math.cos(a) * R, i % 2 ? "#7a5ac0" : "#8a68d0", 0, -a + H2, 2); } for (const x of [-0.4, 0.4]) To("fab", 0.365, 0.02, x, 0, 0, "#2a2440", 0, H2); tube("fab", [[-0.4, 0.37, 0], [-0.2, 0.62, 0.1], [0.2, 0.62, 0.1], [0.4, 0.37, 0]], 0.022, "#2a2440", 16, 6); break;
+    case "bl_rod": C3("dark", 0.008, 0.024, 2.4, 0, 0.55, 0, "#22352a"), C3("wood", 0.045, 0.05, 0.34, 0, -0.75, 0, "#d8b07a"), C3("wood", 0.04, 0.045, 0.14, 0, -0.4, 0, "#d8b07a"); for (let i = 0; i < 6; i++) To("steel", 0.045 - i * 0.005, 0.005, 0, -0.1 + i * 0.34, 0.05 - i * 0.004, "#d5dbe2", H2 * 0.9), tube("dark", [[0, -0.14 + i * 0.34, 0.012], [0, -0.1 + i * 0.34, 0.03]], 0.005, "#22352a", 2, 4); C3("steel", 0.1, 0.1, 0.12, 0, -0.56, 0.15, "#3a4048", 0, H2), C3("gold", 0.07, 0.07, 0.13, 0, -0.56, 0.15, "#e0b552", 0, H2), b("steel", 0.03, 0.1, 0.1, 0, -0.56, 0.06, "#3a4048"), tube("steel", [[0.08, -0.56, 0.15], [0.14, -0.56, 0.15], [0.14, -0.5, 0.24], [0.2, -0.5, 0.24]], 0.012, "#c9d0d8", 8, 6), s("rubber", 0.03, 0.22, -0.5, 0.24, "#17181b"), tube("glass", [[0, -0.5, 0.2], [0, 0.5, 0.05], [0, 1.74, 0.02], [0.1, 1.1, 0.12]], 0.003, "#ffffff", 20, 4), l("gloss", [[0, 0.06], [0.04, 0.02], [0.045, -0.02], [0, -0.06]], 12, 0.1, 1.04, 0.12, "#e5383b"); break;
+    case "cas_dice": for (const [x, y, z, a, c] of [[-0.36, -0.2, 0, 0.35, "#e5383b"], [0.36, -0.36, 0.06, -0.3, "#e5383b"]]) { r("fab", 0.56, 0.56, 0.56, 0.09, x, y, z, c, a, 0.12, 5); const m = at(x, y, z, a, 0.12), P = (n, rx, ry) => [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]].filter((_, i) => n % 2 ? i < n : i > 0 && i <= n).forEach(([u, v]) => add("fab", new THREE76.SphereGeometry(0.05, 10, 6), "#ffffff", m.clone().multiply(at(0, 0, 0, ry, rx)).multiply(at(u * 0.15, v * 0.15, 0.278, 0, 0, 0, [1, 1, 0.35])))); P(5, 0, 0), P(6, H2, 0), P(3, -H2, 0), P(4, 0, H2), P(1, 0, -H2), P(2, 0, PI); tube("fab", [[x, y + 0.28, z], [x * 0.5, 0.35, 0], [0, 0.72, 0]], 0.014, "#f4f1e8", 10, 5); } To("fab", 0.07, 0.014, 0, 0.78, 0, "#f4f1e8"); break;
+    case "cas_deck": for (let i = 0; i < 16; i++) b("paper", 0.64, 0.9, 0.0135, (i * 7 % 5 - 2) * 0.003, (i * 3 % 5 - 2) * 0.003, -0.11 + i * 0.014, i % 2 ? "#f6f4ec" : "#e6e2d6"); pic("pic:ace", 0.64, 0.9, 0, 0, 0.1075), pic("pic:back", 0.64, 0.9, 0, 0, -0.118, PI); break;
+    case "cas_chip": case "bw_x": l("gloss", [[0, 0.06], [0.44, 0.06], [0.5, 0.045], [0.5, -0.045], [0.44, -0.06], [0, -0.06]], 48, 0, 0, 0, "#0f7a4f", at(0, 0, 0, 0, H2)); for (let i = 0; i < 8; i++) b("gloss", 0.14, 0.03, 0.125, Math.sin(i * PI / 4) * 0.485, Math.cos(i * PI / 4) * 0.485, 0, "#f4f1e8", 0, 0, -i * PI / 4); for (const z of [1, -1]) add("pic:chip", new THREE76.CircleGeometry(0.4, 40), "#ffffff", at(0, 0, z * 0.0625, z > 0 ? 0 : PI), 0, true); break;
+    case "jb_mossy": { const g = new THREE76.Group(); g.add(new THREE76.Mesh(plushGeo("tiedye"), gadFur56("#7f8a52", "tiedye"))); return g; }
+    case "jb_toucan": add("fab", new THREE76.SphereGeometry(0.34, 22, 16), "#17181b", at(0, 0.3, 0, 0, 0, 0, [1, 1, 1.05])), C3("fab", 0.24, 0.3, 0.7, 0, -0.2, -0.02, "#17181b", 0, 0, 22, true), To("fab", 0.3, 0.035, 0, -0.55, -0.02, "#e5383b", H2), add("fab", new THREE76.SphereGeometry(0.27, 18, 12), "#fbf6e6", at(0, 0.16, 0.13, 0, 0, 0, [0.9, 1, 0.8])); for (const u of [1, -1]) add("gloss", new THREE76.SphereGeometry(0.2, 20, 12), u > 0 ? "#ffb01f" : "#f2822a", at(0, 0.28 + u * 0.05, 0.56, 0, u > 0 ? 0.12 : 0.28, 0, [0.62, 0.48, 1.9])); add("gloss", new THREE76.SphereGeometry(0.1, 12, 8), "#17181b", at(0, 0.26, 0.9, 0, 0.3, 0, [0.7, 0.8, 0.8])); for (const x of [-1, 1]) s("fab", 0.1, x * 0.2, 0.42, 0.24, "#5ec8f0", 0.7, 1, 0.5, 14, 10), s("gloss", 0.05, x * 0.235, 0.42, 0.285, "#101216"), add("fab", new THREE76.SphereGeometry(0.16, 12, 8), "#22242c", at(x * 0.33, -0.05, 0.02, 0, 0, x * 0.5, [0.35, 1.3, 0.8])); break;
+    case "jb_hat": l("fab", [[0.9, -0.06], [0.86, -0.02], [0.56, 0.05], [0.5, 0.1], [0.47, 0.32], [0.38, 0.5], [0.2, 0.58], [0, 0.59]], 40, 0, 0, 0, "#c9ad78"), l("fab", [[0.9, -0.06], [0.55, 0.035], [0.48, 0.08]], 40, 0, 0, 0, "#a88c5a"), l("leather", [[0.515, 0.08], [0.5, 0.19]], 40, 0, 0, 0, "#5a3a1e"), b("gold", 0.02, 0.07, 0.08, 0.508, 0.135, 0, "#d9ab3a"), tube("leather", [[-0.5, 0.05, 0], [-0.45, -0.4, 0.1], [0, -0.62, 0.15], [0.45, -0.4, 0.1], [0.5, 0.05, 0]], 0.012, "#5a3a1e", 26, 5); break;
+    case "jb_cup": C3("glass", 0.34, 0.26, 0.9, 0, 0, 0, "#bfe8ff", 0, 0, 28), C3("gloss", 0.3, 0.24, 0.7, 0, -0.06, 0, "#2a4a8a", 0, 0, 24), l("gloss", [[0, 0.52], [0.3, 0.5], [0.36, 0.46], [0.36, 0.42]], 30, 0, 0, 0, "#22252c"), C3("gloss", 0.028, 0.028, 0.95, 0.08, 0.5, 0, "#ffd23f", 0.05, -0.12, 12, true); for (let i = 0; i < 6; i++) s("fab", 0.11, Math.cos(i) * 0.14, 0.2, Math.sin(i) * 0.14, "#8f9cc0"); tube("glow", [[0.02, 0.1, 0.27], [-0.06, -0.06, 0.27], [0.04, -0.08, 0.27], [-0.05, -0.3, 0.26]], 0.016, "#ffe98a", 3, 5), C3("glow", 0.262, 0.262, 0.03, 0, -0.44, 0, "#5ee0ff"); break;
+    case "jb_stick": C3("wood", 0.11, 0.11, 1.9, 0, 0, 0, "#b8884a"); for (let i = 0; i < 40; i++) { const a = i * 0.9, y = -0.85 + i * 0.043; C3("wood", 0.012, 0.012, 0.03, Math.sin(a) * 0.115, y, Math.cos(a) * 0.115, "#5a3a1a", H2, a, 6); } for (const y of [-0.8, -0.5, 0.5, 0.8]) for (let j = 0; j < 4; j++) To("fab", 0.115, 0.013, 0, y + j * 0.026, 0, ["#e5383b", "#ffc531", "#1fa0a0", "#f4f1e8"][j], H2); for (let i = 0; i < 3; i++) tube("fab", [[0.1, 0.5, 0.05], [0.25 + i * 0.05, 0.3, 0.1], [0.22 + i * 0.07, 0.05, 0.08]], 0.006, "#5a3a1a", 8, 4), add("fab", new THREE76.SphereGeometry(0.06, 8, 6), ["#e5383b", "#1fa0a0", "#ffc531"][i], at(0.22 + i * 0.07, -0.03, 0.08, 0, 0, 0.2, [0.4, 1.5, 0.15])); break;
+    case "jb_magnet": r("gloss", 1, 0.72, 0.07, 0.03, 0, 0, 0, "#0a2f1c", 0, 0, 3), pic("pic:jungle", 0.95, 0.67, 0, 0, 0.037), b("rubber", 0.5, 0.3, 0.03, 0, 0, -0.045, "#22242a"); break;
+    case "lm_magnet": r("gloss", 1, 0.72, 0.07, 0.03, 0, 0, 0, "#f4f1e8", 0, 0, 3), pic("pic:magnet", 0.95, 0.67, 0, 0, 0.037), b("rubber", 0.5, 0.3, 0.03, 0, 0, -0.045, "#22242a"); break;
+    case "bw_shoes": for (const x of [-0.27, 0.27]) { r("leather", 0.36, 0.24, 0.98, 0.1, x, -0.08, 0, x < 0 ? "#c8342c" : "#c8342c", 0, 0, 5), r("leather", 0.37, 0.23, 0.42, 0.09, x, -0.085, 0.3, "#f1e4c4", 0, 0, 4), r("leather", 0.34, 0.34, 0.36, 0.09, x, 0.06, -0.28, "#1f4f8a", 0, 0, 4), b("rubber", 0.37, 0.05, 1, x, -0.21, 0, "#2a1c12"), C3("dark", 0.11, 0.12, 0.05, x, 0.215, -0.28, "#17181b"), b("leather", 0.15, 0.03, 0.4, x, 0.07, 0.08, "#f1e4c4", 0, 0.32); for (let i = 0; i < 4; i++) b("fab", 0.2, 0.02, 0.03, x, 0.115 - i * 0.027, 0 + i * 0.085, "#ffffff", 0, 0.3); } break;
+    case "bw_ball": add("gloss", new THREE76.SphereGeometry(0.6, 40, 28), "#2a3f9a"), [[0.11, 0.42], [-0.09, 0.44], [0.01, 0.24]].forEach(([x, y]) => C3("rubber", 0.065, 0.065, 0.03, x, y, Math.sqrt(0.36 - x * x - y * y) - 0.004, "#05060a", H2 - Math.asin(y / 0.6), 0, 20)); for (let i = 0; i < 26; i++) { const a = i * 2.4, y = 1 - i / 13, R = Math.sqrt(Math.max(0, 1 - y * y)); add("gloss", new THREE76.SphereGeometry(0.13, 10, 6), i % 2 ? "#5a7ae0" : "#7a3fb0", at(Math.cos(a) * R * 0.49, y * 0.49, Math.sin(a) * R * 0.49, 0, 0, 0, [1, 1, 1])); } break;
+    case "bw_pin": l("gloss", [[0, -0.9], [0.13, -0.9], [0.17, -0.82], [0.24, -0.55], [0.26, -0.35], [0.22, -0.05], [0.115, 0.3], [0.1, 0.42], [0.13, 0.62], [0.14, 0.72], [0.1, 0.84], [0, 0.88]], 32, 0, 0, 0, "#fbfaf4"); for (const y of [0.33, 0.41]) l("gloss", [[0.118 - (y - 0.33) * 0.12, y - 0.02], [0.116 - (y - 0.33) * 0.12, y + 0.02]], 30, 0, 0, 0, "#c8261d"); tube("dark", [[-0.13, -0.3, 0.225], [-0.07, -0.18, 0.235], [-0.03, -0.36, 0.26], [0.02, -0.24, 0.25], [0.06, -0.34, 0.25], [0.13, -0.22, 0.2]], 0.007, "#1f2f8a", 26, 5); break;
+    case "gz_ctrl": case "gb_ctrl": gadPad56(T, "#e9ecef", "#22252b"); break;
+    case "gz_handheld": case "gb_handheld": screen(1, 0.62, 0.09, "handh", 0, 0, 0), [[-1, "#1fa8e8"], [1, "#ff4a5a"]].forEach(([x, c]) => { r("plastic", 0.24, 0.64, 0.11, 0.05, x * 0.62, 0, 0, c, 0, 0, 4), C3("rubber", 0.055, 0.065, 0.06, x * 0.62, x < 0 ? 0.16 : -0.08, 0.075, "#22252b", H2); for (let i = 0; i < 4; i++) C3("plastic", 0.026, 0.026, 0.03, x * 0.62 + Math.sin(i * H2) * 0.056, (x < 0 ? -0.08 : 0.15) + Math.cos(i * H2) * 0.056, 0.065, "#22252b", H2, 0, 12); }), b("plastic", 0.5, 0.2, 0.01, 0, -0.1, -0.05, "#2a2d34"); break;
+    case "gz_headset": case "gb_headph": { const gm = id === "gz_headset", c = gm ? "#1b1d22" : "#e6dccb", a = gm ? "#39ff9a" : "#b98a5a"; To("plastic", 0.62, 0.05, 0, 0.1, 0, c, 0, 0, 0, PI, 36, 10, [1, 1.1, 1.5]), To("leather", 0.56, 0.055, 0, 0.12, 0, gm ? "#2a2d34" : "#5a3a24", 0, 0, 0.45, PI - 0.9, 26, 8, [1, 1.1, 1.7]); for (const x of [-1, 1]) { b("steel", 0.03, 0.3, 0.05, x * 0.64, 0.02, 0, "#c9d0d8"), add("plastic", new THREE76.SphereGeometry(0.3, 24, 16), c, at(x * 0.66, -0.2, 0, 0, 0, 0, [0.34, 1.1, 0.95])), To("leather", 0.2, 0.075, x * 0.54, -0.2, 0, gm ? "#121317" : "#3a2618", 0, H2, 0, PI * 2, 26, 9, [1, 1.15, 1]), To(gm ? "glow" : "gold", 0.16, 0.014, x * 0.755, -0.2, 0, a, 0, H2); } if (gm) tube("rubber", [[-0.7, -0.3, 0.1], [-0.68, -0.52, 0.4], [-0.4, -0.6, 0.62]], 0.02, "#17181b", 14, 7), r("rubber", 0.14, 0.07, 0.08, 0.03, -0.35, -0.6, 0.65, "#22252b", -0.5, 0, 3); break; }
+    case "gz_gold": card("gold", "cardb", 1.1, 0.69); break;
+    case "gb_gift": card("gift", "cardb", 1.1, 0.69); break;
+    case "gz_guide": b("paper", 0.74, 0.98, 0.1, 0.01, 0, 0, "#efe9d8"), b("gloss", 0.78, 1.02, 0.012, 0, 0, 0.056, "#0f1a2a"), b("gloss", 0.78, 1.02, 0.012, 0, 0, -0.056, "#ff7a2a"), b("gloss", 0.014, 1.02, 0.12, -0.385, 0, 0, "#ff7a2a"), pic("pic:guide", 0.76, 1, 0, 0, 0.063); break;
+    case "lm_postcard": card("post", "postb", 1.2, 0.8, 0.008); break;
+    case "lm_globe": l("wood", [[0, -0.62], [0.5, -0.62], [0.52, -0.56], [0.48, -0.42], [0.42, -0.36], [0, -0.36]], 36, 0, 0, 0, "#7a4426"), l("gold", [[0.43, -0.36], [0.44, -0.31], [0.42, -0.3]], 36, 0, 0, 0, "#d9ab3a"), add("glass", new THREE76.SphereGeometry(0.52, 36, 24), "#dff2ff", at(0, 0.06, 0)), l("fab", [[0, -0.2], [0.3, -0.24], [0.42, -0.3]], 28, 0, 0, 0, "#f8fbff"), b("wood", 0.2, 0.16, 0.16, -0.08, -0.14, 0, "#b8402c"), add("fab", new THREE76.ConeGeometry(0.17, 0.13, 4), "#fbfdff", at(-0.08, 0, 0, 0.785)), b("glow", 0.05, 0.06, 0.01, -0.08, -0.14, 0.082, "#ffd98a"); for (const [x, z, h] of [[0.16, 0.06, 0.3], [0.24, -0.1, 0.22], [-0.27, -0.06, 0.26]]) for (let i = 0; i < 3; i++) C3("fab", 0.001, 0.1 - i * 0.025, h * 0.42, x, -0.16 + h * (0.2 + i * 0.27), z, i ? "#3f7a4a" : "#2f6a3a", 0, 0, 9); for (let i = 0; i < 70; i++) { const a = i * 2.4, y = -0.25 + i % 17 * 0.045, R = Math.sqrt(Math.max(0, 0.22 - (y - 0.06) ** 2)) * (0.3 + i % 7 * 0.1); add("glow", new THREE76.SphereGeometry(0.0085, 5, 4), "#ffffff", at(Math.cos(a) * R, y, Math.sin(a) * R)); } tube("gold", [[0, -0.66, 0], [0, -0.72, 0]], 0.014, "#d9ab3a", 2, 6), b("gold", 0.14, 0.08, 0.016, 0, -0.75, 0, "#d9ab3a"); break;
+    case "lm_mini": b("wood", 1, 0.1, 0.8, 0, -0.5, 0, "#4a2c18"), b("gold", 0.4, 0.06, 0.01, 0, -0.5, 0.405, "#e0b552"), b("china", 0.84, 0.06, 0.62, 0, -0.42, 0, "#e9e4d6"), b("china", 0.78, 0.05, 0.56, 0, -0.37, 0, "#f1ece0"); for (let i = 0; i < 6; i++) for (const z of [-0.2, 0.2]) l("china", [[0.05, -0.34], [0.05, -0.31], [0.037, -0.29], [0.031, 0.06], [0.045, 0.08], [0.05, 0.11]], 14, -0.3 + i * 0.12, 0, z, "#f4efe3"); b("china", 0.5, 0.42, 0.28, 0, -0.13, 0, "#ddd6c4"), b("china", 0.76, 0.08, 0.54, 0, 0.15, 0, "#f1ece0"), T.q("china", [-0.4, 0.19, 0.28], [0.4, 0.19, 0.28], [0, 0.4, 0.28], [0, 0.4, 0.28], "#f4efe3", [[0, 0], [1, 0], [1, 1], [0, 1]]), T.q("china", [-0.4, 0.19, -0.28], [0.4, 0.19, -0.28], [0, 0.4, -0.28], [0, 0.4, -0.28], "#f4efe3", [[0, 0], [1, 0], [1, 1], [0, 1]]); for (const x of [-1, 1]) b("china", 0.47, 0.02, 0.6, x * 0.2, 0.3, 0, "#d9cfb8", 0, 0, -x * 0.483); break;
+    case "bj_tee": { const S = new THREE76.Shape(); [[-0.3, -0.6], [0.3, -0.6], [0.3, 0.2], [0.55, 0.06], [0.68, 0.3], [0.34, 0.56], [0.14, 0.58], [0, 0.5], [-0.14, 0.58], [-0.34, 0.56], [-0.68, 0.3], [-0.55, 0.06], [-0.3, 0.2]].forEach((p, i) => i ? S.lineTo(...p) : S.moveTo(...p)); const g = new THREE76.ExtrudeGeometry(S, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }), P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / 1.4 + 0.5, P.getY(i) / 1.4 + 0.5), P.setZ(i, P.getZ(i) - 0.04 + 0.03 * Math.sin(P.getX(i) * 9 + P.getY(i) * 5)); g.computeVertexNormals(), add("pic:tee", g, "#ffffff", at(0, 0, 0), 0, true), To("fab", 0.15, 0.018, 0, 0.56, 0, "#f4f1e8", 0.1, 0, PI, PI, 18, 6); break; }
+    case "vt_syrup": l("glass", [[0, -0.6], [0.34, -0.6], [0.38, -0.55], [0.38, 0], [0.34, 0.14], [0.14, 0.32], [0.12, 0.5], [0.15, 0.52]], 32, 0, 0, 0, "#ffd9a0"), l("gloss", [[0, -0.57], [0.33, -0.57], [0.355, -0.53], [0.355, 0], [0.3, 0.13], [0, 0.14]], 30, 0, 0, 0, "#8a3a0a"), C3("gloss", 0.15, 0.15, 0.13, 0, 0.58, 0, "#c8261d"), To("glass", 0.1, 0.03, 0.2, 0.36, 0, "#ffd9a0"), add("pic:syrup", new THREE76.CylinderGeometry(0.384, 0.384, 0.38, 16, 1, true, -0.66, 1.32), "#ffffff", at(0, -0.24, 0), 0, true), add("pic:label", new THREE76.CylinderGeometry(0.384, 0.384, 0.22, 12, 1, true, PI - 0.52, 1.04), "#ffffff", at(0, -0.24, 0), 0, true); break;
+    case "gb_tablet": screen(0.86, 1.16, 0.05, "desk", 0, 0, 0, "#c3c8d0", "steel"), C3("glass", 0.05, 0.05, 0.02, -0.33, 0.48, -0.03, "#22252b", H2), s("gloss", 0.03, -0.33, 0.48, -0.03, "#101216"); break;
+    case "gb_watch": r("steel", 0.56, 0.66, 0.16, 0.08, 0, 0, 0, "#3a3d44", 0, 0, 5), pic("lit:watch", 0.44, 0.53, 0, 0, 0.083), C3("steel", 0.05, 0.05, 0.05, 0.3, 0.12, 0, "#8a8f98", 0, H2); for (const y of [-1, 1]) for (let i = 0; i < 7; i++) r("rubber", 0.4 - i * 0.012, 0.24, 0.05, 0.02, 0, y * (0.4 + Math.sin(i * 0.34) * 0.46), -0.44 + Math.cos(i * 0.34) * 0.42, "#ff6a3a", 0, -y * (0.1 + i * 0.34), 3); add("glass", new THREE76.SphereGeometry(0.17, 18, 10), "#1f5a3a", at(0, 0, -0.07, 0, 0, 0, [1, 1, 0.3])); break;
+    case "gb_buds": r("gloss", 0.8, 0.52, 0.34, 0.16, 0, -0.12, 0, "#f7f8fa", 0, 0, 6), b("gloss", 0.72, 0.01, 0.3, 0, 0.02, 0, "#d9dde2"), s("glow", 0.018, 0, -0.1, 0.171, "#39ff7a"); for (const x of [-0.19, 0.19]) { add("gloss", new THREE76.SphereGeometry(0.1, 18, 12), "#ffffff", at(x, 0.36, 0)), C3("gloss", 0.035, 0.03, 0.26, x, 0.19, 0.02, "#ffffff", 0.1, 0, 14), add("rubber", new THREE76.SphereGeometry(0.06, 12, 8), "#3a3f46", at(x + Math.sign(x) * 0.07, 0.4, 0.03)), C3("steel", 0.032, 0.032, 0.02, x, 0.06, 0.033, "#c9d0d8", 0.1); } break;
+    case "gb_charger": r("gloss", 0.56, 0.56, 0.56, 0.07, 0, 0, 0, "#f7f8fa", 0, 0, 5); for (const x of [-0.1, 0.1]) b("steel", 0.03, 0.14, 0.24, x, 0, -0.38, "#d5dbe2"); b("dark", 0.2, 0.06, 0.02, 0, 0.08, 0.28, "#22252b"), b("dark", 0.2, 0.06, 0.02, 0, -0.08, 0.28, "#22252b"), tube("rubber", [[0, 0.08, 0.3], [0, 0.08, 0.55], [0.3, -0.1, 0.72], [0.1, -0.35, 0.5], [-0.35, -0.38, 0.45], [-0.5, -0.2, 0.3]], 0.022, "#ffffff", 40, 7), b("steel", 0.1, 0.045, 0.14, -0.52, -0.16, 0.24, "#c9d0d8", 0.4, -0.7); break;
+    case "gb_laptop": case "gb_ultra": { const gm = id === "gb_laptop", c = gm ? "#1b1d24" : "#c3c8d0", th = gm ? 0.09 : 0.045, k = gm ? "plastic" : "steel"; r(k, 1.3, th, 0.9, 0.03, 0, -0.35, 0.1, c, 0, 0, 3), pic(gm ? "lit:keys" : "pic:keys", 1.1, 0.4, 0, -0.35 + th / 2 + 0.002, -0.05, 0, -H2), r(k, 0.4, 0.01, 0.26, 0.004, 0, -0.35 + th / 2, 0.36, gm ? "#2a2d36" : "#b3b8c0", 0, 0, 2); const m = at(0, -0.33, -0.35, 0, -0.25); add(k, new THREE76.BoxGeometry(1.3, 0.84, 0.035), c, m.clone().multiply(at(0, 0.42, 0))), add("lit:" + (gm ? "rgb" : "desk"), new THREE76.PlaneGeometry(1.22, 0.75), "#ffffff", m.clone().multiply(at(0, 0.43, 0.019)), 0, true), add(gm ? "glow" : "gloss", new THREE76.TorusGeometry(0.09, 0.016, 6, 24), gm ? "#39ff9a" : "#8a8f98", m.clone().multiply(at(0, 0.45, -0.02))); if (gm) for (let i = 0; i < 16; i++) b("glow", 0.07, 0.014, 0.01, -0.56 + i * 0.075, -0.37, 0.552, "#" + new THREE76.Color().setHSL(i / 16, 1, 0.55).getHexString()); break; }
+    case "gb_keyb": r("dark", 1.5, 0.09, 0.56, 0.03, 0, 0, 0, "#22252b", 0, 0.08, 3); for (let j = 0; j < 5; j++) for (let i = 0; i < 15; i++) { if (j === 4 && i > 3 && i < 10) continue; const a = (i + j) / 19; r("plastic", 0.08, 0.06, 0.08, 0.016, -0.67 + i * 0.096, 0.07 - (j - 2) * 0.008, -0.2 + j * 0.098, j === 0 && i === 0 ? "#e5383b" : i > 12 ? "#5a6270" : "#e6e8ec", 0, 0.08, 3), b("glow", 0.085, 0.01, 0.085, -0.67 + i * 0.096, 0.042 - (j - 2) * 0.008, -0.2 + j * 0.098, "#" + new THREE76.Color().setHSL(a, 1, 0.5).getHexString(), 0, 0.08); } r("plastic", 0.56, 0.06, 0.08, 0.016, -0.048, 0.054, 0.192, "#e6e8ec", 0, 0.08, 3), tube("rubber", [[0.3, 0, -0.28], [0.32, 0, -0.5], [0.6, 0.02, -0.55]], 0.018, "#17181b", 14, 6); break;
+    case "gb_mouse": add("plastic", new THREE76.SphereGeometry(0.5, 30, 20, 0, PI * 2, 0, H2), "#22252b", at(0, -0.1, 0, 0, 0, 0, [0.62, 0.72, 1])), C3("rubber", 0.31, 0.31, 0.02, 0, -0.11, 0, "#101216"), b("glow", 0.014, 0.24, 0.3, 0, 0.06, 0.2, "#101216"), C3("rubber", 0.07, 0.07, 0.05, 0, 0.19, 0.26, "#3a3f46", 0, H2), C3("glow", 0.045, 0.045, 0.052, 0, 0.19, 0.26, "#39ff9a", 0, H2), To("glow", 0.3, 0.012, 0, -0.08, 0, "#ff3fd0", H2, 0, 0, PI * 2, 40, 6, [1.04, 1.68, 1]); for (const z of [0, 0.14]) r("rubber", 0.03, 0.05, 0.12, 0.012, -0.29, 0.06, z - 0.05, "#4a505a", 0, 0, 2); tube("rubber", [[0, -0.05, 0.5], [0.05, -0.06, 0.8], [-0.1, -0.06, 1]], 0.018, "#17181b", 14, 6), b("glow", 0.06, 0.01, 0.06, 0, -0.123, 0, "#ff2a2a"); break;
+    case "gb_monitor": case "gb_tv55": case "gb_tv85": { const tv = id !== "gb_monitor", w = id === "gb_tv85" ? 1.9 : tv ? 1.5 : 1.25, h = w * 0.565; screen(w, h, 0.05, tv ? "tv" : "rgb", 0, 0, 0), b("plastic", w * 0.5, h * 0.4, 0.08, 0, -0.06, -0.05, "#22252b"), pic("pic:label", 0.2, 0.1, w * 0.12, 0, -0.092, PI); if (tv) for (const x of [-1, 1]) for (const z of [-1, 1]) tube("dark", [[x * w * 0.36, -h / 2, 0], [x * w * 0.38, -h / 2 - 0.12, z * 0.18]], 0.016, "#3a3f46", 2, 6); else b("dark", 0.08, 0.5, 0.04, 0, -0.42, -0.1, "#3a3f46"), r("dark", 0.56, 0.03, 0.36, 0.012, 0, -0.66, -0.03, "#3a3f46", 0, 0, 2); break; }
+    case "gb_soundbar": r("plastic", 1.7, 0.16, 0.18, 0.05, 0, -0.2, 0.2, "#22252b", 0, 0, 4); for (let i = 0; i < 40; i++) b("dark", 0.012, 0.11, 0.01, -0.78 + i * 0.04, -0.2, 0.292, "#4a505a"); s("glow", 0.012, 0, -0.2, 0.3, "#5ee0ff"), r("plastic", 0.5, 0.66, 0.5, 0.04, 0.45, 0.1, -0.3, "#17181b", 0, 0, 4), C3("dark", 0.18, 0.18, 0.02, 0.45, 0.12, -0.045, "#3a3f46", H2), add("rubber", new THREE76.SphereGeometry(0.14, 20, 10), "#101216", at(0.45, 0.12, -0.05, 0, 0, 0, [1, 1, 0.35])), To("rubber", 0.165, 0.025, 0.45, 0.12, -0.035, "#22252b"); break;
+    case "gb_stick": r("gloss", 0.34, 1, 0.13, 0.05, 0, -0.05, 0, "#17181b", 0, 0, 4), b("steel", 0.2, 0.2, 0.07, 0, 0.55, 0, "#d5dbe2"), b("dark", 0.15, 0.02, 0.04, 0, 0.652, 0, "#101216"), b("dark", 0.12, 0.02, 0.05, 0, -0.555, 0, "#3a3f46"), s("glow", 0.014, 0, -0.35, 0.066, "#ffffff"), r("gloss", 0.2, 0.9, 0.09, 0.04, 0.46, -0.1, 0, "#22252b", 0, 0, 4), C3("rubber", 0.07, 0.07, 0.02, 0.46, 0.15, 0.046, "#3a3f46", H2); for (let i = 0; i < 6; i++) C3("rubber", 0.022, 0.022, 0.02, 0.425 + i % 2 * 0.07, 0.01 - (i >> 1) * 0.08, 0.046, i ? "#5a626e" : "#e5383b", H2, 0, 12); break;
+    case "gb_console": r("gloss", 0.5, 1.15, 0.86, 0.05, 0, 0, 0, "#f4f5f7", 0, 0, 4), b("dark", 0.08, 1.12, 0.88, 0, 0, 0, "#17181b"), b("glow", 0.012, 1, 0.01, 0.045, 0, 0.442, "#3a8aff"), b("glow", 0.012, 1, 0.01, -0.045, 0, 0.442, "#3a8aff"), b("dark", 0.016, 0.34, 0.02, 0, 0.1, 0.442, "#000"), r("dark", 0.66, 0.05, 0.5, 0.02, 0, -0.6, 0, "#22252b", 0, 0, 2); for (let i = 0; i < 12; i++) b("dark", 0.07, 0.03, 0.02, 0, -0.4 + i * 0.07, -0.44, "#3a3f46"); break;
+    case "gb_vr": r("gloss", 1, 0.54, 0.42, 0.16, 0, 0, 0.1, "#f2f3f5", 0, 0, 6), r("rubber", 0.94, 0.5, 0.12, 0.05, 0, 0, -0.15, "#22252b", 0, 0, 5); for (const x of [-0.2, 0.2]) C3("gloss", 0.14, 0.14, 0.03, x, 0, -0.22, "#0a0c12", H2), To("plastic", 0.15, 0.02, x, 0, -0.225, "#3a3f46"); for (const [x, y] of [[-0.38, 0.16], [0.38, 0.16], [-0.3, -0.18], [0.3, -0.18]]) C3("gloss", 0.045, 0.045, 0.02, x, y, 0.31, "#0a0c12", H2); To("fab", 0.52, 0.045, 0, 0, -0.18, "#3a3f46", H2, 0, PI, PI, 36, 8, [1, 1.35, 1.6]), tube("fab", [[0, 0.26, 0], [0, 0.52, -0.3], [0, 0.42, -0.75], [0, 0.06, -0.88]], 0.035, "#3a3f46", 20, 7); break;
+    case "gb_gto": r("gloss", 0.8, 1.02, 0.1, 0.02, 0, 0, 0, "#1f6fd6", 0, 0, 3), pic("pic:game", 0.74, 0.96, 0, 0, 0.0525), pic("pic:cardb", 0.74, 0.96, 0, 0, -0.0525, PI); break;
+    case "gb_speaker": add("fab", new THREE76.CylinderGeometry(0.3, 0.3, 1.1, 32), "#1f5a8a", at(0, 0, 0, 0, 0, H2)); for (const x of [-1, 1]) C3("rubber", 0.3, 0.27, 0.07, x * 0.58, 0, 0, "#17181b", 0, H2), C3("dark", 0.19, 0.19, 0.02, x * 0.625, 0, 0, "#5a626e", 0, H2); b("rubber", 0.34, 0.03, 0.12, 0, 0.298, 0, "#17181b"); for (let i = 0; i < 3; i++) C3("plastic", 0.03, 0.03, 0.02, -0.1 + i * 0.1, 0.315, 0, "#8fd4ff", 0, 0, 14); tube("fab", [[0.55, 0.2, 0.2], [0.75, 0.3, 0.3], [0.8, 0.1, 0.3], [0.6, 0, 0.3]], 0.016, "#ff8a3a", 16, 6), b("rubber", 0.6, 0.03, 0.18, 0, -0.295, 0, "#17181b"); break;
+    case "gb_turntable": r("wood", 1.3, 0.14, 1, 0.03, 0, -0.1, 0, "#7a4426", 0, 0, 3), C3("steel", 0.44, 0.44, 0.04, -0.12, 0, 0, "#c9d0d8", 0, 0, 48), C3("gloss", 0.42, 0.42, 0.02, -0.12, 0.03, 0, "#0c0d10", 0, 0, 48); for (let i = 0; i < 5; i++) To("gloss", 0.2 + i * 0.045, 0.003, -0.12, 0.041, 0, "#3a3d44", H2, 0, 0, PI * 2, 48, 4); C3("paper", 0.14, 0.14, 0.022, -0.12, 0.031, 0, "#e5483b"), C3("steel", 0.01, 0.01, 0.07, -0.12, 0.06, 0, "#f4f6f8"), C3("steel", 0.07, 0.08, 0.09, 0.48, 0, -0.34, "#c9d0d8"), tube("steel", [[0.48, 0.07, -0.34], [0.5, 0.08, 0.02], [0.42, 0.07, 0.22], [0.2, 0.06, 0.2]], 0.014, "#e6eaee", 20, 7), b("dark", 0.06, 0.03, 0.1, 0.18, 0.055, 0.2, "#22252b", 1.3), C3("dark", 0.05, 0.05, 0.1, 0.475, 0.08, -0.45, "#3a3f46", H2); for (let i = 0; i < 2; i++) C3("gold", 0.045, 0.045, 0.04, 0.38 + i * 0.13, -0.01, 0.4, "#e0b552"); for (const x of [-0.5, 0.5]) for (const z of [-0.36, 0.36]) C3("wood", 0.06, 0.055, 0.07, x, -0.2, z, "#d8b078"); break;
+    case "gb_karaoke": C3("gloss", 0.11, 0.08, 1, 0, -0.35, 0, "#c83a8a"), add("dark", new THREE76.SphereGeometry(0.24, 22, 16), "#c9a2b8", at(0, 0.36, 0)), To("gold", 0.235, 0.025, 0, 0.33, 0, "#e0b552", H2); for (let i = 0; i < 9; i++) To("steel", 0.24 * Math.cos((i - 4) * 0.33), 0.006, 0, 0.36 + 0.24 * Math.sin((i - 4) * 0.33), 0, "#e6eaee", H2, 0, 0, PI * 2, 24, 4), To("steel", 0.243, 0.006, 0, 0.36, 0, "#e6eaee", 0, i * 0.349, 0, PI * 2, 24, 4); b("rubber", 0.06, 0.12, 0.03, 0, 0, 0.1, "#22252b"), s("glow", 0.014, 0, 0.1, 0.108, "#39ff7a"), C3("glow", 0.083, 0.083, 0.03, 0, -0.84, 0, "#ff5fd0"); break;
+    case "gb_cable": { const P = []; for (let i = 0; i < 90; i++) { const a = i * 0.27; P.push([Math.cos(a) * (0.5 + i % 9 * 0.006), (i / 90 - 0.5) * 0.24, Math.sin(a) * (0.5 + i % 7 * 0.008)]); } P.unshift([0.9, -0.3, 0.4], [0.75, -0.16, 0.2]), P.push([-0.7, 0.2, 0.5], [-0.9, 0.1, 0.65]), tube("fab", P, 0.03, "#22252b", 320, 7); for (const [x, y, z, a] of [[0.96, -0.36, 0.47, 0.85], [-0.97, 0.06, 0.7, -1]]) r("gloss", 0.2, 0.09, 0.22, 0.02, x, y, z, "#17181b", a, 0, 3), b("gold", 0.15, 0.05, 0.12, x + Math.sin(a) * 0.15, y, z + Math.cos(a) * 0.15, "#f0c04a", a); for (const a of [0.6, 3.7]) r("rubber", 0.12, 0.34, 0.16, 0.03, Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52, "#e5383b", -a, 0, 3); break; }
+    case "gb_warranty": b("paper", 0.86, 1.1, 0.03, 0, 0, 0, "#e9e6dc"), pic("pic:plan", 0.84, 1.08, 0, 0, 0.017), b("steel", 0.06, 0.16, 0.05, -0.3, 0.5, 0, "#c9d0d8"); break;
+    case "cin_poster": C3("paper", 0.05, 0.05, 1, 0, 0.72, 0, "#c9bfae", 0, H2), pic("pic:poster", 0.95, 1.36, 0, 0.02, 0.01), T.q("paper", [-0.475, -0.66, 0.004], [0.475, -0.66, 0.004], [0.475, 0.7, 0.004], [-0.475, 0.7, 0.004], "#efe9dc", [[0, 0], [1, 0], [1, 1], [0, 1]]), C3("paper", 0.05, 0.05, 1, 0, -0.68, 0, "#c9bfae", 0, H2); break;
+    case "mh_lamp": l("china", [[0, -0.7], [0.26, -0.7], [0.27, -0.66], [0.12, -0.6], [0.16, -0.5], [0.24, -0.3], [0.2, -0.1], [0.07, 0.02], [0.05, 0.1]], 32, 0, 0, 0, "#2f7f8a"), C3("gold", 0.02, 0.02, 0.5, 0, 0.3, 0, "#d9ab3a"), C3("fab", 0.26, 0.46, 0.52, 0, 0.42, 0, "#f4e8cc", 0, 0, 36, true), C3("glow", 0.245, 0.445, 0.5, 0, 0.42, 0, "#ffdf9a", 0, 0, 36, true), To("gold", 0.26, 0.01, 0, 0.68, 0, "#d9ab3a", H2), To("gold", 0.46, 0.01, 0, 0.16, 0, "#d9ab3a", H2), tube("gold", [[0.06, 0.16, 0.05], [0.07, -0.02, 0.07]], 0.006, "#d9ab3a", 4, 5), s("gold", 0.02, 0.07, -0.04, 0.07, "#d9ab3a"); break;
+    case "mh_plant": l("china", [[0, -0.7], [0.24, -0.7], [0.34, -0.2], [0.37, -0.18], [0.37, -0.1], [0.32, -0.1], [0.3, -0.16], [0, -0.16]], 28, 0, 0, 0, "#c8703a"), C3("fab", 0.3, 0.3, 0.02, 0, -0.16, 0, "#3a2618"); for (let i = 0; i < 15; i++) { const a = i * 2.4, R = 0.18 + i % 4 * 0.09, h = 0.3 + i % 5 * 0.14; tube("fab", [[Math.cos(a) * 0.05, -0.15, Math.sin(a) * 0.05], [Math.cos(a) * R * 0.6, h * 0.5, Math.sin(a) * R * 0.6], [Math.cos(a) * R, h, Math.sin(a) * R]], 0.012, "#4f8a3f", 8, 5), add("fab", new THREE76.SphereGeometry(0.17, 12, 8), i % 3 ? "#3f8a44" : "#5aa84f", at(Math.cos(a) * (R + 0.12), h + 0.03, Math.sin(a) * (R + 0.12), -a, 0, -0.3, [1.35, 0.06, 0.72])); } break;
+    case "mh_mug": { const g = new THREE76.CylinderGeometry(0.4, 0.38, 0.86, 48, 1, true); add("pic:mug", g, "#ffffff", at(0, 0, 0, -H2), 0, true), l("china", [[0.4, 0.43], [0.385, 0.445], [0.37, 0.43], [0.355, -0.36], [0, -0.36]], 40, 0, 0, 0, "#f6f3ec"), C3("china", 0.38, 0.36, 0.03, 0, -0.44, 0, "#2f6f8a"), C3("gloss", 0.36, 0.36, 0.01, 0, 0.28, 0, "#3a2012"), To("china", 0.23, 0.055, 0.42, 0, 0, "#2f6f8a", 0, 0, -H2, PI, 24, 10, [1.15, 1, 1]); break; }
+    case "mh_candle": C3("glass", 0.38, 0.38, 0.84, 0, 0, 0, "#f4f8fa", 0, 0, 40, true), C3("rubber", 0.35, 0.35, 0.58, 0, -0.1, 0, "#f2dcc0"), C3("glass", 0.38, 0.38, 0.03, 0, -0.42, 0, "#f4f8fa"), add("pic:candle", new THREE76.CylinderGeometry(0.386, 0.386, 0.34, 48, 1, true), "#ffffff", at(0, -0.08, 0, -H2), 0, true), C3("dark", 0.008, 0.008, 0.1, 0, 0.23, 0, "#22252b"), add("glow", new THREE76.LatheGeometry([[0, 0.24], [0.035, 0.28], [0.03, 0.34], [0, 0.44]].map((p) => new THREE76.Vector2(...p)), 12), "#ffb84a", at(0, 0, 0)), add("glow", new THREE76.LatheGeometry([[0, 0.25], [0.018, 0.28], [0, 0.34]].map((p) => new THREE76.Vector2(...p)), 10), "#fff6d0", at(0, 0, 0.012)), C3("glow", 0.14, 0.2, 0.004, 0, 0.192, 0, "#ffe6b0"); break;
+    default: r("fab", 0.8, 0.6, 0.6, 0.04, 0, 0, 0, "#c99a5a", 0, 0, 4), b("paper", 0.12, 0.61, 0.61, 0, 0, 0, "#e8d2a0"), pic("pic:label", 0.3, 0.15, 0.2, 0.1, 0.302);
+  }
+  return T.end(gmat56);
+}
+/* a game pad */
+function gadPad56(T, c, d) {
+  const { r, s, add, at, b } = T, H2 = Math.PI / 2, C3 = (k, a, e, h, x, y, z, q, n = 20) => add(k, new THREE76.CylinderGeometry(a, e, h, n), q, at(x, y, z, 0, H2));
+  r("plastic", 1.02, 0.56, 0.24, 0.1, 0, 0.08, 0, c, 0, 0, 6);
+  for (const x of [-1, 1]) add("plastic", new THREE76.SphereGeometry(0.25, 22, 16), c, at(x * 0.46, -0.16, -0.03, 0, 0.2, x * 0.35, [0.82, 1.65, 0.72])), r("dark", 0.3, 0.1, 0.16, 0.04, x * 0.34, 0.36, -0.03, d, 0, 0, 4), add("dark", new THREE76.SphereGeometry(0.1, 12, 8), d, at(x * 0.34, 0.3, -0.16, 0, 0, 0, [1.2, 1, 0.8]));
+  for (const [x, y] of [[-0.34, 0.16], [0.17, -0.06]]) C3("rubber", 0.05, 0.065, 0.1, x, y, 0.15, "#22252b"), C3("rubber", 0.085, 0.075, 0.04, x, y, 0.21, "#3a3f46");
+  for (const [w, h] of [[0.2, 0.065], [0.065, 0.2]]) b("rubber", w, h, 0.05, -0.17, -0.06, 0.13, "#22252b");
+  [["#3fbf5a", 0, -1], ["#e5383b", 1, 0], ["#2f7fe0", -1, 0], ["#ffc531", 0, 1]].forEach(([q, x, y]) => C3("gloss", 0.042, 0.046, 0.05, 0.34 + x * 0.085, 0.16 + y * 0.085, 0.135, q));
+  C3("glow", 0.05, 0.05, 0.02, 0, 0.24, 0.122, "#ffffff"), b("dark", 0.5, 0.18, 0.012, 0, 0.02, -0.122, "#d3d7dc");
+}
+/* the cuddly ones: the arcade's shapes, in ordinary fur */
+function gadFur56(c, shape) {
+  const k = "fur:" + c + shape;
+  if (GMAT56[k]) return GMAT56[k];
+  const t = plushFace56(shape, (x) => { x.fillStyle = c, x.fillRect(0, 0, 512, 256); let sd = 3; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647; x.lineWidth = 1.4; for (let i = 0; i < 5200; i++) { const a = R() * 512, b = R() * 256, d = 1.2 + R(); x.strokeStyle = R() > 0.5 ? "rgba(255,240,215,.2)" : "rgba(40,20,5,.17)", x.beginPath(), x.moveTo(a, b), x.lineTo(a + Math.cos(d) * 7, b + Math.sin(d) * 9), x.stroke(); } });
+  return GMAT56[k] = new THREE76.MeshStandardMaterial({ map: t, vertexColors: true, alphaTest: 0.5, roughness: 0.95, emissive: "#ffffff", emissiveMap: t, emissiveIntensity: 0.06 });
+}
+/* ======== looking at one ======== */
+var GV56 = { on: null };
+var GAD_SEEN56 = (() => { try { return new Set(JSON.parse(localStorage.getItem("osm.gadgets.seen") || "[]")); } catch { return new Set(); } })();
+function gadOwned56() {
+  const G = gadgets();
+  return gadList56().filter((it) => G[it.id] > 0).map((it) => ({ id: it.id, name: it.name, icon: it.icon, desc: it.desc, n: G[it.id], seen: GAD_SEEN56.has(it.id) }));
+}
+/* one size fits the screen: the thing itself, about a metre across, turning about its middle */
+function gadModel56(id) {
+  const g = new THREE76.Group(), m = gadBuild56(id), B = new THREE76.Box3().setFromObject(m), c = B.getCenter(new THREE76.Vector3()), s = B.getSize(new THREE76.Vector3()), k = 1.25 / Math.max(s.x, s.y * 1.1, s.z * 0.9);
+  m.position.copy(c).multiplyScalar(-k), m.scale.setScalar(k), g.add(m), g.userData.r = s.length() / 2 * k, g.userData.flat = s.y < Math.max(s.x, s.z) * 0.4;
+  return g;
+}
+function gadFree56(g) { g && g.traverse((o) => { o.isMesh && !Object.values(ARC.geo).includes(o.geometry) && o.geometry.dispose(); }); }
+/* a little room of lamps for shiny things to shine with, made once */
+var _ge56 = null;
+function gadEnv56() {
+  if (_ge56) return _ge56;
+  const s = new THREE76.Scene(), P = new THREE76.PMREMGenerator(renderer), L = (w, h, x, y, z, c, k) => { const m = new THREE76.Mesh(new THREE76.PlaneGeometry(w, h), new THREE76.MeshBasicMaterial({ color: new THREE76.Color(c).multiplyScalar(k), side: THREE76.DoubleSide })); m.position.set(x, y, z), m.lookAt(0, 0, 0), s.add(m); };
+  s.background = new THREE76.Color("#14110e"), L(5, 3, -3, 5, 4, "#fff0d8", 4.2), L(2, 6, 6, 1, 1, "#ffd8a0", 2.2), L(2, 6, -6, 1, -2, "#a8c8ff", 2.4), L(8, 1.2, 0, -5, 3, "#ffcf98", 0.7), L(3, 3, 1, 3, -6, "#dfe8ff", 1.5);
+  const rt = renderer.getRenderTarget();
+  _ge56 = P.fromScene(s, 0.03).texture, renderer.setRenderTarget(rt), P.dispose(), s.traverse((o) => o.isMesh && (o.geometry.dispose(), o.material.dispose()));
+  return _ge56;
+}
+var GV_DIR56 = { B: [0, 0, -1], U: [0, -1, 0.15], T: [0, 1, 0.15], L: [-1, 0, 0], R: [1, 0, 0] };
+function gadOpen56(id) {
+  const L = gadOwned56();
+  if (!L.length) return hudMsg("NO GADGETS YET · THE SHOPS IN MALLS AND AIRPORTS SELL THEM", 2600), false;
+  if (vr.presenting) return gadVr56(id || L[0].id);
+  gadClose56(true);
+  const el = document.createElement("div");
+  el.id = "gadUi";
+  el.className = "gad56";
+  el.innerHTML = `<style>body.gadOn>*:not(#gadUi):not([data-gl56]){visibility:hidden!important;opacity:0!important;pointer-events:none!important}body.gadOn>*:not(#gadUi):not([data-gl56]) *{visibility:hidden!important}.gad56{position:fixed;inset:0;z-index:60;touch-action:none;user-select:none;-webkit-user-select:none;color:#ece6d8;font-family:Georgia,'Times New Roman',serif;background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 32%,rgba(0,0,0,.72) 100%)}.gad56 .t{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));right:84px;pointer-events:none}.gad56 h2{margin:0;font-size:clamp(23px,4.4vw,36px);font-weight:500;letter-spacing:.01em}.gad56 .t small{display:block;margin-top:5px;font-size:15px;opacity:.72}.gad56 .x{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:50px;height:50px;border:1px solid rgba(236,230,216,.4);border-radius:50%;background:rgba(10,10,10,.5);color:#ece6d8;font-size:22px}.gad56 .d{position:absolute;left:0;right:0;bottom:calc(104px + env(safe-area-inset-bottom));padding:0 22px;text-align:center;font-size:clamp(16px,2.6vw,20px);line-height:1.45;pointer-events:none;text-shadow:0 1px 6px #000;min-height:3em}.gad56 .d b{display:inline-block;max-width:34em;font-weight:400}.gad56 .k{position:absolute;left:50%;bottom:calc(178px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:46px;padding:10px 20px;border:1px solid #d9b45a;border-radius:3px;background:rgba(24,18,8,.82);color:#f3dca0;font:600 16px Georgia,serif;opacity:0;pointer-events:none;transition:opacity .25s}.gad56 .k.on{opacity:1;pointer-events:auto}.gad56 .l{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom);display:flex;gap:8px;overflow-x:auto;padding:10px max(16px,env(safe-area-inset-left)) 14px;touch-action:pan-x;scrollbar-width:none}.gad56 .l button{flex:0 0 68px;height:68px;border:1px solid rgba(236,230,216,.22);border-radius:4px;background:rgba(16,15,13,.72);color:#ece6d8;font-size:28px;position:relative}.gad56 .l button.on{border-color:#d9b45a;background:rgba(66,50,20,.82)}.gad56 .l i{position:absolute;right:4px;bottom:3px;font:600 13px system-ui,sans-serif;opacity:.85}.gad56 .l em{position:absolute;left:5px;top:3px;font:600 12px system-ui;color:#d9b45a}</style>
+  <div class="t"><h2></h2><small></small></div><button class="x" aria-label="Close">✕</button><button class="k">Look closer</button><div class="d"><b></b></div><div class="l">${L.map((q) => `<button data-g="${q.id}" aria-label="${escapeHtml(q.name)}">${q.icon}${q.n > 1 ? `<i>×${q.n}</i>` : ""}${q.seen ? "<em>✓</em>" : ""}</button>`).join("")}</div>`;
+  document.body.appendChild(el), renderer.domElement.dataset.gl56 = "1", document.body.classList.add("gadOn");
+  const sc = new THREE76.Scene(), cam = new THREE76.PerspectiveCamera(32, 1, 0.1, 30), key = new THREE76.DirectionalLight("#fff0d6", 2.5), rim = new THREE76.DirectionalLight("#9cc4ff", 1.9), fl = new THREE76.DirectionalLight("#ffd9a8", 0.7);
+  key.position.set(1.6, 2.4, 2.6), rim.position.set(-2.4, 1.2, -2.2), fl.position.set(-1.5, -1.6, 2), sc.add(key, rim, fl, new THREE76.HemisphereLight("#cfd8e8", "#3a2f26", 0.35)), sc.background = new THREE76.Color("#0d0c0b");
+  try {
+    sc.environment = gadEnv56();
+  } catch {
+  }
+  /* a pool of light behind it, and dust in the air */
+  const bk = new THREE76.Mesh(new THREE76.PlaneGeometry(9, 9), new THREE76.MeshBasicMaterial({ map: tiTex55(256, 256, (x) => { const g = x.createRadialGradient(128, 118, 4, 128, 128, 128); g.addColorStop(0, "#4a4034"), g.addColorStop(0.45, "#241f1a"), g.addColorStop(1, "#0d0c0b"), x.fillStyle = g, x.fillRect(0, 0, 256, 256); }, false), depthWrite: false, toneMapped: false })), dn = 60, dp = new Float32Array(dn * 3);
+  for (let i = 0; i < dn; i++) dp.set([(Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2], i * 3);
+  const dg = new THREE76.BufferGeometry(); dg.setAttribute("position", new THREE76.BufferAttribute(dp, 3));
+  const du = new THREE76.Points(dg, new THREE76.PointsMaterial({ size: 0.012, color: "#ffe2b0", transparent: true, opacity: 0.35, depthWrite: false })), gl = new THREE76.Sprite(new THREE76.SpriteMaterial({ map: tiTex55(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "#fff"), g.addColorStop(0.2, "rgba(255,230,170,.8)"), g.addColorStop(1, "rgba(255,210,120,0)"), x.fillStyle = g, x.fillRect(0, 0, 64, 64), x.fillStyle = "rgba(255,245,215,.9)", x.fillRect(31, 2, 2, 60), x.fillRect(2, 31, 60, 2); }, false), transparent: true, depthWrite: false }));
+  bk.position.z = -2.6, sc.add(bk, du, gl);
+  const V = GV56.on = { el, sc, cam, du, gl, was: paused, id: "", g: null, q: new THREE76.Quaternion(), vx: 0, vy: 0, z: 1, zt: 1, t: 0, ty: 0, txt: "", fx: 0, open: false, P: new Map(), pd: 0, moved: 0, bk };
+  paused = true;
+  for (const k in keys) keys[k] = false;
+  for (const k in touchKeys) touchKeys[k] = false;
+  const stop = (e) => e.stopPropagation();
+  for (const n of ["pointerdown", "touchstart", "touchmove", "wheel", "click", "mousedown"]) el.addEventListener(n, stop, { passive: n !== "wheel" });
+  el.addEventListener("pointerdown", (e) => { if (e.target.closest("button,.l")) return; V.P.set(e.pointerId, [e.clientX, e.clientY]), V.pd = 0, V.moved = 1; try { el.setPointerCapture(e.pointerId); } catch {} });
+  el.addEventListener("pointermove", (e) => {
+    const p = V.P.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1];
+    p[0] = e.clientX, p[1] = e.clientY;
+    if (V.P.size > 1) { const [a, b] = [...V.P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); V.pd && (V.zt = Math.max(0.4, Math.min(2.3, V.zt * V.pd / d))), V.pd = d; return; }
+    const k = 5.2 / Math.min(innerWidth, innerHeight);
+    V.vx = dx * k / 0.016 * 0.35 + V.vx * 0.3, V.vy = dy * k / 0.016 * 0.35 + V.vy * 0.3, gadTurn56(V, dx * k, dy * k);
+  });
+  const up = (e) => { V.P.delete(e.pointerId), V.pd = 0; };
+  el.addEventListener("pointerup", up), el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", (e) => { e.preventDefault(), V.zt = Math.max(0.4, Math.min(2.3, V.zt * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  el.querySelector(".x").onclick = () => (Audio2.click(), gadClose56());
+  el.querySelector(".k").onclick = () => gadSecret56();
+  el.querySelector(".l").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); b && (Audio2.click(), gadShow56(b.dataset.g)); });
+  V.key = (e) => { if (e.code === "Escape" || e.code === "KeyB") e.preventDefault(), e.stopPropagation(), gadClose56(); else if (e.code === "Enter" || e.code === "Space" || e.code === "KeyE") e.preventDefault(), e.stopPropagation(), gadSecret56(); else if (/^(Arrow|Key[WASDQ])/.test(e.code)) { e.preventDefault(), e.stopPropagation(); const d = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }[e.code]; d && (V.vx += d[0] * 1.6, V.vy += d[1] * 1.6, V.moved = 1); if (e.code === "KeyQ") { const i = L.findIndex((q) => q.id === V.id); gadShow56(L[(i + 1) % L.length].id); } } };
+  addEventListener("keydown", V.key, true);
+  gadShow56(L.some((q) => q.id === id) ? id : L[0].id);
+  return true;
+}
+/* drag it and it goes the way your finger does, whichever way up it is */
+var _gq56 = null;
+function gadTurn56(V, ax, ay) {
+  const Q = _gq56 || (_gq56 = [new THREE76.Quaternion(), new THREE76.Vector3(0, 1, 0), new THREE76.Vector3(1, 0, 0)]);
+  V.q.premultiply(Q[0].setFromAxisAngle(Q[1], ax)).premultiply(Q[0].setFromAxisAngle(Q[2], ay)).normalize();
+}
+function gadShow56(id) {
+  const V = GV56.on, it = gadList56().find((q) => q.id === id);
+  if (!V || !it) return;
+  if (V.g) V.sc.remove(V.g), gadFree56(V.g);
+  V.id = id, V.g = gadModel56(id), V.sc.add(V.g), V.q.identity(), gadTurn56(V, -0.5, V.g.userData.flat ? 0.75 : 0.2), V.vx = V.vy = 0, V.zt = 1, V.z = 1.7, V.open = false, V.moved = 0, V.txt = it.desc, V.ty = 0, V.fx = 0;
+  const own = gadOwned56(), n = own.filter((q) => q.seen).length;
+  V.el.querySelector("h2").textContent = it.name, V.el.querySelector("small").textContent = `${own.length} kind${own.length === 1 ? "" : "s"} owned · ${n} fully examined`;
+  V.el.querySelectorAll("[data-g]").forEach((b) => { b.classList.toggle("on", b.dataset.g === id); b.dataset.g === id && b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); });
+  V.el.querySelector(".k").classList.remove("on");
+  try { Audio2.thud(0.12); } catch {}
+}
+function gadSecret56() {
+  const V = GV56.on, S6 = V && GAD_SEC56[V.id];
+  if (!V || !S6 || V.fx < 1 || V.open) return;
+  V.open = true, V.txt = S6[1], V.ty = 0, V.zt = 0.78;
+  const first = !GAD_SEEN56.has(V.id);
+  GAD_SEEN56.add(V.id);
+  try { localStorage.setItem("osm.gadgets.seen", JSON.stringify([...GAD_SEEN56])); } catch {}
+  const b = V.el.querySelector(`[data-g="${V.id}"]`);
+  first && b && b.insertAdjacentHTML("beforeend", "<em>✓</em>");
+  const own = gadOwned56();
+  V.el.querySelector("small").textContent = `${own.length} kind${own.length === 1 ? "" : "s"} owned · ${own.filter((q) => q.seen).length} fully examined`, V.el.querySelector(".k").classList.remove("on");
+  try { Audio2.chime(first ? 9 : 4); } catch {}
+}
+function gadClose56(quiet) {
+  const V = GV56.on;
+  if (!V) return;
+  GV56.on = null, paused = V.was, V.el.remove(), document.body.classList.remove("gadOn"), removeEventListener("keydown", V.key, true), gadFree56(V.g), V.bk.material.map.dispose(), V.bk.geometry.dispose(), V.du.geometry.dispose(), V.gl.material.map.dispose();
+}
+/* instead of the world, while one's being looked at */
+function gadDraw56(dt) {
+  const V = GV56.on;
+  if (!V) return false;
+  if (vr.presenting) return gadClose56(), false;
+  V.t += dt;
+  const held = V.P.size === 1, rd = Math.exp(-dt * (held ? 18 : V.moved ? 2.6 : 0.0));
+  if (!V.moved) V.q.multiply((V.yq || (V.yq = new THREE76.Quaternion())).setFromAxisAngle(V.yx || (V.yx = new THREE76.Vector3(0, 1, 0)), 0.45 * dt));
+  else if (!held) gadTurn56(V, V.vx * dt, V.vy * dt);
+  V.vx *= rd, V.vy *= rd;
+  V.z += (V.zt - V.z) * Math.min(1, dt * 7), V.g.quaternion.copy(V.q), V.g.position.y = Math.sin(V.t * 0.9) * 0.012;
+  const A = innerWidth / innerHeight, C = V.cam, fit = A < 1 ? 1 / Math.max(0.5, A) * 0.92 : 1;
+  C.aspect = A, C.position.set(0, 0.02, (A < 1 ? 3.2 : 3.6) * fit * V.z), C.lookAt(0, A < 1 ? -0.02 : -0.2, 0), C.updateProjectionMatrix();
+  V.bk.scale.set(Math.max(1, A), 1, 1);
+  const P = V.du.geometry.attributes.position;
+  for (let i = 0; i < P.count; i++) P.setY(i, (P.getY(i) + dt * 0.03 + 1.5) % 3 - 1.5), P.setX(i, P.getX(i) + Math.sin(V.t * 0.4 + i) * dt * 0.02);
+  P.needsUpdate = true;
+  /* has the side with something on it come round? */
+  const S6 = GAD_SEC56[V.id], v = V.v || (V.v = new THREE76.Vector3());
+  if (S6) {
+    v.set(...GV_DIR56[S6[0]]).normalize().applyQuaternion(V.q);
+    const see = v.z > 0.72 && V.moved;
+    V.fx = see ? Math.min(1, V.fx + dt * 2.2) : Math.max(0, V.fx - dt * 3), V.el.querySelector(".k").classList.toggle("on", V.fx >= 1 && !V.open);
+    const k = Math.max(0, (v.z - 0.1) / 0.9) * (V.open ? 0 : 1) * (0.6 + 0.4 * Math.sin(V.t * 2));
+    V.gl.position.copy(v).multiplyScalar(Math.min(0.6, V.g.userData.r * 0.62)), V.gl.position.z += 0.25, V.gl.material.opacity = k * 0.8, V.gl.scale.setScalar(0.1 + 0.09 * k);
+  } else V.gl.material.opacity = 0;
+  if (V.ty < V.txt.length) V.ty = Math.min(V.txt.length, V.ty + dt * 42), V.el.querySelector(".d b").textContent = V.txt.slice(0, V.ty | 0);
+  const pg = padsGp56();
+  if (pg) { const X = (i) => Math.abs(pg.axes[i] || 0) > 0.14 ? pg.axes[i] : 0; const x = X(0) + X(2), y = X(1) + X(3); if (x || y) V.vx = x * 2.6, V.vy = y * 2.6, V.moved = 1; const bt = pg.buttons, d = (i) => bt[i] && bt[i].pressed; if (d(0) && !V.a0) gadSecret56(); if (d(1) && !V.a1) return gadClose56(), false; if ((d(4) || d(5)) && !V.a4) { const L = gadOwned56(), i = L.findIndex((q) => q.id === V.id); gadShow56(L[(i + (d(5) ? 1 : L.length - 1)) % L.length].id); } V.a0 = d(0), V.a1 = d(1), V.a4 = d(4) || d(5), V.zt = Math.max(0.4, Math.min(2.3, V.zt + ((bt[6] ? bt[6].value : 0) - (bt[7] ? bt[7].value : 0)) * dt * 1.5)); }
+  renderer.setRenderTarget(null), renderer.clear(), renderer.render(V.sc, C);
+  return true;
+}
+function padsGp56() { try { return [...navigator.getGamepads()].find((q) => q && q.connected) || null; } catch { return null; } }
+/* ---- with a headset on: it turns up in front of you. Squeeze to take hold of it ---- */
+function gadVr56(id) {
+  const was = GV56.vr;
+  if (was) scene.remove(was.g), gadFree56(was.g), GV56.vr = null;
+  if (was && was.id === id) return hudMsg("PUT AWAY", 1200), true;
+  const it = gadList56().find((q) => q.id === id);
+  if (!it) return false;
+  const g = gadModel56(id), p = camera.getWorldPosition(new THREE76.Vector3()), d = camera.getWorldDirection(new THREE76.Vector3()).setY(0).normalize();
+  g.scale.setScalar(0.27), g.position.copy(p).addScaledVector(d, 0.5).add(new THREE76.Vector3(0, -0.16, 0)), g.rotation.y = Math.atan2(-d.x, -d.z), scene.add(g), GV56.vr = { id, g, h: null, m: new THREE76.Matrix4(), t: 0, sec: 0 };
+  hudMsg(`${it.icon} ${it.name.toUpperCase()} · SQUEEZE TO PICK IT UP AND TURN IT OVER`, 3200);
+  return true;
+}
+function gadVrStep56(dt) {
+  const V = GV56.vr;
+  if (!V) return;
+  const c = camera.getWorldPosition(V.c || (V.c = new THREE76.Vector3())), p = V.p || (V.p = new THREE76.Vector3()), M = V.M || (V.M = new THREE76.Matrix4());
+  if (!vr.presenting || c.distanceTo(V.g.position) > 2.6) return scene.remove(V.g), gadFree56(V.g), GV56.vr = null, void 0;
+  if (V.h && (!V.h.src || !vr.squeezing(V.h))) V.h.grabbed = false, V.h = null;
+  if (!V.h) for (const h of vr.hands || []) { if (!h.src || h.grabbed || h.phone || !vr.squeezing(h)) continue; vr.palmPos ? vr.palmPos(h, p) : h.grip.getWorldPosition(p); if (p.distanceTo(V.g.position) < 0.24) { V.h = h, h.grabbed = true, V.g.updateMatrixWorld(true), h.grip.updateMatrixWorld(true), V.m.copy(h.grip.matrixWorld).invert().multiply(V.g.matrixWorld); try { vr.pulse(0.4, 25, h.src.handedness); } catch {} break; } }
+  if (V.h) V.h.grip.updateMatrixWorld(true), M.multiplyMatrices(V.h.grip.matrixWorld, V.m), M.decompose(V.g.position, V.g.quaternion, V.g.scale);
+  const S6 = GAD_SEC56[V.id];
+  if (S6 && V.h) { p.set(...GV_DIR56[S6[0]]).normalize().applyQuaternion(V.g.quaternion); const to = c.clone().sub(V.g.position).normalize(); V.sec = p.dot(to) > 0.75 ? V.sec + dt : 0; if (V.sec > 0.9 && V.said !== V.id) { V.said = V.id, GAD_SEEN56.add(V.id), hudMsg("🔎 " + S6[1].toUpperCase(), 6e3); try { localStorage.setItem("osm.gadgets.seen", JSON.stringify([...GAD_SEEN56])), Audio2.chime(9); } catch {} } }
+}
+function plushFace56(s, top) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const x = c.getContext("2d"), F3 = PLUSH_FACE56[s] || PLUSH_FACE[s] || [210, 385, 1, "u"];
+  x.fillStyle = "#fff", x.fillRect(0, 0, 512, 256), top && top(x), x.fillStyle = "#fff", x.fillRect(0, 0, 512, 10);
+  x.save(), x.translate(0, 256), x.scale(0.5, 0.32);
+  for (const q of [-1, 1]) {
+    const ex = 512 + q * F3[0], ey = F3[1], k = F3[2], ell = (a, b, c2, d, f) => { x.fillStyle = f, x.beginPath(), x.ellipse(a, b, c2, d, 0, 0, 7), x.fill(); };
+    ell(ex + q * 72 * k, ey + 118 * k, 58 * k, 30 * k, "#ff8fae"), ell(ex, ey, 108 * k, 122 * k, "#3a3242"), ell(ex, ey, 101 * k, 115 * k, "#ffffff");
+    const ix = ex - q * 14 * k, iy = ey + 4 * k, g = x.createLinearGradient(0, iy - 85 * k, 0, iy + 85 * k);
+    [["#032c36", 0], ["#045666", 0.32], ["#00b8c8", 0.66], ["#6af5fa", 1]].forEach(([f, o]) => g.addColorStop(o, f));
+    ell(ix, iy, 74 * k, 85 * k, g), ell(ix - 22 * k, iy - 28 * k, 28 * k, 28 * k, "#ffffff"), ell(ix + 26 * k, iy + 34 * k, 11 * k, 11 * k, "#ffffff");
+  }
+  if (F3[3]) { const sy = F3[1] + 112 * F3[2]; x.strokeStyle = "#2d2226", x.lineWidth = 14, x.lineCap = "round"; for (const [ax, r] of F3[3] === "cat" ? [[-22, 22], [22, 22]] : [[0, 40]]) x.beginPath(), x.arc(512 + ax, sy - r * 0.4, r, 0.12 * Math.PI, 0.88 * Math.PI), x.stroke(); }
+  x.restore();
+  const t = new THREE76.CanvasTexture(c);
+  return t.colorSpace = THREE76.SRGBColorSpace, t.anisotropy = 4, t;
 }
 function startMenu() {
   trail9("main menu");
@@ -155491,7 +156677,8 @@ var PLUSH = [
   ["candy", "Candy Unicorn", "Epic", "🦄", 1, 0.46],
   ["chrome", "Chrome Shark", "Legendary", "🦈", 1.45, 0.6],
   ["galaxy", "Galaxy Narwhal", "Legendary", "🌌", 1.1, 0.5],
-  ["holo", "Hologram Dino", "Legendary", "🦖", 1.05, 0.56]
+  ["holo", "Hologram Dino", "Legendary", "🦖", 1.05, 0.56],
+  ...plushList56()
 ].map(([t, name, rar, icon, wt, slip]) => ({ t, name, rar, icon, wt, slip }));
 var PLUSH_ITEMS = [...PLUSH.map((p) => ({ id: "pl_" + p.t, t: p.t, name: p.name, icon: p.icon, price: 0, place: "plush", kind: "use", plush: 1, desc: p.rar })), ...PLUSH.slice(0, 12).map((p) => ({ id: "pm_" + p.t, t: p.t, mini: 1, name: "Mini " + p.name, icon: p.icon, price: 0, place: "plush", kind: "use", plush: 1, desc: p.rar + " · capsule size" }))];
 /* the order a display is saved in: the first twelve, their minis, then everything since */
@@ -156155,6 +157342,18 @@ function clothShopOpen(p) {
         clothRender();
         return;
       }
+      const sb = e.target.closest("[data-cl-sub56]");
+      if (sb) {
+        clothRender.s = sb.dataset.clSub56;
+        Audio2.click();
+        clothRender();
+        return;
+      }
+      if (e.target.closest("[data-cl-more56]")) {
+        clothRender.n += 60;
+        clothRender();
+        return;
+      }
       const b = e.target.closest("[data-cl-buy]");
       if (!b) return;
       toast(clothBuy(b.dataset.clBuy), 2200);
@@ -156185,15 +157384,31 @@ function clothSwatch(c) {
   }
   return c.sw;
 }
+/* the little squares of cloth are painted a few at a time, after the list's up */
+function swatch56() {
+  clearTimeout(swatch56.t);
+  const L = clothEl ? [...clothEl.querySelectorAll("[data-sw56]")] : [];
+  if (!L.length) return;
+  swatch56.t = setTimeout(() => {
+    for (const el of L.slice(0, 4)) {
+      const c = CLOTH_BY[el.dataset.sw56];
+      el.removeAttribute("data-sw56");
+      if (c && clothSwatch(c)) el.style.background = `url(${c.sw}) center/cover`;
+    }
+    if (!clothEl.hidden) swatch56();
+  }, 24);
+}
 function clothRender() {
   const p = clothAt, store = p.mm ? "mm" : "kcl", ord = Object.fromEntries(WEAR_SLOTS.map((s, i) => [s[0], i])), list = CLOTHES.filter((c) => c.store === store).sort((a, b) => ord[a.slot] - ord[b.slot]), inD = (c, k) => k === "br9" ? !!c.br : c.slot === k, deps = [...list.some((c) => c.br) ? [["br9", "✨ Designer labels"]] : [], ...WEAR_SLOTS.filter(([k]) => list.some((c) => c.slot === k))], dep = deps.some(([k]) => k === clothRender.d) ? clothRender.d : deps[0][0];
   clothEl.querySelector("[data-cl-title]").textContent = p.mm ? "🏷️ Mall Mart · Bikes, Camping & Clothing" : "🏷️ KC Lenny's · Apparel";
   clothEl.querySelector("[data-cl-sub]").textContent = `You have $${wallet().toLocaleString()} · what you buy goes in a bag: take it home and put it away at your closet, then wear it`;
   const slotN = Object.fromEntries(WEAR_SLOTS);
-  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? pedShopHtml() + campShopHtml() : "") + `<div class="dseg" style="margin:10px 0 6px">${deps.map(([k, n]) => `<button class="${k === dep ? "on" : ""}" data-cl-dep="${k}">${n} · ${list.filter((c) => inD(c, k)).length}</button>`).join("")}</div><div class="gr-shelf">${list.filter((c) => inD(c, dep)).map((c, i) => {
+  const all56 = list.filter((c) => inD(c, dep)), subs56 = dep === "br9" ? [] : ["All", ...new Set(all56.map((c) => bgShelf9(c)[1]))], sub56 = subs56.includes(clothRender.s) ? clothRender.s : subs56[0], show56 = sub56 && sub56 !== "All" ? all56.filter((c) => bgShelf9(c)[1] === sub56) : all56, cap56 = clothRender.k === dep + sub56 ? clothRender.n : (clothRender.k = dep + sub56, clothRender.n = 60);
+  clothEl.querySelector(".gr-body").innerHTML = (p.mm ? pedShopHtml() + campShopHtml() : "") + `<div class="dseg" style="margin:10px 0 6px">${deps.map(([k, n]) => `<button class="${k === dep ? "on" : ""}" data-cl-dep="${k}">${n} · ${list.filter((c) => inD(c, k)).length}</button>`).join("")}</div>${subs56.length > 1 ? `<div class="dseg" style="margin:0 0 6px">${subs56.map((q) => `<button class="${q === sub56 ? "on" : ""}" data-cl-sub56="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join("")}</div>` : ""}<div class="gr-shelf">${show56.slice(0, cap56).map((c, i) => {
     const own = wardrobe.has(c.id), bag = bagged(c.id), hd = !i ? `<b style="grid-column:1/-1;flex-basis:100%;margin-top:8px">${dep === "br9" ? "Designer labels" : slotN[c.slot] || ""}</b>` : "";
-    return `${hd}<div class="gr-item"><i style="background:${c.pat || c.mk || c.type === "flannel" ? `url(${clothSwatch(c)}) center/cover` : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.slot === "shoes" && c.acc ? `linear-gradient(160deg,${c.col} 64%,${c.acc} 64%)` : c.kit && c.col2 ? `linear-gradient(135deg,${c.col} 62%,${c.col2} 62%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
-  }).join("")}</div>`;
+    return `${hd}<div class="gr-item"><i ${(c.pat || c.mk || c.type === "flannel") && !c.sw ? `data-sw56="${c.id}"` : ""} style="background:${c.pat || c.mk || c.type === "flannel" ? c.sw ? `url(${c.sw}) center/cover` : c.col : c.sleeve ? `linear-gradient(90deg,${c.sleeve} 26%,${c.col} 26% 74%,${c.sleeve} 74%)` : c.slot === "shoes" && c.acc ? `linear-gradient(160deg,${c.col} 64%,${c.acc} 64%)` : c.kit && c.col2 ? `linear-gradient(135deg,${c.col} 62%,${c.col2} 62%)` : c.col};border-radius:10px;width:34px;height:34px;display:inline-block"></i><b>${c.name}<small>${slotN[c.slot]} · $${c.price}</small></b><span>${own ? '<button class="ghost sm" disabled>Owned</button>' : bag ? '<button class="ghost sm" disabled>In your bag</button>' : `<button class="primary" data-cl-buy="${c.id}">Buy · $${c.price}</button>`}</span></div>`;
+  }).join("")}</div>${cap56 < show56.length ? `<button class="ghost" style="width:100%;margin:10px 0" data-cl-more56>Show more · ${show56.length - cap56} left</button>` : ""}`;
+  swatch56();
   if (p.mm) campBindSw(clothEl.querySelector(".gr-body"));
   if (p.mm) pedBind(clothEl.querySelector(".gr-body"), clothRender);
 }
@@ -159833,13 +161048,21 @@ var bungleOrders = (() => {
     return [];
   }
 })();
+var BG_IT56 = /* @__PURE__ */ new Map();
+function bgItem56(m, way, bag) {
+  let q = BG_IT56.get(m.id);
+  if (!q) BG_IT56.set(m.id, q = { id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat, kind: m.kind, slot: m.slot, inf: bgInfo9(CLOTH_BY[m.id]) });
+  q.way = way.has(m.id), q.own = wardrobe.has(m.id) || bag.has(m.id);
+  return q;
+}
 var saveBungle = () => {
   try {
     localStorage.setItem(BUNGLE_KEY, JSON.stringify(bungleOrders));
   } catch {
   }
 };
-var BUNGLE_ITEMS = () => [...HBOX_SHOP.filter((m) => !/_used$/.test(m.id)).map((m) => ({ ...m, cat: "games" })), ...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" || m.id === "bong" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" })), ...CLOTHES.map((c) => ({ id: c.id, name: c.name, price: Math.ceil(c.price * 1.05), icon: { hat: "🧢", mask: "🎭", eyes: "🕶️", shoes: "👟", bottom: "👖", outer: "🧥", acc: "🧣" }[c.slot] || "👕", slot: c.slot, desc: (c.store === "mm" ? "Mall Mart" : "KC Lenny's") + " · " + (Object.fromEntries(WEAR_SLOTS)[c.slot] || ""), cat: "cl_" + c.store, cloth: true })), ...CAMP_GEAR.map((g) => ({ ...g, price: Math.ceil(g.price * 1.05), cat: "camp" })), ...PED_GOODS.map((g) => ({ ...g, price: Math.ceil(g.price * 1.1 - 1e-6), cat: "wheels" }))];
+var BG_CL56 = null, bgCl56 = () => BG_CL56 || (BG_CL56 = [...CLOTHES.map((c) => ({ id: c.id, name: c.name, price: Math.ceil(c.price * 1.05), icon: { hat: "🧢", mask: "🎭", eyes: "🕶️", shoes: "👟", bottom: "👖", outer: "🧥", acc: "🧣" }[c.slot] || "👕", slot: c.slot, desc: (c.store === "mm" ? "Mall Mart" : "KC Lenny's") + " · " + (Object.fromEntries(WEAR_SLOTS)[c.slot] || ""), cat: "cl_" + c.store, cloth: true }))]);
+var BUNGLE_ITEMS = () => [...HBOX_SHOP.filter((m) => !/_used$/.test(m.id)).map((m) => ({ ...m, cat: "games" })), ...ONLINE_MENU.map((m) => ({ ...m, cat: m.id === "teacigs" || m.id === "bong" ? "exclusive" : "drinks" })), ...WIC_MENU.map((m) => ({ ...m, cat: "food" })), ...PIZZA_MENU.map((m) => ({ ...m, cat: "food" })), ...SHOP_MENU.map((m) => ({ ...m, cat: "snacks" })), ...bgCl56(), ...CAMP_GEAR.map((g) => ({ ...g, price: Math.ceil(g.price * 1.05), cat: "camp" })), ...PED_GOODS.map((g) => ({ ...g, price: Math.ceil(g.price * 1.1 - 1e-6), cat: "wheels" }))];
 function bungleBuy(id) {
   const it = BUNGLE_ITEMS().find((m) => m.id === id);
   if (!it) return "Not sold on Bungle";
@@ -171275,6 +172498,7 @@ var ARC = { list: [], mach: /* @__PURE__ */ new Map(), mem: /* @__PURE__ */ new 
 var CLAW_COST = 10, GUM_COST = 1, CLW = 0.165, CLW_RAIL = 5.3, CLW_CX = -2.18, CLW_CZ = 1.42;
 /* one sheet per plushie: its material pattern on the top half, its face on the bottom half, and a white strip for plain colours */
 function plushMat(t2) {
+  if (PL56[t2]) return ARC.mat[t2] || plushMat56(t2);
   if (ARC.mat[t2]) return ARC.mat[t2];
   const c = document.createElement("canvas");
   c.width = c.height = 512;
@@ -171724,6 +172948,7 @@ function arcMerge(parts, uvs = true) {
 }
 /* the twelve characters. Units as in the machine: about 1 tall, feet at 0, facing +z */
 function plushGeo(t2, far) {
+  if (PL56[t2]) t2 = PL56[t2].s;
   const key2 = t2 + (far ? "~" : "");
   if (ARC.geo[key2]) return ARC.geo[key2];
   /* a lighter version for the pile in the machine and the shelf at home */
@@ -171930,7 +173155,8 @@ function plushGeo(t2, far) {
     h(Sp(0.17, 12, 9), 0, -0.1, 0.25, { sx: 1.15, sy: 0.75, sz: 1 });
     add2(Co(0.17, 0.46, 9), 0, 0.17, -0.34, { rx: -Math.PI / 2 + 0.12 });
     for (const [y, z, q] of [[0.94, -0.14, 0.075], [0.78, -0.32, 0.085], [0.54, -0.33, 0.08], [0.38, -0.34, 0.075], [0.28, -0.46, 0.055]]) add2(Co(q, q * 1.9, 4), 0, y, z, { rx: -0.9, sx: 0.4, c: "#ff5fa2" });
-  } else {
+  } else if (PLUSH_FACE56[t2]) plushShape56(t2, { add2, h, both, limbs, Sp, Co, Cy });
+  else {
     limbs(0.28, 0.19);
     both((s) => {
       add2(Sp(0.14, 9, 6), s * 0.31, 0.44, -0.14, { sx: 1.4, sy: 0.25, sz: 0.85, rz: s * 0.35, c: "#dff2ff" });
@@ -172673,18 +173899,20 @@ function plushDisplay(o, p, code) {
   for (const [q] of L) Q.push(q);
   for (let k = 2; k < 36 && Q.length < col3 * 4; k++) for (const [q, n] of L) if (n >= k && Q.length < col3 * 4) Q.push(q);
   Q.sort((a, b) => (a.mini || 0) - (b.mini || 0));
+  /* more kinds than places: two deep, the back row standing on a step */
+  const two = Q.length > col3 * 4, per = two ? Math.ceil(Math.min(Q.length, col3 * 11) / 4) : col3, fr = two ? Math.ceil(per / 2) : per;
   const by = /* @__PURE__ */ new Map(), O3 = new THREE76.Object3D();
-  Q.slice(0, col3 * 4).forEach((q, i) => {
+  Q.slice(0, per * 4).forEach((q, i) => {
     if (!by.has(q.t)) by.set(q.t, []);
     by.get(q.t).push([q, i]);
   });
   for (const [t2, A] of by) {
     const m = new THREE76.InstancedMesh(plushGeo(t2, true), plushMat(t2), A.length);
     A.forEach(([q, i], k) => {
-      const r = 3 - Math.floor(i / col3), c = i % col3;
-      O3.position.set(cx + f * (c - (col3 - 1) / 2) * (w2 - 0.14) / col3, sy(r) + 0.012, cz + f * 0.02);
+      const r = 3 - Math.floor(i / per), c0 = i % per, bk = two && c0 >= fr, c = bk ? c0 - fr : c0, nn = bk ? per - fr : fr;
+      O3.position.set(cx + f * (c - (nn - 1) / 2) * (w2 - 0.14) / Math.max(nn, fr), sy(r) + 0.012 + (bk ? 0.1 : 0), cz + f * (two ? bk ? -0.07 : 0.075 : 0.02));
       O3.rotation.set(0, (f > 0 ? 0 : Math.PI) + Math.sin(i * 2.7) * 0.22, 0);
-      O3.scale.setScalar(q.mini ? 0.15 : 0.225);
+      O3.scale.setScalar((q.mini ? 0.15 : 0.225) * (two ? Math.min(0.84, 0.88 * col3 / fr) : 1));
       O3.updateMatrix();
       m.setMatrixAt(k, O3.matrix);
     });
@@ -184189,6 +185417,8 @@ function frame(now) {
   try {
     mirrorStep(dt);
     tiStep55();
+    PLT56.value = (PLT56.value + dt) % 3600;
+    GV56.vr && gadVrStep56(dt);
   } catch (e) {
     if (!W2.mirFail) {
       W2.mirFail = 1;
@@ -184299,7 +185529,7 @@ function frame(now) {
     if (!W2.skyErr) console.warn("[overpass] sky", W2.skyErr = e);
   }
   PF.m("birds/hud/other");
-  if (opStep46() || lsCover() || sbCover9()) {
+  if (gadDraw56(dt) || opStep46() || lsCover() || sbCover9()) {
     /* nothing to see behind the loading sign */
   } else if (post && look !== "off" && !renderer.xr.isPresenting) {
     try {
@@ -187138,9 +188368,11 @@ var phoneApi = {
   weapons: () => (WPN.WEAPONS || []).map((w2) => ({ id: w2.id, name: w2.name, price: w2.price, desc: w2.desc, stats: wStats(w2), own: arsenal.own.includes(w2.id), on: arsenal.cfg.w === w2.id })),
   buyWeapon: (id) => buyWeaponOnline(id),
   clothPic: (id, os) => bgPic9(id, os),
-  bungle: (way9 = new Set(bungleOrders.flatMap((o) => o.ids))) => ({ items: BUNGLE_ITEMS().map((m) => ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat, kind: m.kind, drunk: m.drunk, slot: m.slot, inf: m.cloth ? bgInfo9(CLOTH_BY[m.id]) : null, way: !!m.cloth && way9.has(m.id), own: m.cloth ? wardrobe.has(m.id) || bagged(m.id) : m.kind === "camp" ? campHas(m.id) : m.kind === "wheels" ? pedOwn(m.ped) : false })), slots: WEAR_SLOTS, mailbox: !!(garage && garage.hasMailbox()), coming: bungleOrders.length, pocket: food.pocket.length }),
+  bungle: (way9 = new Set(bungleOrders.flatMap((o) => o.ids)), bg56 = new Set([...groc.hand, ...groc.trunk].flat())) => ({ items: BUNGLE_ITEMS().map((m) => m.cloth ? bgItem56(m, way9, bg56) : ({ id: m.id, name: m.name, price: m.price, icon: m.icon, desc: m.desc, cat: m.cat, kind: m.kind, drunk: m.drunk, slot: m.slot, inf: m.cloth ? bgInfo9(CLOTH_BY[m.id]) : null, way: !!m.cloth && way9.has(m.id), own: m.cloth ? wardrobe.has(m.id) || bagged(m.id) : m.kind === "camp" ? campHas(m.id) : m.kind === "wheels" ? pedOwn(m.ped) : false })), slots: WEAR_SLOTS, mailbox: !!(garage && garage.hasMailbox()), coming: bungleOrders.length, pocket: food.pocket.length }),
   bungleBuy: (id) => bungleBuy(id),
   metric50: () => metricInfo50(),
+  gadgets56: () => gadOwned56(),
+  gadLook56: (id) => gadOpen56(id),
   fly52: () => {
     const T3 = flyTicket(), h = flyHere(), f = airFrom(), k = (h ? h.code : "") + (T3 ? T3.dest.code : ""), C2 = W2.fly52 || (W2.fly52 = {});
     if (C2.k !== k || performance.now() - C2.t > 8e3) C2.k = k, C2.t = performance.now(), C2.list = airDests().map((a) => flyLite(a, f));
@@ -194714,7 +195946,7 @@ function airShopOpen(S2) {
     return true;
   }
   const own = gadgets(), ownN = Object.values(own).reduce((a, b) => a + b, 0), roomK = (airOf() || {}).bar ? `${(airOf() || {}).name || "The bar"} · 21+` : (airOf() || {}).arcade ? (airOf() || {}).name || "Arcade" : (airOf() || {}).bowl || (airOf() || {}).golf ? (airOf() || {}).name : (airOf() || {}).gamazon ? "Gamazon" : (airOf() || {}).dispo ? "Dispensary · 21+" : (airOf() || {}).jewel || (airOf() || {}).bakery || (airOf() || {}).jungle || (airOf() || {}).hosp ? (airOf() || {}).name : (airOf() || {}).gb ? "GoodBuy" : (airOf() || {}).kind === "mall" ? "In the mall" : "Airside";
-  airPanelShow(S2.name, `${roomK} · you have $${(wallet() | 0).toLocaleString()}${ownN ? ` · ${ownN} gadgets owned` : ""}`, menu.map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => airBuy(it) })));
+  airPanelShow(S2.name, `${roomK} · you have $${(wallet() | 0).toLocaleString()}${ownN ? ` · ${ownN} gadgets owned` : ""}`, [...ownN ? [{ ic: "🔎", name: "Look at what you own", desc: "Pick your gadgets up and turn them over", price: "", go: () => setTimeout(() => gadOpen56(), 30) }] : [], ...menu.map((it) => ({ ic: it.icon, name: it.name, desc: it.desc, price: it.price, close: false, go: () => airBuy(it) }))]);
   return true;
 }
 var GADGET_KEY = "osm.gadgets.v1";
@@ -194820,7 +196052,7 @@ function airBuy(it) {
     } catch {
     }
     const n = Object.values(G2).reduce((a, b) => a + b, 0);
-    return `${it.icon} ${it.name} · it's yours! (${n} gadget${n > 1 ? "s" : ""} owned)`;
+    return `${it.icon} ${it.name} · it's yours! Look at it in Gadgets on your phone`;
   }
   pay(it.price);
   try {
