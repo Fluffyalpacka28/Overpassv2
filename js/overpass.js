@@ -75363,6 +75363,9 @@ function m43Street(V9) {
     if (!t2 || t2.state !== "ready") return;
   }
   V9.po43 = true;
+  shopsAside53(w, q.x, q.z, 170, () => m43Stairs53(V9, A, q, w, a9));
+}
+function m43Stairs53(V9, A, q, w, a9) {
   const i0 = a9.P.findIndex((p) => p.u >= 0), p0 = a9.P[Math.max(0, i0 - 2)], p1 = a9.P[Math.min(a9.P.length - 1, i0 + 2)], sd = A[1] ? 1 : -1, l = hyp2(p1.x - p0.x, p1.z - p0.z) || 1, tx2 = (p1.x - p0.x) / l * sd, tz = (p1.z - p0.z) / l * sd, lines = [A[1], A[-1]].filter(Boolean);
   for (const [id, e] of [["po1", 1], ["po2", -1]]) {
     const nx = -tz * e, nz = tx2 * e, pw = L41_IN[id].w + 1.9, dp = L41.END - L41.CUT;
@@ -75373,9 +75376,9 @@ function m43Street(V9) {
       for (const [fx, fz, c0] of [[-nx, -nz, 0], [tx2, tz, 4], [-tx2, -tz, 4], [nx, nz, 9]]) {
         if (sc0 + c0 > bs) continue;
         const rx = -fz, rz = fx;
-        let ok = true;
-        for (let i = 0; i <= 4 && ok; i++) for (let j = 0; j <= 5 && ok; j++) {
-          const u = (i / 4 - 0.5) * (pw + 0.8), v = -dp / 2 - 0.4 + j / 5 * (dp + 2.6), x = cx + rx * u + fx * v, z = cz + rz * u + fz * v;
+        let ok = !firmHit53(w, cx + fx * 0.9, cz + fz * 0.9, Math.atan2(fx, fz), pw / 2 + 0.4, dp / 2 + 1.3);
+        for (let i = 0; i <= 4 && ok; i++) for (let j = 0; j <= 7 && ok; j++) {
+          const u = (i / 4 - 0.5) * (pw + 0.8), v = -dp / 2 - 0.4 + j / 7 * (dp + 2.6), x = cx + rx * u + fx * v, z = cz + rz * u + fz * v;
           if (w.onRoad(x, z, 0.3) || w.collide(x, z, 0.5) || w.water.inside(x, z) || w.nearTrack && w.nearTrack(x, z, 1.6) || w.openAt && w.openAt(x, z, 0.5) || w.interiorAt(x, z, -0.5)) ok = false;
           for (const A2 of lines) for (const p of A2.P) if (ok && Math.abs(p.x - x) < 5.2 && Math.abs(p.z - z) < 5.2 && hyp2(p.x - x, p.z - z) < 5.2 && p.y > w.elev.at(x, z) - 10.5) ok = false;
         }
@@ -75525,7 +75528,7 @@ function kgSteps(w, V9) {
     kgWires(w, V9, A);
     A.solid.length && V9.close(A, null, V9.group(520));
   });
-  L.push(() => kgStreet(w, V9));
+  L.push(() => shopsAside53(w, V9.ax, V9.az, 380, () => kgStreet(w, V9)));
   L.push(() => kgOldStation(w, V9));
   L.push(() => kgPoi(w, V9));
   return L;
@@ -75539,8 +75542,10 @@ function kgFree(w, V9, w2, d, side, offs, zs, near = 0) {
       const [a, b] = k41At(V9.links[id].out, 0, v), dx = a - V9.ax, dz = b - V9.az, lx = dx * V9.c - dz * V9.s, lz = dx * V9.s + dz * V9.c;
       if (Math.abs(lx - x) < w2 / 2 + 4 && Math.abs(lz - z) < d / 2 + 4) ok = false;
     }
-    for (let i = 0; i <= 4 && ok; i++) for (let j = 0; j <= 4 && ok; j++) {
-      const [a, b] = V9.W(x + (i / 4 - 0.5) * w2, z + (j / 4 - 0.5) * d);
+    if (ok && firmHit53(w, ...V9.W(x, z), V9.th, w2 / 2, d / 2)) ok = false;
+    const ni = Math.max(4, Math.ceil(w2 / 1.7)), nj = Math.max(4, Math.ceil(d / 1.7));
+    for (let i = 0; i <= ni && ok; i++) for (let j = 0; j <= nj && ok; j++) {
+      const [a, b] = V9.W(x + (i / ni - 0.5) * w2, z + (j / nj - 0.5) * d);
       if (w.onRoad(a, b, 0.5) || w.collide(a, b, 0.9) || w.water.inside(a, b) || w.nearTrack && w.nearTrack(a, b, 2.4)) ok = false;
       if (!rd && w.onRoad(a, b, near)) rd = true;
     }
@@ -79863,6 +79868,10 @@ function k41Street(w, V9, id, x, z, nx, big, sg, tint, at9 = null) {
   (V9.links = V9.links || {})[id] = L;
   const [ox, oz] = k41At(L.out, 0, END + 0.3);
   V9.gates[id] = { id, x: ox, y: gy, z: oz, fx: Math.sin(th), fz: Math.cos(th), yaw: th };
+  {
+    const [kx, kz] = k41At(L.out, 0, (CUT - 1 + END + 6.5) / 2);
+    keepAdd53(w, t2.key, kx, kz, th, pw / 2 + 1, (END + 7.5 - CUT) / 2, "the way down to the trams");
+  }
   return L;
 }
 /* the height of its floor at (x, z), or null when that isn't in one. curY: how high up you are (the landing's under the pavement) */
@@ -89405,6 +89414,7 @@ var World = class {
   }
   claimHit(x, z, yaw, hw, hd, pad = 0.4) {
     if (this.lmZoneHit(x, z, yaw, hw, hd, pad) || funHit(this, x, z, Math.max(hw, hd) * 0.8 + pad)) return true;
+    for (const q of doors53(this)) if (over53([x, z, yaw, hw, hd], q, pad)) return true;
     const L = this.claims;
     if (!L || !L.length) return false;
     const R5 = hyp2(hw, hd) + pad;
@@ -89548,11 +89558,15 @@ var World = class {
     this.mallSpots = this.mallSpots || [];
     if (gb === true) gb = "gb";
     /* playing with friends: if the host has this place, it goes exactly where theirs is */
-    if (!M2.host && !M2.inCas && this.hostRooms) for (const h of this.hostRooms.values()) {
-      if (h.gb !== gb) continue;
+    if (!M2.host && !M2.inCas && !M2.free53 && this.hostRooms) for (const h of this.hostRooms.values()) {
+      if (h.gb !== gb || h.blk) continue;
       const [hx, hz] = this.proj(h.la, h.lo), hp = h.ll.map(([a, b]) => this.proj(a, b));
       if (h.key !== (gb ? gb + ":" : "mall:") + M2.id && !(gb ? hyp2(hx - cx, hz - cz) < (gb === "bar" || gb === "jewel" || gb === "bakery" || gb === "jungle" || gb === "barber" || gb === "gym" || isWk31(gb) ? 30 : 90) : pip3(cx, cz, hp) || pip3(hx, hz, P))) continue;
       if (this.poiKeys.has(h.key)) return;
+      if (hostBad53(this, h, null)) {
+        h.blk = true;
+        break;
+      }
       M2 = this.hostM2(h);
       P = M2.poly;
       cx = P.reduce((a, q) => a + q[0], 0) / P.length;
@@ -89601,9 +89615,9 @@ var World = class {
           nz = -nz;
         }
         if (pass < 3 && !this.entranceClear(mx, mz, nx, nz, l)) continue;
-        if (pass < 2 && this.claimHit(mx + nx * 1.8, mz + nz * 1.8, Math.atan2(nx, nz), Math.min(l / 2, 7), 2.6)) continue;
+        if (pass < 2 && this.claimHit(mx + nx * 1.8, mz + nz * 1.8, Math.atan2(nx, nz), Math.max(face53(gb), Math.min(l / 2, 7)), 2.6)) continue;
         if (pass < 3 && !this.doorOpen(mx, mz, Math.atan2(nx, nz), null, Math.min(l / 2 - 0.4, gb ? 1.2 : 3))) continue;
-        const r = this.nearRoad(mx + nx * 20, mz + nz * 20, 6), score = (r ? r.d : 300) - Math.min(l, 80) * (pass > 2 ? 9 : 0.3) + (14 - this.frontRoom(mx, mz, Math.atan2(nx, nz))) * 5 + (M2.near ? hyp2(mx - M2.near[0], mz - M2.near[1]) * 1.6 : 0);
+        const r = this.nearRoad(mx + nx * 20, mz + nz * 20, 6), score = (r ? r.d : 300) - Math.min(l, 80) * (pass > 2 ? 9 : 0.3) + (14 - this.frontRoom(mx, mz, Math.atan2(nx, nz))) * 5 + (M2.near ? hyp2(mx - M2.near[0], mz - M2.near[1]) * 1.6 : 0) + Math.max(0, face53(gb) * 2 - l) * 9;
         if (!best || score < best.score) best = { score, mx, mz, nx, nz };
       }
     } finally {
@@ -90486,6 +90500,12 @@ var World = class {
       this.mallRefit(mine, h.plan, !!h.ck);
       return h.ok = true;
     }
+    if (hostBad53(this, h, mine)) {
+      /* something's standing there on this map: my own one stays where it was */
+      console.info("[overpass] no room here for the host's", h.name || h.gb);
+      h.blk = true;
+      return h.ok = true;
+    }
     h.tries++;
     if (mine) this.roomDrop(mine);
     this.placeMall(t2, this.hostM2(h), h.gb);
@@ -90946,6 +90966,10 @@ var World = class {
       if (train) {
         const hl = len / 2 - pl.ramp, corners = [[-pl.w / 2, -hl], [pl.w / 2, -hl], [pl.w / 2, hl], [-pl.w / 2, hl]].map(([a, b]) => [ccx + a * c + b * sn, ccz - a * sn + b * c]), bb = bbOf(corners);
         this.addCell(this.bldCells, bb.x0, bb.z0, bb.x1, bb.z1, { poly: corners, ...bb, top: base + pl.h, tile: q.tile, platform: true }, t2);
+      }
+      {
+        const hw9 = Math.max(0.5, pl.w / 2 - 0.7), e9 = pl.w / 2 - hw9;
+        keepAdd53(this, q.tile, ccx - c * e9, ccz + sn * e9, yaw, hw9, len / 2, train ? "the platform" : "the tram stop", [ccx, ccz, yaw, pl.w / 2, len / 2]);
       }
       this.stops.push({ key: q.key, kind: q.kind, name: q.name, x: px, z: pz, cx: ccx, cz: ccz, y: base + pl.h, lineId: L.id, s: best.s, len, tile: q.tile, board: { x: ox + pl.board.x * c + pl.board.z * sn, y: base + pl.board.y, z: oz - pl.board.x * sn + pl.board.z * c, yaw, w: pl.board.w, h: pl.board.h } });
       /* (you can sit in the shelters) */
@@ -92743,7 +92767,7 @@ var World = class {
     } catch (e) {
     }
     if (fl) base = fl.y;
-    if(L.casino)this.claimAdd(t2.key,cx,cz,yaw,L.W/2+1,L.D/2+3);
+    if(L.casino)this.claimAdd(t2.key,cx+Math.sin(yaw)*2.5,cz+Math.cos(yaw)*2.5,yaw,L.W/2+1,L.D/2+5);
     else {
       this.claimAdd(t2.key,...this.bankLot23(cx,cz,yaw,L.W,L.D));
       const lot=this.claims[this.claims.length-1];
@@ -118256,7 +118280,7 @@ var fmt2 = (t2) => {
   const m = Math.floor(t2 / 60), s = t2 - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, "0")}`;
 };
-var GAME_VER = "2027.01.01h";
+var GAME_VER = "2027.01.02a";
 window.__gameVer = GAME_VER;
 /* (index.html swaps in a new version by itself, but only from the menu with nothing going on) */
 window.__canUpdate = () => mode === "menu" && !net.active && !vr.presenting && !(garage && (garage.shop || garage.building || garage.insideId)) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
@@ -136885,6 +136909,147 @@ function airArtPaint(S9) {
   for (const q of S9.rt) L.length < 4 && !L.includes(q) && L.push(q);
   L.slice(0, 4).forEach((q, i) => airPoster(g, q, i * 256, 512, 256, 512, h ? kmBetween(h.lat, h.lon, q.lat, q.lon) : 2e3));
 }
+/* ---------- nobody's shop front goes over somebody else's way in (02a). Three parts to it: a station's stairs and a stop's platform keep their own
+   ground, and come first; a friend's copy of the host's shops gets looked at before it goes up; and every so often, whatever order the map came in,
+   anything that's ended up over something else is moved to a clear spot nearby ---------- */
+/* how far each front reaches either side of its door, and how big a place it gets when it has to stand on its own */
+var FACE53 = { jungle: 5.6, gym: 4.6, barber: 3.6, bakery: 3.8, jewel: 3.6, hosp: 4.6, bar: 4.1, arcade: 5.1, cine: 6.6, bowl: 5.6, golf: 4.6, gamazon: 5.1, dispo: 4.6, gb: 7 };
+var face53 = (gb) => FACE53[gb] || 4.3;
+var MOVE53 = { jungle: 7.5, gym: 7, barber: 6, bakery: 6, jewel: 6, bar: 6, arcade: 7, bowl: 9, gamazon: 7, dispo: 7, cine: 11 };
+var move53 = (gb) => gb === "wk_metric" ? 0 : isWk31(gb || "") ? 7 : MOVE53[gb] || 0;
+var over53 = (a, b, pad3 = 0) => Math.abs(a[0] - b[0]) < a[3] + a[4] + b[3] + b[4] && Math.abs(a[1] - b[1]) < a[3] + a[4] + b[3] + b[4] && obbOverlap(a[0], a[1], a[2], a[3] + pad3, a[4] + pad3, b[0], b[1], b[2], b[3], b[4]);
+/* this bit of ground is taken, for good. see: the whole of it, when that's more than what others have to keep off */
+function keepAdd53(w, tile, x, z, yaw, hw, hd, what, see = null) {
+  w.claimAdd(tile, x, z, yaw, hw, hd);
+  const c = w.claims[w.claims.length - 1];
+  c.keep = what;
+  c.see = see || [x, z, yaw, hw, hd];
+  w.faceSig = "";
+}
+/* a shop's front (and its own little building, if it has one), as it really stands */
+function roomBox53(x, z, yaw, hw, dp, poly, half) {
+  const s = Math.sin(yaw), c = Math.cos(yaw), L = [[x + s * dp / 2, z + c * dp / 2, yaw, Math.max(1, hw - 0.3), Math.max(0.3, dp / 2)]];
+  if (half && poly && poly.length) L.push([poly.reduce((a, q) => a + q[0], 0) / poly.length, poly.reduce((a, q) => a + q[1], 0) / poly.length, yaw, half - 0.5, half - 0.5]);
+  return L;
+}
+function boxes53(q) {
+  if (q.inCas || q.inMall || q.lm || q.kg || q.kind === "mallcas" || !Number.isFinite(q.x)) return [];
+  const s = Math.sin(q.yaw || 0), c = Math.cos(q.yaw || 0);
+  /* (a bank's or a casino's doors need room in front of them) */
+  if (q.kind === "bank" && q.L) {
+    const F5 = q.casino ? 7 : 3;
+    return [[q.x + s * F5 / 2, q.z + c * F5 / 2, q.yaw, q.L.W / 2 - 0.3, q.L.D / 2 + F5 / 2]];
+  }
+  if (q.kind === "mall" && q.own) return q.gbK ? roomBox53(q.x, q.z, q.yaw, face53(q.gbK), 1.4, q.poly, q.half) : [[q.x + s * 1.6, q.z + c * 1.6, q.yaw, 6, 1.6]];
+  if (q.kind === "airport") return [[q.x + s * 3, q.z + c * 3, q.yaw, 11, 3]];
+  if (q.own2) return q.own2.claims.filter((k) => !k.keep && !k.bank23).map((k) => [k.x, k.z, k.yaw, Math.max(0.5, k.hw - 0.7), Math.max(0.5, k.hd - 0.9)]);
+  return q.shop && q.shop.room && q.yaw != null ? [[q.x + s * 1.5, q.z + c * 1.5, q.yaw, 2.5, 1.5]] : [];
+}
+/* ways in that never made a claim of their own */
+function doors53(w) {
+  if (w.door53 && w.door53.n === w.pois.length && w.door53.p === w.pois) return w.door53.L;
+  const L = [];
+  for (const q of w.pois) if (!q.own && !q.own2 && q.kind !== "bank" && !/^(kclennys|blicks)$/.test(q.kind)) L.push(...boxes53(q));
+  w.door53 = { n: w.pois.length, p: w.pois, L };
+  return L;
+}
+/* could the host's shop go where they've got it, here? Not over a station, a casino or anything else that's already standing */
+function hostBad53(w, h, mine) {
+  if (!h.gb || !move53(h.gb)) return false;
+  const [x, z] = w.proj(h.la, h.lo), B2 = roomBox53(x, z, h.yaw, face53(h.gb), 1.4, h.ll.map(([a, b]) => w.proj(a, b)), h.half);
+  for (const k of w.claims || []) if (k.keep && B2.some((b) => over53(b, k.see))) return true;
+  for (const q of w.pois) {
+    if (q === mine || Math.abs(q.x - x) > 90 || Math.abs(q.z - z) > 90 || q.kind === "mall" && move53(q.gbK)) continue;
+    if (q.key !== h.key && boxes53(q).some((a) => B2.some((b) => over53(b, a)))) return true;
+  }
+  return false;
+}
+/* look for anything over anything else; move one thing at a time */
+function faceAudit53(w, px, pz) {
+  const now = performance.now(), sig = w.pois.length + "|" + (w.claims || []).length;
+  if (w.faceSig === sig && now - (w.faceT || 0) < 2e4) return null;
+  w.faceT = now;
+  const K9 = (w.claims || []).filter((c) => c.keep), L = [];
+  for (const q of w.pois) {
+    if (hyp2(q.x - px, q.z - pz) > 900) continue;
+    const b = boxes53(q);
+    if (b.length) L.push([q, b]);
+  }
+  for (const [q, b] of L) {
+    const room = q.kind === "mall" && move53(q.gbK);
+    if (!room && !q.own2 || (room ? w.roomBusy && w.roomBusy(q) : w.poiBusy && w.poiBusy(q))) continue;
+    let hit = K9.find((k) => b.some((r) => over53(r, k.see)));
+    if (!hit && room) for (const [o, c] of L) {
+      if (o === q || Math.abs(o.x - q.x) > 90 || Math.abs(o.z - q.z) > 90) continue;
+      /* of two alike, it's always the same one that moves */
+      if (o.kind === "mall" && o.gbK && move53(o.gbK) && (o.fromHost && !q.fromHost ? false : !o.fromHost && q.fromHost ? true : o.key > q.key)) continue;
+      if (c.some((r) => b.some((s) => over53(r, s)))) {
+        hit = o;
+        break;
+      }
+    }
+    if (!hit) continue;
+    console.info("[overpass] moved", q.name || q.kind, "off", hit.keep || hit.name || hit.kind);
+    shopMove53(w, q);
+    return q;
+  }
+  w.faceSig = sig;
+  return null;
+}
+function shopMove53(w, q) {
+  const M2 = w.moved53 || (w.moved53 = new Map()), n = (M2.get(q.key) || 0) + 1, t2 = w.tiles.get(q.tile);
+  M2.set(q.key, n);
+  w.faceSig = "";
+  if (q.kind !== "mall") {
+    const T3 = q.own2, p = T3.p;
+    w.poiDrop(q);
+    if (n > 2 || !t2 || t2.state !== "ready" || q.kind === "bank" && q.casino) return;
+    const acc = {}, P = { ...p, poly: null, bwId: null, spot: null, inMall: true, decorOnly: false, again: true, moved: true }, T4 = w.trkOn(t2, P, acc);
+    try {
+      w.placePoi(t2, P, acc);
+    } finally {
+      w.trkOff(t2, T4, acc);
+    }
+    w.accDone(t2, acc);
+    return;
+  }
+  const h9 = w.hostRooms && w.hostRooms.get(q.key), h = q.half || move53(q.gbK), at = q.at0 || [q.x, q.z];
+  if (h9) h9.blk = true;
+  w.roomDrop(q);
+  let nw = null;
+  if (n <= 3 && t2 && t2.state === "ready") {
+    const s = w.freeLot(at[0], at[1], h, t2.lot31 ? t2 : null, t2.lot31 ? [] : null);
+    if (s) nw = w.placeMall(t2, { id: q.mid, poly: [[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => [s[0] + a, s[1] + b]), name: q.name, area: q.area || 200, standalone: true, at0: at, half: h, near: at, free53: true }, q.gbK);
+  }
+  w.onRoomSwap && w.onRoomSwap(q, nw || null);
+}
+/* a station picks where its stairs come up by the map alone: shops that could stand somewhere else don't count (so it's the same for everybody playing,
+   whatever's opened round it), and the ones in the way move after */
+function shopsAside53(w, x, z, r, f) {
+  const off = new Set(), soft = new Set(), was = [];
+  for (const q of w.pois) {
+    if (Math.abs(q.x - x) > r || Math.abs(q.z - z) > r) continue;
+    if (q.kind === "mall" && q.own && move53(q.gbK)) {
+      for (const c of q.own.claims) soft.add(c);
+      if (q.half && q.own.cell) off.add(q.own.cell);
+    } else if (q.own2) {
+      for (const c of q.own2.claims) soft.add(c);
+      if (!q.own2.p.poly && !/^(kclennys|blicks)$/.test(q.kind)) for (const c of q.own2.cells) off.add(c);
+    }
+  }
+  for (const [k, l] of w.bldCells) if (l.some((o) => off.has(o))) {
+    was.push([k, l.filter((o) => off.has(o))]);
+    w.bldCells.set(k, l.filter((o) => !off.has(o)));
+  }
+  w.firm53 = (w.claims || []).filter((c) => !soft.has(c));
+  try {
+    f();
+  } finally {
+    w.firm53 = null;
+    for (const [k, l] of was) w.bldCells.set(k, [...w.bldCells.get(k) || [], ...l]);
+  }
+}
+var firmHit53 = (w, x, z, yaw, hw, hd) => !!w.firm53 && w.firm53.some((c) => over53([x, z, yaw, hw, hd], [c.x, c.z, c.yaw, c.hw, c.hd]));
 function startMenu() {
   trail9("main menu");
   campAuto();
@@ -166597,7 +166762,7 @@ function updateHud(dt) {
   }
 }
 /* ---------- walk-in places are the same for everyone: the host's are sent round, and a friend's game puts its own right ---------- */
-var placeT = 0, roomsT = 0, roomsSent = /* @__PURE__ */ new Map(), applyT = 0;
+var faceT53 = 0, placeT = 0, roomsT = 0, roomsSent = /* @__PURE__ */ new Map(), applyT = 0;
 world.roomBusy = (p) => !!(foot && foot.room === p) || [...net.players.values()].some((q) => q.rm && q.rm.split("|")[0] === p.key);
 /* somebody's at an ordinary shop (or robbing the bank): it stays where it is till they've gone */
 world.poiBusy = (q) => {
@@ -166651,6 +166816,15 @@ function placesStep(dt) {
       if (!W2.mallErr) console.warn("[overpass] malls", W2.mallErr = e);
     }
   }
+  if (performance.now() > faceT53 && !W2.spawning) {
+    faceT53 = performance.now() + 1500;
+    try {
+      /* (several to put right: straight on to the next one) */
+      if (faceAudit53(world, at.x, at.z)) faceT53 = performance.now() + 250;
+    } catch (e) {
+      if (!W2.faceErr) console.warn("[overpass] shop fronts", W2.faceErr = e);
+    }
+  }
   if (net.role === "host" && W2.remotes.size && (roomsT -= dt) <= 0) {
     roomsT = 0.35;
     /* the ones nobody's been told about first, nearest to a friend first; then round and round in case one got lost */
@@ -166678,7 +166852,7 @@ function placesStep(dt) {
       const [x, z] = world.proj(h.la, h.lo);
       if (hyp2(x - at.x, z - at.z) > 2500) continue;
       const p = world.pois.find((q) => q.key === h.key);
-      if (h.ok && p && p.hostSig === h.sig) continue;
+      if (h.blk || h.ok && p && p.hostSig === h.sig) continue;
       const was = h.tries;
       try {
         world.hostRoomApply(h);
